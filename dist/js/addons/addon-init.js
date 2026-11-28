@@ -1342,6 +1342,11 @@ function insertBackticksInTextarea(el) {
 // ============================================================
 
 const DEFAULT_MCP_REMOTE_URL = 'https://mcp.g4f.space/mcp';
+const MOBILE_MCP_ORIGIN = 'http://127.0.0.1:1338';
+const MOBILE_MCP_TOOLS = [
+    'turnOnFlashlight', 'turnOffFlashlight', 'createContact', 'sendEmail',
+    'showLocationOnMap', 'openWifiSettings', 'createCalendarEvent'
+];
 // URLs that older versions of this page used for the automatically created
 // "Default" server. They are persisted in localStorage, so they have to be
 // migrated even when the current page would never create them again.
@@ -1382,6 +1387,70 @@ function getDefaultMCPServerUrl() {
     } catch (error) {
         return `${baseUrl.replace(/\/$/, '')}/mcp`;
     }
+}
+
+/**
+ * Detect the Android app's native MCP server and register it as a known
+ * server. The chat UI is served from loopback in the app, so a remote g4f.dev
+ * page must never probe a user's local port.
+ */
+function isLoopbackPage() {
+    const host = window.location.hostname;
+    return host === '127.0.0.1' || host === 'localhost' || host === '[::1]';
+}
+
+async function mobileMcpServerIsRunning() {
+    if (!isLoopbackPage()) return false;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 2000) : null;
+    try {
+        const response = await fetch(`${MOBILE_MCP_ORIGIN}/health`, {
+            signal: controller ? controller.signal : undefined,
+            cache: 'no-store'
+        });
+        if (!response.ok) return false;
+        const info = await response.json();
+        const tools = info && info.tools;
+        return Array.isArray(tools) && MOBILE_MCP_TOOLS.every(name => tools.includes(name));
+    } catch (error) {
+        return false;
+    } finally {
+        if (timer) clearTimeout(timer);
+    }
+}
+
+async function ensureMobileMCPServer() {
+    const endpoint = `${MOBILE_MCP_ORIGIN}/mcp`;
+    const existing = mcpClient.servers.find(server => server.url === endpoint);
+    if (existing) return false;
+    if (!(await mobileMcpServerIsRunning())) return false;
+
+    try {
+        mcpClient.addServer({
+            name: 'Mobile Actions',
+            url: MOBILE_MCP_ORIGIN,
+            auto: true,
+            mobile: true
+        });
+    } catch (error) {
+        console.debug('Could not register mobile MCP server:', error);
+        return false;
+    }
+
+    renderMCPServers();
+    try {
+        await mcpClient.fetchAllTools();
+        mcpClient.getAllTools().forEach(tool => {
+            if (tool.serverUrl === endpoint && !mcpClient.selectedTools.includes(tool.toolId)) {
+                mcpClient.selectedTools.push(tool.toolId);
+            }
+        });
+        mcpClient.saveSelectedTools();
+        renderMCPTools();
+    } catch (error) {
+        console.debug('Could not load mobile MCP tools:', error);
+    }
+    return true;
 }
 
 /**
@@ -1461,12 +1530,20 @@ function initializeMCPUI() {
     refreshDefaultMCPServerWhenBackendReady().catch(error => {
         console.debug('Failed to update default MCP server:', error);
     });
+
+    // On the Android app, pick up the native mobile MCP server when present.
+    ensureMobileMCPServer().catch(error => {
+        console.debug('Failed to detect mobile MCP server:', error);
+    });
     
     // Add server button
     document.getElementById('add-mcp-server-btn')?.addEventListener('click', showAddServerDialog);
     
     // Refresh tools button
-    document.getElementById('refresh-mcp-tools-btn')?.addEventListener('click', refreshMCPTools);
+    document.getElementById('refresh-mcp-tools-btn')?.addEventListener('click', async () => {
+        await ensureMobileMCPServer();
+        await refreshMCPTools();
+    });
 
     // PA providers
     document.getElementById('refresh-pa-providers-btn')?.addEventListener('click', loadPaProviders);
@@ -1930,9 +2007,10 @@ async function updateDiscordUpgradeBanner(user) {
     if (connectLink) {
         const redirect = encodeURIComponent(window.location.origin + window.location.pathname);
         connectLink.href = `https://auth.g4f.space/members/auth/discord?link=1&redirect=${redirect}`;
+        const discordIcon = '<svg class="brand-icon" width="14" height="14" aria-hidden="true"><use href="/dist/img/brand-icons.svg#discord"></use></svg>';
         connectLink.innerHTML = status.connected && !status.needs_reconnect
-            ? '<i class="fab fa-discord" aria-hidden="true"></i> Reconnect'
-            : '<i class="fab fa-discord" aria-hidden="true"></i> Connect';
+            ? `${discordIcon} Reconnect`
+            : `${discordIcon} Connect`;
         connectLink.style.display = status.connected && !status.needs_reconnect ? "none" : "";
     }
 
@@ -3011,6 +3089,7 @@ export default {
     load_version,
     renderMCPServers,
     renderMCPTools,
+    ensureMobileMCPServer,
     loadPaProviders,
     loadPaProviderSelect,
     renderPaProviders,

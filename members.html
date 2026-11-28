@@ -1376,6 +1376,7 @@
     </style>
     <link rel="stylesheet" href="/dist/css/all.min.css">
     <link rel="stylesheet" href="/dist/css/index-theme.css">
+    <link rel="stylesheet" href="/dist/css/brand-icons.css">
     <link rel="stylesheet" href="/dist/css/social-links.css">
     <script src="/dist/js/social-links.js" defer></script>
     <script src="/dist/js/framework.js" defer></script>
@@ -1452,7 +1453,7 @@
         <!-- Discord community banner (shown to logged-out visitors and members
              who have not joined the support server yet) -->
         <div class="discord-upgrade-banner" id="discordUpgradeBanner" hidden>
-            <div class="discord-banner-icon"><i class="fab fa-discord" aria-hidden="true"></i></div>
+            <div class="discord-banner-icon"><svg class="brand-icon" width="16" height="16" aria-hidden="true"><use href="/dist/img/brand-icons.svg#discord"></use></svg></div>
             <div class="discord-banner-content">
                 <h2 id="discordUpgradeTitle">Unlock the Free tier instantly</h2>
                 <p id="discordUpgradeText">
@@ -1466,7 +1467,7 @@
             </div>
             <div class="discord-banner-actions">
                 <a class="btn-discord btn" id="discordConnectBtn" href="#" rel="noopener">
-                    <i class="fab fa-discord"></i> Connect Discord
+                    <svg class="brand-icon" width="16" height="16" aria-hidden="true"><use href="/dist/img/brand-icons.svg#discord"></use></svg> Connect Discord
                 </a>
                 <a class="btn btn-secondary" id="discordJoinBtn" href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener noreferrer">
                     <i class="fas fa-arrow-up-right-from-square"></i> Join Support Server
@@ -1498,7 +1499,7 @@
             </div>
             <div class="discord-banner-actions">
                 <a class="btn-github btn" id="proGithubConnectBtn" href="#" rel="noopener">
-                    <i class="fab fa-github"></i> Sign in with GitHub
+                    <svg class="brand-icon" width="16" height="16" aria-hidden="true"><use href="/dist/img/brand-icons.svg#github"></use></svg> Sign in with GitHub
                 </a>
                 <a class="btn" id="proCreateTicketBtn" href="https://github.com/gpt4free/g4f.dev/issues/new?template=pro-tier-request.yml" target="_blank" rel="noopener noreferrer">
                     <i class="fas fa-ticket"></i> Request Pro Tier
@@ -1601,7 +1602,7 @@
                             <span class="info-label">Provider</span>
                             <span class="info-value" id="accountProvider">
                                 <span class="provider-badge github">
-                                    <i class="fab fa-github"></i> GitHub
+                                    <svg class="brand-icon" width="16" height="16" aria-hidden="true"><use href="/dist/img/brand-icons.svg#github"></use></svg> GitHub
                                 </span>
                             </span>
                         </div>
@@ -1813,7 +1814,7 @@
                             <i class="fas fa-heart"></i> <a href="https://github.com/sponsors/hlohaus" target="_blank" rel="noopener noreferrer">Become a Sponsor (Pro Limits)</a>
                         </button>
                         <button class="btn btn-secondary">
-                            <i class="fab fa-github"></i> <a href="https://github.com/xtekky/gpt4free" target="_blank">View on GitHub</a>
+                            <svg class="brand-icon" width="16" height="16" aria-hidden="true"><use href="/dist/img/brand-icons.svg#github"></use></svg> <a href="https://github.com/xtekky/gpt4free" target="_blank">View on GitHub</a>
                         </button>
                     </div>
                 </div>
@@ -1950,7 +1951,7 @@
                 switchLink.href = `${API_BASE}/members/auth/github?redirect=${redirect}`;
                 switchLink.className = 'btn btn-small btn-github';
                 switchLink.style.marginLeft = '0.75rem';
-                switchLink.innerHTML = '<i class="fab fa-github"></i> Sign in with GitHub';
+                switchLink.innerHTML = '<svg class="brand-icon" width="16" height="16" aria-hidden="true"><use href="/dist/img/brand-icons.svg#github"></use></svg> Sign in with GitHub';
                 errorBanner.appendChild(switchLink);
             }
             errorBanner.hidden = false;
@@ -2152,8 +2153,8 @@
             // Update provider badge
             const providerBadge = document.getElementById('accountProvider');
             const providerIcons = {
-                github: '<i class="fab fa-github"></i> GitHub',
-                discord: '<i class="fab fa-discord"></i> Discord',
+                github: '<svg class="brand-icon" width="16" height="16" aria-hidden="true"><use href="/dist/img/brand-icons.svg#github"></use></svg> GitHub',
+                discord: '<svg class="brand-icon" width="16" height="16" aria-hidden="true"><use href="/dist/img/brand-icons.svg#discord"></use></svg> Discord',
                 huggingface: '🤗 Hugging Face',
                 airforce: '✈️ Airforce',
                 pollinations: '🌸 Pollinations'
@@ -3025,8 +3026,8 @@
             const redirect = encodeURIComponent(window.location.origin + '/members.html');
             discordConnectBtn.href = `${API_BASE}/members/auth/discord?link=1&redirect=${redirect}`;
             discordConnectBtn.innerHTML = reconnect || connected
-                ? `<i class="fab fa-discord"></i> ${framework.translate('Reconnect Discord')}`
-                : `<i class="fab fa-discord"></i> ${framework.translate('Connect Discord')}`;
+                ? `<svg class="brand-icon" width="16" height="16" aria-hidden="true"><use href="/dist/img/brand-icons.svg#discord"></use></svg> ${framework.translate('Reconnect Discord')}`
+                : `<svg class="brand-icon" width="16" height="16" aria-hidden="true"><use href="/dist/img/brand-icons.svg#discord"></use></svg> ${framework.translate('Connect Discord')}`;
             discordConnectBtn.style.display = connected && !reconnect ? 'none' : '';
             if (discordJoinBtn) {
                 discordJoinBtn.href = status.invite || DISCORD_INVITE_URL;

@@ -4,7 +4,7 @@
    Scope is limited to /chat/ because the worker lives in this directory.
    ========================================================================== */
 
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CORE_CACHE = `g4f-chat-core-${VERSION}`;
 const STATIC_CACHE = `g4f-chat-static-${VERSION}`;
 const OFFLINE_URL = new URL('/chat/', self.location.origin).href;
@@ -16,10 +16,12 @@ const PRECACHE = [
   '/chat/pwa.js',
   '/dist/css/style.css',
   '/dist/css/chat-modern.css',
+  '/dist/css/brand-icons.css',
   '/dist/js/framework.js',
   '/dist/js/v2.js',
   '/dist/js/providers.js',
   '/dist/img/g4f.svg',
+  '/dist/img/brand-icons.svg',
   '/dist/img/g4f-192x192.png',
   '/dist/img/g4f-512x512.png',
   '/dist/img/g4f-maskable-512x512.png'

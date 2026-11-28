@@ -12,6 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="/dist/css/all.min.css">
+    <link rel="stylesheet" href="/dist/css/brand-icons.css">
     
     <style>
         :root {
@@ -840,7 +841,7 @@
                     </div>
                     <div class="tool-item">
                         <div class="tool-info">
-                            <i class="fa-brands fa-chrome tool-icon" style="color:#10b981;"></i>
+                            <svg class="brand-icon tool-icon" width="16" height="16" style="color:#10b981;" aria-hidden="true"><use href="/dist/img/brand-icons.svg#chrome"></use></svg>
                             <span>WebMCP Browser Tools</span>
                         </div>
                         <span class="tool-tag">Client</span>
@@ -1139,7 +1140,7 @@
             if (typeof parsedArgs === 'object' && parsedArgs !== null) {
                 if ((n.includes('python') || n.includes('code')) && parsedArgs.code) {
                     const codeEsc = escapeHtml(parsedArgs.code);
-                    return `<div style="background:#090d16;border:1px solid rgba(255,255,255,0.08);border-radius:6px;padding:0.6rem 0.8rem;margin-bottom:0.5rem;"><div style="font-size:0.7rem;color:var(--accent-cyan);margin-bottom:0.3rem;display:flex;justify-content:space-between;align-items:center;"><span><i class="fa-brands fa-python"></i> Python Code</span><button class="tool-copy-btn" style="color:var(--primary);" onclick="openFileInModal('script.py', this.getAttribute('data-code'))" data-code="${codeEsc}"><i class="fa-solid fa-code"></i> Open in Editor</button></div><pre style="margin:0;font-family:var(--font-code);font-size:0.8rem;white-space:pre-wrap;">${codeEsc}</pre></div>`;
+                    return `<div style="background:#090d16;border:1px solid rgba(255,255,255,0.08);border-radius:6px;padding:0.6rem 0.8rem;margin-bottom:0.5rem;"><div style="font-size:0.7rem;color:var(--accent-cyan);margin-bottom:0.3rem;display:flex;justify-content:space-between;align-items:center;"><span><svg class="brand-icon" width="16" height="16" aria-hidden="true"><use href="/dist/img/brand-icons.svg#python"></use></svg> Python Code</span><button class="tool-copy-btn" style="color:var(--primary);" onclick="openFileInModal('script.py', this.getAttribute('data-code'))" data-code="${codeEsc}"><i class="fa-solid fa-code"></i> Open in Editor</button></div><pre style="margin:0;font-family:var(--font-code);font-size:0.8rem;white-space:pre-wrap;">${codeEsc}</pre></div>`;
                 }
                 if ((n.includes('command') || n.includes('bash') || n.includes('shell')) && (parsedArgs.command || parsedArgs.cmd)) {
                     const cmd = parsedArgs.command || parsedArgs.cmd;

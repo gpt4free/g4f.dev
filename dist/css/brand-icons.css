@@ -1,0 +1,11 @@
+/* Brand logos rendered as inline SVG (glyphs in /dist/img/brand-icons.svg).
+   Sized in em so they follow the surrounding text; width/height attributes
+   on the markup act as a fallback where this stylesheet is not loaded. */
+.brand-icon {
+    display: inline-block;
+    flex: none;
+    width: 1em;
+    height: 1em;
+    fill: currentColor;
+    vertical-align: -0.125em;
+}

@@ -271,6 +271,9 @@ class MCPClient {
         if (server.auto) {
             entry.auto = true;
         }
+        if (server.mobile) {
+            entry.mobile = true;
+        }
         if (server.serverSseAcceptHeader) {
             entry.serverSseAcceptHeader = server.serverSseAcceptHeader;
         }

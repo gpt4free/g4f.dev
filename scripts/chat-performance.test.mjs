@@ -93,10 +93,11 @@ test("a brand-new chat does not ask the backend for its conversation id", () => 
     );
 });
 
-test("the initial chat markup avoids the Font Awesome brands font", () => {
-    // Brands was ~116 KiB and was only needed for the GitHub and USB icon.
-    // The remaining brand icon (WhatsApp) is rendered lazily by an addon.
+test("the initial chat markup uses SVG brand icons, not the Font Awesome brands font", () => {
+    // Brand logos come from the shared SVG sprite, so none of the page's
+    // lazily rendered addons need the ~116 KiB brands font either.
     assert.doesNotMatch(chat, /fa-brands/);
+    assert.match(chat, /brand-icons\.svg#github/);
 });
 
 test("the full-size iframe is an overlay, not an in-flow element", () => {

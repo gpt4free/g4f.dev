@@ -462,7 +462,7 @@ const load_conversation = async (conversation, append = false) => {
             add_buttons.push(`<button class="options_button">
             <div>
                 <span><i class="fa-solid fa-qrcode"></i></span>
-                <span><i class="fa-brands fa-whatsapp"></i></span>
+                <span><svg class="brand-icon" width="16" height="16" aria-hidden="true"><use href="/dist/img/brand-icons.svg#whatsapp"></use></svg></span>
                 <span><i class="fa-solid fa-volume-high"></i></i></span>
                 <span><i class="fa-solid fa-print"></i></span>
                 <span><i class="fa-solid fa-file-export"></i></span>

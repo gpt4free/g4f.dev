@@ -1946,6 +1946,7 @@ select:hover,
 .bottom_buttons button span,
 .bottom_buttons .info a,
 .bottom_buttons .info i,
+.bottom_buttons .info .brand-icon,
 .mem0 button span {
     color: var(--colour-3);
     font-weight: 500;
@@ -2252,7 +2253,8 @@ ul {
     color: var(--colour-3);
 }
 
-.discord-upgrade-banner-header i {
+.discord-upgrade-banner-header i,
+.discord-upgrade-banner-header .brand-icon {
     color: #5865f2;
     font-size: 14px;
 }
