@@ -81,7 +81,7 @@
  *   CHALLENGE_TTL_SEC     — seconds before an issued challenge expires (default: 300)
  *   CHALLENGE_MAX_PER_DAY — max challenges issued per IP/day (default: 150)
  *   CAKE_WORKER_URL       — base URL of the cake worker that owns the ledger
- *                           and redeems tokens (default: https://g4f.space/cake)
+ *                           and redeems tokens (default: https://cake.g4f.space)
  *   SNIPPETS_URL          — JSON file with UI snippets grouped by section
  *                           headline (context), e.g. /dist/js/snippets/chat.context.json.
  *                           Same-origin by default; must be fetchable from this worker.
@@ -396,7 +396,7 @@ function buildChallengePayload(kind, language) {
 
 /** Validate a decrypted answer against its challenge payload. Returns an
  *  error string or null when the answer is acceptable. */
-function validateAnswer(payload, answer, language) {
+async function validateAnswer(payload, answer, language) {
     if (!answer || typeof answer !== "object") return "answer_not_json";
     if (payload.kind === "translations") {
         // Batch: expect { translations: { "<source>": "<translation>" } }.
@@ -405,7 +405,8 @@ function validateAnswer(payload, answer, language) {
             return "missing_translations";
         }
         const sources = Object.keys(translations);
-        const knownKeys = sources.filter((key) => snippetsKeys.includes(key));
+        const snippets = await loadSnippets();
+        const knownKeys = sources.filter((key) => snippets.includes(key));
         if (sources.length === 0 || knownKeys.length === 0) return "missing_translations";
         if (sources.length > 100 || knownKeys.length > 100) return "too_many_translations";
         if (!("..." in translations)) return "invalid_translation";
@@ -492,28 +493,48 @@ function translationFallbackKv(env) {
 }
 
 /** Probe the primary KV. Upstash exposes health() (a PING); Cloudflare KV
- *  gets a read of a dedicated key. Returns { ok, configured, error? }. */
+ *  gets a read of a dedicated key. Returns { ok, configured, error? }.
+ *
+ *  The result is memoized for 30s (5s after a failure) because issue/solve/
+ *  redeem all call it. Without the cache every challenge round pays an extra
+ *  Upstash PING or Cloudflare KV read just to discover that storage is still
+ *  healthy — pure cost, no security benefit. A failure is cached briefly so
+ *  a recovered backend is picked up quickly. */
+const KV_HEALTH_TTL_MS = 30 * 1000;
+const KV_HEALTH_FAILURE_TTL_MS = 5 * 1000;
+let kvHealthCache = { kv: null, at: 0, result: null };
+
 async function checkKvHealth(env) {
-    if (!env.CAKE_KV || typeof env.CAKE_KV.get !== "function") {
+    const kv = env.CAKE_KV;
+    if (!kv || typeof kv.get !== "function") {
         return { ok: false, configured: false, error: "kv_unavailable" };
     }
+    const ttl = kvHealthCache.result && kvHealthCache.result.ok
+        ? KV_HEALTH_TTL_MS
+        : KV_HEALTH_FAILURE_TTL_MS;
+    if (kvHealthCache.kv === kv && kvHealthCache.result && Date.now() - kvHealthCache.at < ttl) {
+        return kvHealthCache.result;
+    }
+    let result;
     try {
-        if (typeof env.CAKE_KV.health === "function") {
-            const result = await env.CAKE_KV.health();
-            if (result && typeof result === "object") {
-                return { ...result, ok: result.ok !== false, configured: true };
-            }
-            return { ok: result !== false, configured: true };
+        if (typeof kv.health === "function") {
+            const health = await kv.health();
+            result = health && typeof health === "object"
+                ? { ...health, ok: health.ok !== false, configured: true }
+                : { ok: health !== false, configured: true };
+        } else {
+            await kv.get("challenge:health");
+            result = { ok: true, configured: true };
         }
-        await env.CAKE_KV.get("challenge:health");
-        return { ok: true, configured: true };
     } catch (err) {
-        return {
+        result = {
             ok: false,
             configured: true,
             error: String(err && err.message ? err.message : err),
         };
     }
+    kvHealthCache = { kv, at: Date.now(), result };
+    return result;
 }
 
 async function getIssuedCount(env, ip) {
@@ -543,10 +564,11 @@ async function incrementIssuedCount(env, ip) {
  *  per-isolate memory caches alike. */
 const CACHE_MIN_TTL = 3600;
 
-/** Cache-Control presets for the public GETs. `s-maxage` targets the CDN
- *  (Vercel's edge network honors it, Cloudflare's Cache API ignores it),
- *  `max-age` the browser, and `stale-while-revalidate` lets a stale copy be
- *  served while the isolate refreshes it in the background. */
+/** Cache-Control presets for the public GETs. `s-maxage` targets CDN caches
+ *  that honor it, `max-age` the browser, and `stale-while-revalidate` lets a
+ *  stale copy be served while the isolate refreshes it in the background. On
+ *  Cloudflare the Worker also stores the response through the Cache API (see
+ *  below), so repeated requests do not touch KV at all. */
 const CACHE_HEADERS = {
     /** Community translation store — only changes when a challenge is solved. */
     TRANSLATIONS: `public, max-age=${CACHE_MIN_TTL}, s-maxage=${CACHE_MIN_TTL}, stale-while-revalidate=${CACHE_MIN_TTL * 24}`,
@@ -591,6 +613,92 @@ function memoryCacheDelete(prefix) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Edge cache (Cloudflare Cache API)
+// ---------------------------------------------------------------------------
+
+/** Stored copies live for the fresh + stale window so a stale response can be
+ *  served while an isolate refreshes it. Freshness is tracked with a small
+ *  `x-g4f-cached-at` header because the Cache API TTL handling differs between
+ *  runtimes (and is unavailable in Node tests). */
+const EDGE_CACHE_FRESH_MS = CACHE_MIN_TTL * 1000;
+const EDGE_CACHE_STALE_MS = CACHE_MIN_TTL * 24 * 1000;
+const edgeCacheRefreshes = new Set();
+
+function edgeCache() {
+    try {
+        return typeof caches !== "undefined" && caches.default ? caches.default : null;
+    } catch {
+        return null;
+    }
+}
+
+/** Canonical cache key: query parameter order must not create duplicates. */
+function edgeCacheKey(request) {
+    const url = new URL(request.url);
+    const params = [...url.searchParams.entries()]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    url.search = new URLSearchParams(params).toString();
+    return new Request(url.toString(), { method: "GET" });
+}
+
+async function edgeCacheStore(cache, key, response) {
+    const copy = response.clone();
+    copy.headers.set("x-g4f-cached-at", String(Date.now()));
+    await cache.put(key, copy);
+}
+
+/** Rebuild a cached public GET in the background. Only one refresh per URL
+ *  runs at a time, so a burst of stale hits collapses into one KV read. */
+async function refreshEdgeCache(cache, key, handler, ctx) {
+    if (edgeCacheRefreshes.has(key.url)) return;
+    edgeCacheRefreshes.add(key.url);
+    try {
+        const response = await handler();
+        if (response && response.ok) await edgeCacheStore(cache, key, response);
+    } catch {
+        /* best-effort refresh — the stale copy stays valid */
+    } finally {
+        edgeCacheRefreshes.delete(key.url);
+    }
+}
+
+/** Serve a public GET from the edge cache, falling back to `handler` (which
+ *  reads KV) on a miss. A stale hit is returned immediately and refreshed via
+ *  `ctx.waitUntil`, so users never wait for the KV round-trip. */
+async function respondWithEdgeCache(request, ctx, handler) {
+    const cache = edgeCache();
+    if (!cache) return handler();
+    const key = edgeCacheKey(request);
+    let cached = null;
+    try {
+        cached = await cache.match(key);
+    } catch {
+        cached = null;
+    }
+    if (cached) {
+        const storedAt = Number(cached.headers.get("x-g4f-cached-at")) || 0;
+        const age = Date.now() - storedAt;
+        if (age < EDGE_CACHE_FRESH_MS) return cached;
+        if (age < EDGE_CACHE_FRESH_MS + EDGE_CACHE_STALE_MS) {
+            if (ctx && typeof ctx.waitUntil === "function") {
+                ctx.waitUntil(refreshEdgeCache(cache, key, handler, ctx));
+            }
+            return cached;
+        }
+        try {
+            await cache.delete(key);
+        } catch {
+            /* fall through to a fresh response */
+        }
+    }
+    const response = await handler();
+    if (response && response.ok && ctx && typeof ctx.waitUntil === "function") {
+        ctx.waitUntil(edgeCacheStore(cache, key, response).catch(() => {}));
+    }
+    return response;
+}
+
 /** Static seed directory with restored community translations. It is used
  *  when neither KV has a copy (e.g. after an Upstash plan-limit outage) and
  *  then written into the translation store so later reads hit Blob. */
@@ -619,7 +727,10 @@ async function loadSeedTranslation(env, language) {
     const base = seedTranslationsBase(env);
     if (!base) return { raw: null, ok: true };
     try {
-        const response = await fetch(`${base}/${encodeURIComponent(language)}.json`);
+        const response = await fetch(
+            `${base}/${encodeURIComponent(language)}.json`,
+            { cf: { cacheTtl: 86400, cacheEverything: true } }
+        );
         if (response.status === 404) return { raw: null, ok: true };
         if (!response.ok) throw new Error(`seed fetch failed: HTTP ${response.status}`);
         const raw = await response.text();
@@ -638,7 +749,10 @@ async function loadSeedLanguageIndex(env) {
     const base = seedTranslationsBase(env);
     if (!base) return null;
     try {
-        const response = await fetch(`${base}/index.json`);
+        const response = await fetch(
+            `${base}/index.json`,
+            { cf: { cacheTtl: 86400, cacheEverything: true } }
+        );
         if (!response.ok) return null;
         const data = await response.json();
         if (!data || typeof data !== "object" || Array.isArray(data)) return null;
@@ -759,6 +873,7 @@ async function getFollowupsPool(env, language) {
     const key = `followups:${language}`;
     const cached = memoryCacheGet(key);
     if (cached !== undefined) return cached;
+    if (!env.CAKE_KV || typeof env.CAKE_KV.get !== "function") return [];
     const raw = await env.CAKE_KV.get(`challenge:followups:${language}`);
     let pool = [];
     try { pool = raw ? JSON.parse(raw) : []; } catch { pool = []; }
@@ -930,7 +1045,7 @@ async function handleSolve(request, env) {
     //    payload was random at issue time, so instead validate the answer
     //    against the challenge kind + language recorded at issue time.
     const payload = buildChallengePayload(record.kind, record.language);
-    const error = validateAnswer(payload, answer, language || record.language);
+    const error = await validateAnswer(payload, answer, language || record.language);
     if (error) {
         return json({ error, kind: record.kind }, 400, {}, request);
     }
@@ -1004,7 +1119,7 @@ async function handleSolve(request, env) {
  *  forwarded to POST /cake/redeem, which re-verifies it, replay-marks it and
  *  credits cakes:credit:<ip> via the cake worker's own addCredit (so challenge
  *  earnings also show up in /cake/users). */
-async function handleRedeem(request, env) {
+async function handleRedeem(request, env, ctx) {
     const ip = getClientIP(request);
 
     let body;
@@ -1042,20 +1157,30 @@ async function handleRedeem(request, env) {
 
     // Forward to the cake worker — the ledger owner. It re-verifies the JWT
     // and credits the IP embedded in the token (payload.sub), so the proxy's
-    // egress IP does not affect attribution.
-    const base = (env.CAKE_WORKER_URL || "https://g4f.space/cake").replace(/\/+$/, "");
+    // egress IP does not affect attribution. When both modules are deployed
+    // in one Cloudflare Worker, the router injects the cake worker as
+    // `env.CAKE_WORKER`; calling it directly avoids a billed subrequest and
+    // the public network hop while keeping the exact same request shape.
+    const base = (env.CAKE_WORKER_URL || "https://cake.g4f.space").replace(/\/+$/, "");
+    const redeemUrl = `${base}/redeem`;
+    const redeemInit = {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Origin": request.headers.get("Origin") || "",
+            "X-User": request.headers.get("X-User") || "",
+            "X-Forwarded-For": ip,
+        },
+        body: JSON.stringify({ token }),
+    };
     let upstream;
     try {
-        upstream = await fetch(`${base}/redeem`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "Origin": request.headers.get("Origin") || "",
-                "X-User": request.headers.get("X-User") || "",
-                "X-Forwarded-For": ip,
-            },
-            body: JSON.stringify({ token }),
-        });
+        if (env.CAKE_WORKER && typeof env.CAKE_WORKER.fetch === "function") {
+            const redeemRequest = new Request(redeemUrl, redeemInit);
+            upstream = await env.CAKE_WORKER.fetch(redeemRequest, env, ctx || { waitUntil() {} });
+        } else {
+            upstream = await fetch(redeemUrl, redeemInit);
+        }
     } catch (err) {
         return json({ error: "cake_worker_unreachable", message: String(err) }, 502, {}, request);
     }
@@ -1463,7 +1588,25 @@ async function handleStatus(request, env) {
 export default {
     async fetch(request, env, ctx) {
         const url = new URL(request.url);
-        const pathname = url.pathname;
+        let pathname = url.pathname;
+
+        // Accept both `/challenge/...` (router mount) and the dedicated host
+        // form (`/issue`, `/translations`, ...) so challenge.g4f.space can be
+        // deployed without the router's prefix rewriting.
+        if (pathname === "/") {
+            pathname = "/challenge/health";
+        } else if (!pathname.startsWith("/challenge") && (
+            pathname === "/issue" ||
+            pathname === "/solve" ||
+            pathname === "/redeem" ||
+            pathname === "/translations" ||
+            pathname.startsWith("/translations/") ||
+            pathname === "/followups" ||
+            pathname === "/status" ||
+            pathname === "/health"
+        )) {
+            pathname = "/challenge" + pathname;
+        }
 
         if (request.method === "OPTIONS") {
             return new Response(null, { headers: corsHeaders(request) });
@@ -1493,40 +1636,40 @@ export default {
             }, kv.ok ? 200 : 503, {}, request);
         }
 
-        // Degrade gracefully when the KV binding is missing (e.g. the Upstash
-        // env vars are not configured on a deployment) — a clear 503 beats a
-        // crashed function (FUNCTION_INVOCATION_FAILED).
-        if (!env.CAKE_KV || typeof env.CAKE_KV.get !== "function") {
-            return json(
-                { error: "kv_unavailable", message: "CAKE_KV binding is not configured on this deployment." },
-                503,
-                {},
-                request
-            );
-        }
-
-        // Upstash (or any KV backend) can be configured yet unreachable. A
-        // challenge issued while writes silently fail can never be solved, so
-        // pause the challenge lifecycle instead of handing out dead tasks.
-        // Translation reads still work through the Blob mirror below.
-        if (pathname === "/challenge/issue" || pathname === "/challenge/solve" || pathname === "/challenge/redeem") {
-            const kv = await checkKvHealth(env);
-            if (!kv.ok) {
+        const handler = async () => {
+            // Degrade gracefully when the KV binding is missing (e.g. the
+            // Upstash env vars are not configured on a deployment) — a clear
+            // 503 beats a crashed function (FUNCTION_INVOCATION_FAILED).
+            if (!env.CAKE_KV || typeof env.CAKE_KV.get !== "function") {
                 return json(
-                    {
-                        error: "kv_unavailable",
-                        message: kv.quota_exceeded
-                            ? "Challenge storage has reached its provider quota; challenges are paused until it is restored."
-                            : "Challenge storage is offline; challenges are paused.",
-                    },
+                    { error: "kv_unavailable", message: "CAKE_KV binding is not configured on this deployment." },
                     503,
-                    { "Retry-After": String(kv.retry_after_s || 60) },
+                    {},
                     request
                 );
             }
-        }
 
-        try {
+            // Upstash (or any KV backend) can be configured yet unreachable. A
+            // challenge issued while writes silently fail can never be solved, so
+            // pause the challenge lifecycle instead of handing out dead tasks.
+            // Translation reads still work through the Blob mirror below.
+            if (pathname === "/challenge/issue" || pathname === "/challenge/solve" || pathname === "/challenge/redeem") {
+                const kv = await checkKvHealth(env);
+                if (!kv.ok) {
+                    return json(
+                        {
+                            error: "kv_unavailable",
+                            message: kv.quota_exceeded
+                                ? "Challenge storage has reached its provider quota; challenges are paused until it is restored."
+                                : "Challenge storage is offline; challenges are paused.",
+                        },
+                        503,
+                        { "Retry-After": String(kv.retry_after_s || 60) },
+                        request
+                    );
+                }
+            }
+
             if (pathname === "/challenge/issue" && request.method === "GET") {
                 return await handleIssue(request, env);
             }
@@ -1534,7 +1677,7 @@ export default {
                 return await handleSolve(request, env);
             }
             if (pathname === "/challenge/redeem" && request.method === "POST") {
-                return await handleRedeem(request, env);
+                return await handleRedeem(request, env, ctx);
             }
             if (pathname === "/challenge/translations/languages" && request.method === "GET") {
                 return await handleTranslationsLanguages(request, env);
@@ -1563,6 +1706,22 @@ export default {
                 {},
                 request
             );
+        };
+
+        // The three public reads are identical for every visitor and only
+        // change when a challenge is solved, so serve them from the edge cache
+        // first: a hit costs no KV read and no Upstash command.
+        const publicCacheableGet = request.method === "GET" && (
+            pathname === "/challenge/translations" ||
+            pathname === "/challenge/translations/languages" ||
+            pathname === "/challenge/followups"
+        );
+        if (publicCacheableGet) {
+            return await respondWithEdgeCache(request, ctx, handler);
+        }
+
+        try {
+            return await handler();
         } catch (err) {
             return json({ error: "internal", message: String(err) }, 500, {}, request);
         }

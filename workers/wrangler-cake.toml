@@ -2,6 +2,12 @@ name = "g4f-cake"
 main = "cake-worker.js"
 compatibility_date = "2024-09-23"
 
+# Dedicated route for the cake worker. In the default single-Worker deployment
+# the root router owns this custom domain; use this config only for split mode.
+routes = [
+  { pattern = "cake.g4f.space", custom_domain = true, enabled = true, previews_enabled = false }
+]
+
 # R2 bucket for storing issued UUIDs, baked cakes, and IP counters
 [[r2_buckets]]
 binding = "CAKE_BUCKET"
@@ -10,13 +16,15 @@ bucket_name = "g4f-cake"
 # KV namespace for fast IP rate-limit lookups and salt rotation
 [[kv_namespaces]]
 binding = "CAKE_KV"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "ac3a8ffbd37b45819521d653d0617868"
 
 # Environment variables
 [vars]
 CAKE_DIFFICULTY = "4"            # number of leading zero bits in the SHA-256 digest
 CAKES_PER_IP_PER_DAY = "50"      # max cakes a single IP can bake per day
 CAKE_CREDIT_CENTS = "5"          # 5 cents ($0.05) per accepted cake
+CAKE_START_CREDIT_CENTS = "10"   # one-time daily starter credit after browser check
+CAKE_START_MIN_DELAY_MS = "1200" # minimum time between start challenge and claim
 SALT_ROTATE_INTERVAL = "3600"   # rotate the global salt every 3600 seconds
 MEMBERS_API_BASE = "https://g4f.dev/members/api"
 

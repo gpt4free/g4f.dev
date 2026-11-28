@@ -49,12 +49,12 @@
 
     <!-- style.css and chat-modern.css @import these; preloading starts the
          requests during HTML parsing instead of after the CSS is fetched. -->
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500;600;700;800;900&display=swap" />
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" />
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" />
 
     <link rel="stylesheet" href="/dist/css/style.css?v={{ v }}" />
     <link rel="stylesheet" href="/dist/css/chat-modern.css?v={{ v }}" />
-    <link rel="stylesheet" href="/dist/css/social-links.css?v={{ v }}" />
+    <link rel="stylesheet" href="/dist/css/social-links.css?v={{ v }}" media="print" onload="this.media='all'" />
     <script src="/dist/js/social-links.js?v={{ v }}" defer></script>
     <script>
       // "Switch back to classic": disable the modern UI layer (chat-modern.css)
@@ -64,8 +64,11 @@
         if (modernLink) modernLink.disabled = true;
       }
     </script>
-    <!-- Font Awesome uses font-display:block; keeping it blocking avoids a
-         late icon-font swap that shifts the empty state on desktop. -->
+    <!-- Font Awesome icons are layout-critical above the fold, so its CSS
+         stays render-blocking (a deferred swap shifted the empty state). The
+         faces use font-display:swap; preloading every face would download
+         ~300 KiB of icon fonts before first paint, so the browser now fetches
+         only the faces the page actually uses. -->
     <link rel="stylesheet" href="/dist/css/all.min.css" />
     <link rel="stylesheet" href="/dist/css/dracula.min.css" media="print" onload="this.media='all'" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/photoswipe/dist/photoswipe.css" media="print" onload="this.media='all'" />
@@ -85,17 +88,72 @@
     <script src="/dist/js/mcp-client.js?v={{ v }}" defer></script>
     <script src="/dist/js/oauth-client.js?v={{ v }}" defer></script>
     <script src="/dist/js/framework.js?v={{ v }}" defer></script>
+    <script>
+      // Text-rendering libraries: sanitize-html (~180 KiB) and highlight.js
+      // (~116 KiB) are only needed once a message is rendered. Load them
+      // together with the addons on first interaction (v2.js awaits this)
+      // instead of competing with the first paint.
+      let renderLibsPromise;
+      window.loadRenderLibs = function () {
+        if (!renderLibsPromise) {
+          const load = (src) => new Promise((resolve) => {
+            const script = document.createElement("script");
+            script.src = src;
+            script.async = false;
+            script.onload = resolve;
+            script.onerror = resolve;
+            document.head.appendChild(script);
+          });
+          renderLibsPromise = Promise.all([
+            load("/dist/js/sanitize-html.js"),
+            load("/dist/js/highlight.min.js").then(() => load("/dist/js/highlightjs-copy.min.js")),
+          ]);
+        }
+        return renderLibsPromise;
+      };
+    </script>
     <script src="/dist/js/v2.js?v={{ v }}" type="module" defer></script>
-    <script src="/dist/js/cake-baker.js?v={{ v }}" defer></script>
-    <script src="/dist/js/challenge-client.js?v={{ v }}" defer></script>
-    <script src="/dist/js/recorder.js" async></script>
-    <script src="/dist/js/highlight.min.js" async></script>
-    <script src="/dist/js/highlightjs-copy.min.js" async></script>
+    <!-- Load the select menu explicitly as well as through v2.js so the
+         provider/model controls upgrade even while an older cached v2.js
+         bundle is still being served by the chat service worker. -->
+    <script src="/dist/js/addons/addon-select-menu.js?v={{ v }}" type="module" defer></script>
+    <script>
+      // Credit baking (proof-of-work + local challenge solving) is background
+      // work that is not needed for first paint. Its two scripts are ~107 KiB
+      // and start workers/timers, so load them once the page is idle instead
+      // of competing with the critical render path.
+      (function () {
+        const sources = [
+          "/dist/js/cake-baker.js?v={{ v }}",
+          "/dist/js/challenge-client.js?v={{ v }}"
+        ];
+        const load = () => {
+          sources.forEach((src) => {
+            const script = document.createElement("script");
+            script.src = src;
+            script.defer = true;
+            document.head.appendChild(script);
+          });
+        };
+        const start = () => {
+          if ("requestIdleCallback" in window) {
+            requestIdleCallback(load, { timeout: 4000 });
+          } else {
+            setTimeout(load, 2000);
+          }
+        };
+        if (document.readyState === "complete") {
+          start();
+        } else {
+          window.addEventListener("load", start, { once: true });
+        }
+      })();
+    </script>
+    <script src="/dist/js/recorder.js" async fetchpriority="low"></script>
     <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/jsencrypt/bin/jsencrypt.min.js" defer></script>
-    <script src="/dist/js/sanitize-html.js" async></script>
     <script src="/dist/js/titlebar.js?v={{ v }}" defer></script>
-    <script src="/chat/pwa.js" defer></script>
+    <script src="/chat/pwa.js?v={{ v }}-select-menu-2" defer></script>
     <script type="module">
         import container from "/dist/js/providers.js";
         for (const [key, value] of Object.entries(container)) {
@@ -147,35 +205,35 @@
       };
     </script>
     <script>
-      var tag = document.createElement('script');
-      tag.src = "https://www.youtube.com/iframe_api";
-      var firstScriptTag = document.getElementsByTagName('script')[0];
-      firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
-    </script>
-
-    <script>
-      // The tokenizer is ~780 KiB and was the biggest startup long task.
-      // Fetch it on first interaction, or explicitly from the counting code.
-      let tokenCounterPromise;
-      window.loadTokenCounter = function () {
-        if (window.GPTTokenizer_o200k_base) return Promise.resolve();
-        try {
-          if (localStorage.getItem("countTokens") === "false") return Promise.resolve();
-        } catch (e) { /* storage can be unavailable in private mode */ }
-        if (!tokenCounterPromise) {
-          tokenCounterPromise = new Promise((resolve) => {
-            const script = document.createElement('script');
-            script.src = 'https://cdn.jsdelivr.net/npm/gpt-tokenizer/dist/o200k_base.js';
+      // YouTube's IFrame API is only needed when a message actually contains
+      // a video. Load it on demand instead of on every page load; the player
+      // in addon-messages awaits this before creating a YT.Player.
+      let youTubePromise;
+      window.loadYouTubeAPI = function () {
+        if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+        if (!youTubePromise) {
+          youTubePromise = new Promise((resolve) => {
+            const previous = window.onYouTubeIframeAPIReady;
+            window.onYouTubeIframeAPIReady = function () {
+              if (typeof previous === "function") previous();
+              resolve(window.YT);
+            };
+            const script = document.createElement("script");
+            script.src = "https://www.youtube.com/iframe_api";
             script.async = true;
-            script.onload = resolve;
-            script.onerror = resolve;
+            script.onerror = () => resolve(null);
             document.head.appendChild(script);
           });
         }
-        return tokenCounterPromise;
+        return youTubePromise;
       };
-      window.addEventListener('pointerdown', () => window.loadTokenCounter(), { once: true, passive: true });
-      window.addEventListener('keydown', () => window.loadTokenCounter(), { once: true });
+    </script>
+
+    <script>
+      // Token counts are estimated in the UI (~4 characters per token, with
+      // CJK characters counted individually). The exact gpt-tokenizer bundle
+      // is ~780 KiB compressed and dominated first-interaction work, so it is
+      // intentionally not downloaded anymore.
     </script>
 
     <script>
@@ -281,7 +339,7 @@
                         </span>
                     </div>
                     <div class="info" role="region" aria-label="GitHub Repository">
-                        <i class="fa-brands fa-github" aria-hidden="true"></i>
+                        <i class="fa-solid fa-code-branch" aria-hidden="true"></i>
                         <span class="convo-title">
                             <span id="version_text" aria-live="polite" class="notranslate">github</span> ~
                             <a href="https://github.com/gpt4free/g4f.dev" target="_blank" rel="noopener noreferrer" class="notranslate">gpt4free/g4f.dev</a>
@@ -365,7 +423,7 @@
                   <div class="field">
                       <span class="label">Count Words and Tokens</span>
                       <input type="checkbox" id="countTokens" checked />
-                      <label for="countTokens" class="toogle" title="Enable word and token counting"></label>
+                      <label for="countTokens" class="toogle" title="Enable word and estimated token counting"></label>
                   </div>
                   <div class="field">
                       <span class="label">Download Generated Media</span>
@@ -729,8 +787,8 @@ Render audio URLs as HTML: &lt;audio controls src=&quot;http://example/audio.mp3
                           autocomplete="off"
                         ></textarea>
 
-                        <label class="file-label image-label" aria-label="USB device icon for uploads">
-                            <i class="fa-brands fa-usb" aria-hidden="true"></i>
+                        <label class="file-label image-label" aria-label="Upload files">
+                            <i class="fa-solid fa-upload" aria-hidden="true"></i>
                         </label>
 
                         <label class="file-label" for="file" aria-label="Attach one or multiple files">
@@ -771,11 +829,46 @@ Render audio URLs as HTML: &lt;audio controls src=&quot;http://example/audio.mp3
                 </section>
 
                 <nav class="chat-buttons" role="navigation" aria-label="Chat options">
-                    <div class="field">
-                        <button id="search" aria-label="Enable web search">
-                            <small class="sr-only">Enable web search</small>
-                            <i class="fa-solid fa-search" aria-hidden="true"></i>
+                    <div class="field chat-tools-field">
+                        <button id="chat-tools-button" class="chat-tools-trigger" type="button"
+                            aria-haspopup="true" aria-expanded="false" aria-controls="chat-tools-menu"
+                            aria-label="Open chat tools" title="Chat tools">
+                            <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+                            <span id="chat-tools-badge" class="chat-tools-badge hidden" aria-hidden="true">0</span>
                         </button>
+                        <div id="chat-tools-menu" class="chat-tools-menu hidden" role="menu"
+                            aria-label="Chat tools" aria-labelledby="chat-tools-button">
+                            <div class="chat-tools-menu-title" data-translate="true">Chat tools</div>
+                            <button id="search" class="chat-tools-item" type="button" role="menuitemcheckbox"
+                                aria-checked="false" title="Add fresh web results to the answer">
+                                <i class="fa-solid fa-globe" aria-hidden="true"></i>
+                                <span class="chat-tools-item-body">
+                                    <span class="chat-tools-item-label" data-translate="true">Web search</span>
+                                    <small class="chat-tools-item-desc" data-translate="true">Ground answers in fresh results</small>
+                                </span>
+                                <span class="chat-tools-item-state">Off</span>
+                            </button>
+                            <button id="coding-mode" class="chat-tools-item" type="button" role="menuitemcheckbox"
+                                aria-checked="false" title="Get code-first answers with complete snippets">
+                                <i class="fa-solid fa-code" aria-hidden="true"></i>
+                                <span class="chat-tools-item-body">
+                                    <span class="chat-tools-item-label" data-translate="true">Coding mode</span>
+                                    <small class="chat-tools-item-desc" data-translate="true">Code-first answers, full files, tests</small>
+                                </span>
+                                <span class="chat-tools-item-state">Off</span>
+                            </button>
+                            <button id="chat-tools-manage" class="chat-tools-item" type="button" role="menuitem"
+                                title="Choose the MCP tools the model may call">
+                                <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i>
+                                <span class="chat-tools-item-body">
+                                    <span class="chat-tools-item-label" data-translate="true">MCP tools</span>
+                                    <small class="chat-tools-item-desc" data-translate="true">Choose tools the model may call</small>
+                                </span>
+                                <span id="chat-tools-mcp-state" class="chat-tools-item-state">None</span>
+                                <i class="fa-solid fa-chevron-right chat-tools-item-chevron" aria-hidden="true"></i>
+                            </button>
+                            <div class="chat-tools-menu-hint" data-translate="true">Tools apply to your next messages.</div>
+                        </div>
                     </div>
                     <div class="field">
                         <label for="model" class="sr-only">Select AI Model</label>

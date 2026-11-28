@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = "https://g4f.dev";
 // Every language with a community translation package at
-// https://beta.g4f.dev/challenge/translations/languages. English stays
+// https://g4f.space/challenge/translations/languages. English stays
 // unprefixed, so it is not generated.
 export const LOCALES = [
   "ar", "bg", "cs", "da", "de", "el", "es", "et", "fa", "fi",
@@ -34,7 +34,7 @@ const SKIP_DIRS = new Set([
   "workers", ".vercel", ".wrangler",
 ]);
 const SKIP_FILES = new Set(["404.html", "google-site-verification.html"]);
-const DEFAULT_TRANSLATIONS_URL = "https://beta.g4f.dev/challenge/translations";
+const DEFAULT_TRANSLATIONS_URL = "https://g4f.space/challenge/translations";
 const TRANSLATIONS_TIMEOUT_MS = 15000;
 const TRANSLATIONS_CONCURRENCY = 6;
 // Metadata is translated from the same community catalog as the visible copy.

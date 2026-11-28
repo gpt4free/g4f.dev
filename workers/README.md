@@ -8,8 +8,9 @@ dedicated subdomains.
 
 The default deployment is a single Worker (`api`) with
 `workers/g4f-space-router.js` as its entry point. It imports the API, auth,
-Puter, Pollinations, Ollama, OpenRouter, and Gemini modules and dispatches requests by
-host and path, so deploying from the repository root covers everything:
+Puter, Pollinations, Ollama, OpenRouter, Gemini, cake, and challenge modules and
+dispatches requests by host and path, so deploying from the repository root
+covers everything:
 
 ```bash
 npx wrangler deploy
@@ -39,6 +40,8 @@ npm run deploy:404
 | Ollama | `ollama.js` | `wrangler-ollama.toml` | `g4f.space/api/ollama/*` | `ollama.g4f.space/*` |
 | OpenRouter | `openrouter.js` | `wrangler-openrouter.toml` | `g4f.space/api/openrouter/*` | `openrouter.g4f.space/*` |
 | Gemini | `gemini.js` | `wrangler-gemini.toml` | `g4f.space/api/gemini/*` | `gemini.g4f.space/*` |
+| Cake (proof-of-work credits) | `cake-worker.js` | `wrangler-cake.toml` | `g4f.space/cake/*` | `cake.g4f.space/*` |
+| Challenge (local-model credits) | `challenge-worker.js` | — (bundled with the router) | `g4f.space/challenge/*` | `challenge.g4f.space/*` |
 
 Every public API request goes through the API worker first. It authenticates the
 caller, applies API keys, rate limits, the anonymous credit gate, and usage
@@ -51,10 +54,10 @@ same limits as the shared-host path.
 
 The `g4f.space` apex remains a custom domain so Cloudflare manages its DNS.
 The router forwards only `/v1`, `/api`, `/custom`, `/members`, `/backend-api`,
-`/media`, `/thumbnail`, `/search`, `/files`, `/pa`, and `/proxy` (including
-their subpaths) to the API/auth modules. Other paths receive a router 404
-without invoking those modules. Provider and auth subdomains retain their
-dedicated routing.
+`/media`, `/thumbnail`, `/search`, `/files`, `/pa`, `/proxy`, `/cake`, and
+`/challenge` (including their subpaths) to the API/auth/cake/challenge modules.
+Other paths receive a router 404 without invoking those modules. Provider,
+cake, challenge, and auth subdomains retain their dedicated routing.
 
 Each provider module also strips its `/api/<provider>` mount prefix at the edge
 of its `fetch` handler, which keeps it usable in split deployments.
@@ -71,6 +74,8 @@ https://g4f.space/api/community          API worker -> Pollinations community ti
 https://g4f.space/api/ollama             API worker -> Ollama module
 https://g4f.space/api/openrouter         API worker -> OpenRouter module
 https://g4f.space/api/gemini            API worker -> Gemini module
+https://g4f.space/cake                  Cake credit worker
+https://g4f.space/challenge             Challenge credit worker
 https://g4f.space/members                Auth / members worker
 https://g4f.space/v1/secret              Auth / members worker
 
@@ -80,6 +85,8 @@ https://community.g4f.space              API worker -> Pollinations community ti
 https://ollama.g4f.space                 API worker -> Ollama module
 https://openrouter.g4f.space             API worker -> OpenRouter module
 https://gemini.g4f.space                 API worker -> Gemini module
+https://cake.g4f.space                   Cake credit worker
+https://challenge.g4f.space              Challenge credit worker
 https://auth.g4f.space                   Auth / members worker
 ```
 
@@ -90,6 +97,36 @@ session cookie from `g4f.dev/members.html`. The auth worker therefore serves
 the members page at `https://auth.g4f.space/members.html` (fetched from the
 static g4f.dev page with a `<base>` for assets). The g4f.dev page probes
 `/members/api/cookie-check` and redirects there when cookies are blocked.
+
+### Passkeys (WebAuthn)
+
+Members can register platform passkeys or security keys from
+`https://auth.g4f.space/members.html`. The auth worker runs the WebAuthn
+ceremony on the auth host and binds credentials to the configured RP ID, so the
+members page on `g4f.dev` redirects passkey actions there first.
+
+| Endpoint | Auth | Purpose |
+| --- | --- | --- |
+| `POST /members/api/user/passkeys/register/options` | session | Create a registration challenge |
+| `POST /members/api/user/passkeys/register/verify` | session | Store the credential public key and credential id |
+| `GET /members/api/user/passkeys` | session | List this account's passkeys |
+| `POST /members/api/user/passkeys/remove` | session | Remove one passkey |
+| `GET /members/api/auth/passkey/options` | none | Start a discoverable-credential login |
+| `POST /members/api/auth/passkey/verify` | none | Verify the assertion and create a session |
+
+The worker stores only the public key and metadata. Credential ids are indexed
+in `MEMBERS_KV` under `passkey_credential:<id>`; registration and login
+challenges are single-use and expire after five minutes. Set these variables
+when the auth worker is deployed to a different host:
+
+```bash
+npx wrangler secret put WEBAUTHN_RP_ID      # default: g4f.space
+npx wrangler secret put WEBAUTHN_RP_NAME    # default: GPT4Free
+npx wrangler secret put WEBAUTHN_ORIGINS    # default: https://auth.g4f.space,https://g4f.space
+```
+
+The RP ID must be a registrable suffix of every allowed origin. For local
+development use `WEBAUTHN_RP_ID=localhost` and an `http://localhost` origin.
 
 ```bash
 curl https://g4f.space/api/ollama/models
@@ -206,14 +243,25 @@ was added fall back to their pathname or `unknown`.
    wrangler d1 create usage_db
    ```
 
-   Put the returned IDs into `wrangler.toml`. `CAKE_KV` is optional: leave the
-   binding commented out if you do not deploy the cake worker; the API worker
-   handles a missing binding gracefully.
+   Put the returned IDs into `wrangler.toml`. `CAKE_KV` backs both the cake
+   and challenge services; the same namespace id is used by
+   `workers/wrangler-cake.toml` in split deployments.
+
+   Then set the challenge secrets (the cake worker shares
+   `CHALLENGE_JWT_SECRET` so challenge credit JWTs redeem through
+   `/cake/redeem`):
+
+   ```bash
+   npx wrangler secret put CHALLENGE_SECRET
+   npx wrangler secret put CHALLENGE_JWT_SECRET
+   npx wrangler secret put ADMIN_API_KEY
+   ```
 
 3. **Custom domains / DNS**: the root `wrangler.toml` attaches `g4f.space`,
-   `www`, `api`, `auth`, `puter`, `pollinations`, and `ollama` as **custom
-   domains**, matching the existing g4f.space deployment. Wrangler creates the
-   proxied DNS records and certificates for those hostnames.
+   `www`, `api`, `auth`, `puter`, `pollinations`, `ollama`, `cake`, and
+   `challenge` as **custom domains**, matching the existing g4f.space
+   deployment. Wrangler creates the proxied DNS records and certificates for
+   those hostnames.
 
    If a hostname already has a conflicting proxied DNS record, either remove
    that record or use a path route with `zone_name = "g4f.space"` instead.
@@ -244,10 +292,11 @@ was added fall back to their pathname or `unknown`.
    ```
 
    The root `wrangler.toml` points at `workers/g4f-space-router.js`, which
-   imports the API, auth/members, Puter, Pollinations, and Ollama modules and
-   dispatches by host and path. One command deploys all roles, and the
-   configuration has no `[assets]` section, so Wrangler no longer tries to
-   upload the site (which caused `Asset too large`).
+   imports the API, auth/members, Puter, Pollinations, Ollama, OpenRouter,
+   Gemini, cake, and challenge modules and dispatches by host and path. One
+   command deploys all roles, and the configuration has no `[assets]` section,
+   so Wrangler no longer tries to upload the site (which caused
+   `Asset too large`).
 
    Preview the bundle without uploading:
 
@@ -290,7 +339,7 @@ from whichever Worker currently owns them before switching modes.
 | Binding | Type | Purpose |
 | --- | --- | --- |
 | `MEMBERS_KV` | KV | Sessions, API keys, public server index |
-| `CAKE_KV` | KV (optional) | Baked cake credits for anonymous users |
+| `CAKE_KV` | KV (shared) | Baked cake credits for anonymous users |
 | `MEMBERS_BUCKET` | R2 | User profiles and conversation data |
 | `USAGE_DB` | D1 | `usage_logs` (14-day retention) |
 | `ERRORS_DB` | D1 | `error_logs` (30-day retention) |
@@ -301,6 +350,45 @@ from whichever Worker currently owns them before switching modes.
 
 The scheduled trigger runs every 15 minutes to refresh the public server
 index; hourly runs also prune the D1 tables.
+
+### Cake and challenge workers
+
+Both modules are bundled into the root router or can be deployed separately
+(`workers/wrangler-cake.toml` for cake). They share one KV namespace.
+
+| Binding | Type | Purpose |
+| --- | --- | --- |
+| `CAKE_KV` | KV | Issue batches, baked cakes, credits, translations, follow-ups |
+| `CHALLENGE_SECRET` | secret | AES-GCM key material for sealing challenges |
+| `CHALLENGE_JWT_SECRET` | secret | HS256 signing secret shared with the cake worker for `/cake/redeem` |
+| `ADMIN_API_KEY` | secret (optional) | Bearer token for admin endpoints |
+| `CAKE_DIFFICULTY` | var | Leading zero bits required for a proof-of-work cake |
+| `CAKE_CREDIT_CENTS` | var | Credit per accepted cake/challenge |
+| `CAKE_PER_IP_PER_DAY` | var | Daily bake limit per IP |
+| `CAKE_START_CREDIT_CENTS` | var | One starter credit per IP/day after the browser check |
+| `CAKE_START_MIN_DELAY_MS` | var | Minimum delay between starter nonce issue and claim |
+| `CHALLENGE_PER_IP_PER_DAY` | var | Daily solve limit per IP |
+| `CHALLENGE_MAX_PER_DAY` | var | Daily issue limit per IP |
+| `CHALLENGE_TTL_SEC` | var | Challenge validity after issue |
+| `TRANSLATIONS_BATCH` | var | Snippets per translation challenge |
+
+`/cake/users` is cached for 60 seconds at the edge and per isolate;
+`/cake/status` is cached for 5 seconds per IP. The public challenge GETs
+(`/challenge/translations`, `/challenge/translations/languages`,
+`/challenge/followups`) are stored in the Cloudflare Cache API for an hour
+with a 24-hour stale-while-revalidate window, so repeated reads do not touch
+KV. Challenge redemption calls the cake module directly inside the router
+(`env.CAKE_WORKER`) instead of a public subrequest.
+
+The dedicated hosts accept bare paths (`https://cake.g4f.space/status`,
+`https://challenge.g4f.space/translations`); the router also keeps the
+`/cake/*` and `/challenge/*` paths on `g4f.space` for compatibility.
+
+`GET /cake/start` + `POST /cake/start` provide the one-time daily starter
+credit. The worker scores header count/values, TLS and HTTP metadata,
+Cloudflare Bot Management (when available), origin/referer, timing, and
+client hints before crediting an IP once per UTC day. See
+[docs/challenge-cakes.md](../docs/challenge-cakes.md#starter-credits-and-bot-detection).
 
 ### Pollinations worker — `wrangler-pollinations.toml`
 

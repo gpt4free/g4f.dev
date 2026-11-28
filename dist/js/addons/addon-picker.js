@@ -1036,28 +1036,27 @@ const apiExport = {};
         const r = refs();
         if (!r.refreshBtn) return;
         r.refreshBtn.classList.add('spinning');
-        try {
-            state.providers = [];
-            const cachedProviders = await getCachedProviders();
-            if (cachedProviders && Array.isArray(cachedProviders.models)) {
-                await loadProvidersState(cachedProviders);
-            }
-            const seen = new Set();
+        state.providers = [];
+        const cachedProviders = await getCachedProviders();
+        if (cachedProviders && Array.isArray(cachedProviders.models)) {
+            await loadProvidersState(cachedProviders);
+        }
+        const seen = new Set();
 
-            // "All Providers" pseudo-entry — collects models from all visible providers
-            const allEntry = {
-                name: '__all__',
-                label: 'All Providers',
-                tags: '',
-                baseUrl: '',
-                backupUrl: '',
-                models: [],
-                type: 'all',
-                isHidden: false,
-                isDisabled: false,
-                marker: '',
-            };
-
+        // "All Providers" pseudo-entry — collects models from all visible providers
+        const allEntry = {
+            name: '__all__',
+            label: 'All Providers',
+            tags: '',
+            baseUrl: '',
+            backupUrl: '',
+            models: [],
+            type: 'all',
+            isHidden: false,
+            isDisabled: false,
+            marker: '',
+        };
+        async function loadCoreProviders() {
             // ----------------------------------------------------------
             // 0. Core providers (from /backend-api/v2/providers)
             // ----------------------------------------------------------
@@ -1101,7 +1100,9 @@ const apiExport = {};
             } catch (e) {
                 console.warn('Picker: failed to load core providers', e);
             }
+        }
 
+        async function loadLiveProviders() {
             // ----------------------------------------------------------
             // 1. Live providers (from window.loadProviders() / providers.json)
             // ----------------------------------------------------------
@@ -1150,7 +1151,9 @@ const apiExport = {};
                 });
                 allEntry.models = allEntry.models.concat(models);
             }
+        }
 
+        async function loadCustomProviders() {
             // ----------------------------------------------------------
             // 2. Custom providers (local Custom + API custom servers)
             // ----------------------------------------------------------
@@ -1255,7 +1258,9 @@ const apiExport = {};
                 });
                 allEntry.models = allEntry.models.concat(models);
             }
+        }
 
+        async function loadPaProviders() {
             // ----------------------------------------------------------
             // 3. PA providers (from window._paProviders or /pa/providers)
             // ----------------------------------------------------------
@@ -1305,6 +1310,14 @@ const apiExport = {};
             if (!cachedProviders || !Array.isArray(cachedProviders.models)) {
                 await loadProvidersState(allEntry);
             }
+        }
+        try {
+            await Promise.all([
+                loadCoreProviders(),
+                loadLiveProviders(),
+                loadCustomProviders(),
+                loadPaProviders()
+            ]);
         } catch (e) {
             console.error('Picker: failed to load', e);
             notify('Picker: failed to load providers', 'error');
@@ -1484,7 +1497,7 @@ const apiExport = {};
                 if (m.provider === 'default') continue;
                 // Skip models from hidden/disabled providers unless showHidden is on
                 const prov = state.providers.find(p => p.name === m.provider);
-                if (prov && (prov.isHidden || prov.isDisabled) && !state.showHidden) continue;
+                if (!prov || (prov.isHidden || prov.isDisabled) && !state.showHidden) continue;
                 const key = prov.label || prov.name;
                 if (!byProv[key]) byProv[key] = [];
                 byProv[key].push(m);

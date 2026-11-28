@@ -2,8 +2,8 @@
 //
 // This is the entry point used by `npx wrangler deploy` from the repository
 // root. It keeps the API worker, auth/members worker, Puter worker,
-// Pollinations, Ollama, OpenRouter, and Gemini workers in one deployment so
-// that a single command can serve all of them:
+// Pollinations, Ollama, OpenRouter, Gemini, cake, and challenge workers in one
+// deployment so that a single command can serve all of them:
 //
 //   https://g4f.space/v1                     -> API worker
 //   https://g4f.space/api/puter/*            -> API worker -> Puter
@@ -12,6 +12,8 @@
 //   https://g4f.space/api/ollama/*           -> API worker -> Ollama
 //   https://g4f.space/api/openrouter/*       -> API worker -> OpenRouter
 //   https://g4f.space/api/gemini/*           -> API worker -> Gemini
+//   https://g4f.space/cake/*                 -> cake worker
+//   https://g4f.space/challenge/*            -> challenge worker
 //   https://g4f.space/members/*              -> auth/members worker
 //   https://g4f.space/v1/secret/*            -> auth/members worker
 //
@@ -21,6 +23,8 @@
 //   https://ollama.g4f.space/*               -> API worker -> Ollama
 //   https://openrouter.g4f.space/*           -> API worker -> OpenRouter
 //   https://gemini.g4f.space/*               -> API worker -> Gemini
+//   https://cake.g4f.space/*                 -> cake worker
+//   https://challenge.g4f.space/*            -> challenge worker
 //   https://auth.g4f.space/*                 -> auth/members worker
 //
 // Every public API request goes through the API worker first, so its auth,
@@ -41,8 +45,10 @@ import pollinationsWorker from "./pollinations.js";
 import ollamaWorker from "./ollama.js";
 import openrouterWorker from "./openrouter.js";
 import geminiWorker from "./gemini.js";
+import cakeWorker from "./cake-worker.js";
+import challengeWorker from "./challenge-worker.js";
 
-const WORKER_VERSION = "2026-11-25-gemini-1";
+const WORKER_VERSION = "2026-11-28-cake-challenge-1";
 
 const PROVIDER_WORKERS = {
   puter: puterWorker,
@@ -63,6 +69,8 @@ const PROVIDERS = [
 
 const MAIN_HOSTS = new Set(["g4f.space", "www.g4f.space", "api.g4f.space"]);
 const AUTH_HOSTS = new Set(["auth.g4f.space"]);
+const CAKE_HOSTS = new Set(["cake.g4f.space"]);
+const CHALLENGE_HOSTS = new Set(["challenge.g4f.space"]);
 const G4F_SPACE_API_PATHS = [
   "/v1",
   "/api",
@@ -76,6 +84,8 @@ const G4F_SPACE_API_PATHS = [
   "/pa",
   "/proxy",
   "/headers",
+  "/cake",
+  "/challenge",
   "/openapi.json"
 ];
 const G4F_API_PATHS = [
@@ -132,6 +142,29 @@ function authRequest(request) {
     return new Request(url, request);
   }
   return request;
+}
+
+// The cake and challenge modules are plain Web-API workers. They are mounted
+// on path prefixes (`/cake/*`, `/challenge/*`) and can also be reached through
+// their own hostnames. Both workers normalize bare paths internally, so the
+// original Request is passed through unchanged — this preserves `request.cf`
+// (TLS/HTTP fingerprint, bot management, geo) for the starter bot check.
+function isCakeRequest(url) {
+  return CAKE_HOSTS.has(url.hostname.toLowerCase()) ||
+    url.pathname === "/cake" ||
+    url.pathname.startsWith("/cake/");
+}
+
+function isChallengeRequest(url) {
+  return CHALLENGE_HOSTS.has(url.hostname.toLowerCase()) ||
+    url.pathname === "/challenge" ||
+    url.pathname.startsWith("/challenge/");
+}
+
+// Hand the challenge worker the cake module directly so redeeming a challenge
+// credit needs neither a public network hop nor an extra billed subrequest.
+function challengeEnv(env) {
+  return { ...env, CAKE_WORKER: cakeWorker };
 }
 
 const LOOP_HEADER = "x-g4f-worker-hop";
@@ -209,8 +242,8 @@ function versionResponse(env) {
     worker: "g4f.space-router",
     version: WORKER_VERSION,
     providerWorkers: Object.keys(env.PROVIDER_WORKERS || PROVIDER_WORKERS),
-    workers: ["api", "auth", "puter", "pollinations", "ollama", "openrouter", "gemini"],
-    hosts: ["g4f.space", "www.g4f.space", "api.g4f.space", "auth.g4f.space", "puter.g4f.space", "pollinations.g4f.space", "community.g4f.space", "ollama.g4f.space", "openrouter.g4f.space", "gemini.g4f.space"]
+    workers: ["api", "auth", "puter", "pollinations", "ollama", "openrouter", "gemini", "cake", "challenge"],
+    hosts: ["g4f.space", "www.g4f.space", "api.g4f.space", "auth.g4f.space", "puter.g4f.space", "pollinations.g4f.space", "community.g4f.space", "ollama.g4f.space", "openrouter.g4f.space", "gemini.g4f.space", "cake.g4f.space", "challenge.g4f.space"]
   }, {
     headers: { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" }
   });
@@ -250,6 +283,12 @@ export default {
         return withVersion(await worker.fetch(directProviderRequest(request, provider), apiEnv(env), ctx));
       }
       return loopResponse();
+    }
+    if (isCakeRequest(url)) {
+      return withVersion(await cakeWorker.fetch(request, env, ctx));
+    }
+    if (isChallengeRequest(url)) {
+      return withVersion(await challengeWorker.fetch(request, challengeEnv(env), ctx));
     }
     if (isAuthRequest(url)) {
       return withVersion(await authWorker.fetch(authRequest(request), env, ctx));

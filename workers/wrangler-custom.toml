@@ -35,12 +35,9 @@ id = "87b74eadf8124782a9b10dda75a872b6"
 
 # KV Namespace (shared with cake worker — read baked credits to grant
 # anonymous users extra usage proportional to their proof-of-work cakes).
-# Optional: uncomment after creating it with
-#   npx wrangler kv namespace create CAKE_KV
-# The API worker degrades gracefully when CAKE_KV is absent.
-# [[kv_namespaces]]
-# binding = "CAKE_KV"
-# id = "<CAKE_KV_NAMESPACE_ID>"
+[[kv_namespaces]]
+binding = "CAKE_KV"
+id = "ac3a8ffbd37b45819521d653d0617868"
 
 # D1 Database for error tracking (error_logs table). Schema:
 #   CREATE TABLE error_logs (

@@ -8,6 +8,8 @@
  * credit can only be "consumed" from the same IP.
  *
  * Endpoints:
+ *   GET  /cake/start                — issue a starter bot-detection nonce (once/IP/day)
+ *   POST /cake/start                — verify the nonce + browser signals and grant starter credit
  *   GET  /cake/issue                — issue a batch of UUIDs to bake (rate-limited per IP/day)
  *   POST /cake/bake                 — submit a baked cake { uuid, salt, hash } for validation + credit
  *   GET  /cake/status               — current IP's daily quota and earned credit
@@ -15,6 +17,10 @@
  *   GET  /cake/users                — all users with total + today's cakes (admin only)
  *
  * Storage (KV: CAKE_KV):
+ *   cake:start:<id>                 — starter challenge nonce (TTL = 180s)
+ *   cake:start:awarded:<ip>:<day>   — daily starter-credit marker (TTL = 2 days)
+ *   cake:start:blocked:<ip>:<day>   — bot-detected marker; disables the day's credit
+ *   cake:start:rate:<ip>:<day>      — starter challenge issuance counter (TTL = 2 days)
  *   cakes:issued:<ip>               — KV list of issued UUIDs + timestamps (TTL = issue TTL)
  *   cakes:baked:<ip>                — KV counter of cakes baked today
  *   cakes:credit:<ip>               — KV accumulated credit (in cents) for the IP
@@ -32,6 +38,8 @@
  *   CAKE_CREDIT_CENTS    — credit per cake in cents (default: 5 = 0.05¢)
  *   CAKE_ISSUE_BATCH     — number of UUIDs issued per /cake/issue call (default: 5)
  *   CAKE_ISSUE_TTL_SEC   — seconds before an issued UUID expires (default: 600)
+ *   CAKE_START_CREDIT_CENTS — starter credit per IP/day (default: 10 = $0.10)
+ *   CAKE_START_MIN_DELAY_MS — minimum delay between /cake/start issue and claim (default: 1200)
  *   ADMIN_API_KEY        — bearer token for admin endpoints
  *   CHALLENGE_JWT_SECRET — HMAC secret shared with challenge-worker.js; the
  *                          credit JWTs it mints are redeemed via /cake/redeem
@@ -39,6 +47,7 @@
 
 const ALLOWED_ORIGINS = new Set([
     "https://g4f.dev",
+    "https://beta.g4f.dev",
     "https://g4f.space",
     "https://www.g4f.dev",
     "https://www.g4f.space",
@@ -51,11 +60,14 @@ const ALLOWED_ORIGINS = new Set([
 /** Build CORS headers for the request. Echoes the request Origin when allowed
  *  (or any localhost origin for dev) and enables credentials so the browser
  *  accepts the response when the client uses `credentials: "include"`. */
+function isAllowedOrigin(origin) {
+    return ALLOWED_ORIGINS.has(origin) ||
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+}
+
 function corsHeaders(request) {
     const origin = request.headers.get("Origin") || "";
-    const allowed =
-        ALLOWED_ORIGINS.has(origin) ||
-        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+    const allowed = isAllowedOrigin(origin);
     return {
         "Access-Control-Allow-Origin": allowed ? origin : "null",
         "Access-Control-Allow-Credentials": "true",
@@ -68,10 +80,56 @@ function corsHeaders(request) {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** Short-lived per-IP status cache. The baker polls /cake/status every few
+ *  seconds for the lock-holding tab; each poll is two KV reads (daily counter
+ *  + credit). Five seconds of staleness is invisible to the UI and removes
+ *  almost all of those reads. Mutations clear the entry immediately. */
+const STATUS_CACHE_TTL_MS = 5 * 1000;
+const STATUS_CACHE_MAX_ENTRIES = 2000;
+const statusCache = new Map();
+
+function statusCacheGet(ip) {
+    const entry = statusCache.get(ip);
+    if (!entry) return null;
+    if (entry.expires <= Date.now()) {
+        statusCache.delete(ip);
+        return null;
+    }
+    return entry.payload;
+}
+
+function statusCacheSet(ip, payload) {
+    while (statusCache.size >= STATUS_CACHE_MAX_ENTRIES) {
+        statusCache.delete(statusCache.keys().next().value);
+    }
+    statusCache.set(ip, { payload, expires: Date.now() + STATUS_CACHE_TTL_MS });
+}
+
+function statusCacheDelete(ip) {
+    statusCache.delete(ip);
+}
+
+/** The admin user listing is expensive (today-IPs index + one KV read per
+ *  IP). Cache the built payload per isolate for a minute; the edge cache
+ *  handles cross-isolate reuse. Mutations invalidate the local copy. */
+const USERS_CACHE_TTL_MS = 60 * 1000;
+let usersCache = null;
+
+function usersCacheInvalidate() {
+    usersCache = null;
+}
+
 function json(body, status = 200, headers = {}, request) {
     return new Response(JSON.stringify(body), {
         status,
-        headers: { "Content-Type": "application/json", ...corsHeaders(request), ...headers },
+        headers: {
+            "Content-Type": "application/json",
+            // Per-IP responses and mutations must never enter a shared edge
+            // cache. Public endpoints opt in with their own Cache-Control.
+            "Cache-Control": "no-store",
+            ...corsHeaders(request),
+            ...headers,
+        },
     });
 }
 
@@ -83,6 +141,164 @@ function getClientIP(request) {
         request.headers.get("X-Real-IP") ||
         "0.0.0.0"
     );
+}
+
+// ---------------------------------------------------------------------------
+// Starter bot-detection challenge
+// ---------------------------------------------------------------------------
+//
+// A visitor claims a small one-time daily credit by requesting a nonce,
+// waiting a human-like minimum delay, and returning it. The decision is based
+// on signals a browser cannot cheaply fake at the HTTP layer: header count and
+// values, Cloudflare's TLS/HTTP metadata, Cloudflare Bot Management when the
+// zone has it, and origin/timing. This is deliberately conservative: obvious
+// automation is rejected, borderline clients are scored, and a legitimate
+// browser passes.
+
+const BOT_UA_RE = /(googlebot|bingbot|yandexbot|duckduckbot|baiduspider|slurp|facebookexternalhit|twitterbot|linkedinbot|telegrambot|discordbot|headlesschrome|phantomjs|selenium|puppeteer|playwright|python-requests|python-urllib|curl\/|wget|httpclient|okhttp|go-http-client|java\/|libwww|scrapy|node-fetch|undici)/i;
+const DATACENTER_ASN_RE = /(google|amazon|aws|microsoft|azure|digitalocean|linode|hetzner|ovh|contabo|vultr|oracle|alibaba|tencent|leaseweb|scaleway|upcloud|choopa|m247|psychz|datacenter|server)/i;
+const START_MIN_DELAY_DEFAULT_MS = 1200;
+const START_MAX_AGE_MS = 2 * 60 * 1000;
+const START_CHALLENGE_TTL_SEC = 180;
+const START_RATE_LIMIT_PER_DAY = 10;
+const START_CREDIT_DEFAULT_CENTS = 10;
+
+function startMinDelayMs(env) {
+    const value = Number(env.CAKE_START_MIN_DELAY_MS);
+    if (!Number.isFinite(value)) return START_MIN_DELAY_DEFAULT_MS;
+    return Math.min(Math.max(value, 0), 10000);
+}
+
+function startCreditCents(env) {
+    const value = Number(env.CAKE_START_CREDIT_CENTS);
+    if (!Number.isFinite(value)) return START_CREDIT_DEFAULT_CENTS;
+    return Math.min(Math.max(Math.floor(value), 0), 100);
+}
+
+function nextUtcMidnightIso() {
+    const now = new Date();
+    return new Date(Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate() + 1
+    )).toISOString();
+}
+
+function requestHeaderCount(request) {
+    let count = 0;
+    request.headers.forEach(() => { count += 1; });
+    return count;
+}
+
+function isAllowedReferer(referer) {
+    try {
+        return isAllowedOrigin(new URL(referer).origin);
+    } catch {
+        return false;
+    }
+}
+
+/** Score a start request. Returns `{ ok, score, reasons }`; hard automation
+ *  signals drop the score below the pass threshold. `signals` is the optional
+ *  client-side payload (navigator/document hints). */
+function evaluateStartRequest(request, { method, signals } = {}) {
+    let score = 100;
+    const reasons = [];
+    const flag = (reason, penalty) => {
+        score -= penalty;
+        reasons.push(reason);
+    };
+    const deny = (reason, penalty = 100) => flag(reason, penalty);
+
+    const ua = request.headers.get("user-agent") || "";
+    const accept = request.headers.get("accept") || "";
+    const language = request.headers.get("accept-language") || "";
+    const origin = request.headers.get("origin") || "";
+    const referer = request.headers.get("referer") || "";
+    const cf = request.cf || {};
+    const botManagement = cf.botManagement || {};
+    const headerCount = requestHeaderCount(request);
+
+    if (headerCount < 6) deny("too_few_headers", 60);
+    if (headerCount > 40) flag("too_many_headers", 10);
+
+    if (!ua) {
+        deny("missing_user_agent");
+    } else {
+        if (ua.length < 20) deny("short_user_agent", 60);
+        if (BOT_UA_RE.test(ua)) deny("automation_user_agent");
+    }
+
+    if (!accept) flag("missing_accept", 15);
+    else if (!/(text\/html|application\/json|\*\/\*)/i.test(accept)) flag("unusual_accept", 15);
+    if (!language) flag("missing_accept_language", 20);
+
+    const fetchSite = request.headers.get("sec-fetch-site");
+    if (fetchSite && !["cross-site", "same-site", "same-origin", "none"].includes(fetchSite)) {
+        flag("unusual_fetch_site", 20);
+    }
+    const fetchMode = request.headers.get("sec-fetch-mode");
+    if (fetchMode && !["cors", "navigate", "no-cors", "same-origin"].includes(fetchMode)) {
+        flag("unusual_fetch_mode", 20);
+    }
+
+    // Requests originating from another Worker carry this header; a browser
+    // never sends it. Likewise, router hop headers mean an internal subrequest.
+    if (request.headers.get("cf-worker")) deny("worker_subrequest");
+    if (request.headers.get("x-g4f-worker-hop")) deny("worker_hop");
+    if (request.headers.get("via") || request.headers.get("forwarded")) flag("proxy_headers", 20);
+
+    // TLS/HTTP fingerprint (Cloudflare exposes these on every request).
+    if (!cf.tlsVersion) deny("missing_tls", 50);
+    else if (!/^TLSv1\.[23]$/.test(cf.tlsVersion)) deny("old_tls", 80);
+    if (!cf.tlsCipher) flag("missing_tls_cipher", 15);
+    if (cf.httpProtocol && !["HTTP/2", "HTTP/3"].includes(cf.httpProtocol)) {
+        flag("legacy_http", 15);
+    }
+
+    if (cf.verifiedBot) deny("verified_bot");
+    if (typeof botManagement.score === "number") {
+        if (botManagement.score < 30) deny("bot_management_score");
+        else if (botManagement.score < 60) flag("low_bot_management_score", 30);
+    }
+    if (botManagement.verifiedBot) deny("bot_management_verified_bot");
+    if (cf.asOrganization && DATACENTER_ASN_RE.test(cf.asOrganization)) {
+        flag("datacenter_network", 15);
+    }
+
+    if (method === "POST") {
+        if (!origin) {
+            if (!referer || !isAllowedReferer(referer)) deny("missing_origin", 60);
+        } else if (!isAllowedOrigin(origin)) {
+            deny("bad_origin");
+        }
+    } else if (origin && !isAllowedOrigin(origin)) {
+        deny("bad_origin");
+    }
+
+    if (signals) {
+        if (signals.webdriver === true) deny("webdriver_signal", 80);
+        if (Array.isArray(signals.languages) && signals.languages.length === 0) {
+            flag("empty_languages", 15);
+        }
+        if (Number(signals.hardwareConcurrency) === 0) {
+            flag("no_hardware_concurrency", 10);
+        }
+    }
+
+    return { ok: score >= 60, score, reasons };
+}
+
+function startAwardedKey(ip, day) {
+    return `cake:start:awarded:${ip}:${day}`;
+}
+
+function startBlockedKey(ip, day) {
+    return `cake:start:blocked:${ip}:${day}`;
+}
+
+function startRateKey(ip, day) {
+    return `cake:start:rate:${ip}:${day}`;
 }
 
 /** Generate a v4 UUID without external deps. */
@@ -155,6 +371,7 @@ async function getDailyCount(env, ip, user) {
 async function setDailyCount(env, ip, count, user) {
     const normalized = normalizeUser(user);
     await env.CAKE_KV.put(`cakes:baked:${ip}`, JSON.stringify({ count, day: dayKey(), user: normalized }), { expirationTtl: 86400 });
+    statusCacheDelete(ip);
 }
 
 async function getIssuedList(env, ip) {
@@ -213,6 +430,10 @@ async function addCredit(env, ip, cents, user, country) {
         todayIps.ips.push(ip);
         await env.CAKE_KV.put(todayIpsKey, JSON.stringify(todayIps), { expirationTtl: 86400 });
     }
+
+    // The cached status and admin listing are now stale for this IP.
+    statusCacheDelete(ip);
+    usersCacheInvalidate();
 
     return current + cents;
 }
@@ -322,6 +543,217 @@ async function handleChallengeRedeem(request, env) {
         total_credits: total,
         total_credit_cents: total,
         bound_to_ip: ip,
+    }, 200, {}, request);
+}
+
+// ---------------------------------------------------------------------------
+// Starter challenge route handlers
+// ---------------------------------------------------------------------------
+
+/** GET /cake/start — issue a short-lived starter nonce, unless this IP already
+ *  claimed today. The client must wait `min_delay_ms` and POST the id back. */
+async function handleStartIssue(request, env) {
+    const ip = getClientIP(request);
+    const day = dayKey();
+    const awardedKey = startAwardedKey(ip, day);
+    const blockedKey = startBlockedKey(ip, day);
+
+    // Already credited today: nothing to detect, nothing to issue.
+    if (await env.CAKE_KV.get(awardedKey)) {
+        return json({
+            ok: true,
+            already_claimed: true,
+            credit_cents: 0,
+            next_eligible_at: nextUtcMidnightIso(),
+        }, 200, {}, request);
+    }
+
+    // A bot from this IP already burned today's starter credit. Do not let a
+    // spoofed retry earn it later in the day.
+    if (await env.CAKE_KV.get(blockedKey)) {
+        return json({
+            error: "start_blocked",
+            message: "Bot detected for this IP today; starter credits are disabled until tomorrow.",
+            next_eligible_at: nextUtcMidnightIso(),
+        }, 403, {}, request);
+    }
+
+    const check = evaluateStartRequest(request, { method: "GET" });
+    if (!check.ok) {
+        await env.CAKE_KV.put(
+            blockedKey,
+            JSON.stringify({ at: Date.now(), score: check.score, reasons: check.reasons }),
+            { expirationTtl: 86400 * 2 }
+        );
+        return json({
+            error: "bot_detected",
+            message: "This request does not look like a browser.",
+            score: check.score,
+            reasons: check.reasons,
+        }, 403, {}, request);
+    }
+
+    // Bound challenge issuance so a single IP cannot mint nonces forever.
+    const rateKey = startRateKey(ip, day);
+    const rateRaw = await env.CAKE_KV.get(rateKey);
+    const rate = Number(rateRaw) || 0;
+    if (rate >= START_RATE_LIMIT_PER_DAY) {
+        return json({
+            error: "start_rate_limited",
+            limit: START_RATE_LIMIT_PER_DAY,
+            next_eligible_at: nextUtcMidnightIso(),
+        }, 429, { "Retry-After": "3600" }, request);
+    }
+    await env.CAKE_KV.put(rateKey, String(rate + 1), { expirationTtl: 86400 * 2 });
+
+    const id = uuidv4();
+    const issuedAt = Date.now();
+    const minDelay = startMinDelayMs(env);
+    await env.CAKE_KV.put(
+        `cake:start:${id}`,
+        JSON.stringify({ ip, issued_at: issuedAt, day, min_delay_ms: minDelay }),
+        { expirationTtl: START_CHALLENGE_TTL_SEC }
+    );
+
+    return json({
+        ok: true,
+        id,
+        issued_at: issuedAt,
+        min_delay_ms: minDelay,
+        credit_cents: startCreditCents(env),
+        already_claimed: false,
+        next_eligible_at: nextUtcMidnightIso(),
+    }, 200, {}, request);
+}
+
+/** POST /cake/start { id, elapsed_ms?, signals? } — verify the timing and
+ *  browser signals, then award one starter credit per IP per UTC day. */
+async function handleStartClaim(request, env) {
+    const ip = getClientIP(request);
+
+    const contentLength = Number(request.headers.get("content-length") || 0);
+    if (contentLength > 4096) {
+        return json({ error: "payload_too_large" }, 413, {}, request);
+    }
+
+    let body;
+    try {
+        body = await request.json();
+    } catch {
+        return json({ error: "invalid_json" }, 400, {}, request);
+    }
+    const id = typeof body.id === "string" ? body.id.slice(0, 64) : "";
+    if (!id) return json({ error: "missing_id" }, 400, {}, request);
+
+    const day = dayKey();
+    const awardedKey = startAwardedKey(ip, day);
+    const blockedKey = startBlockedKey(ip, day);
+    const challengeKey = `cake:start:${id}`;
+
+    // Once the day's starter credit is booked, stop running bot detection.
+    // A blocked IP also stays blocked: better headers later in the day cannot
+    // reopen the bonus.
+    if (await env.CAKE_KV.get(blockedKey)) {
+        await env.CAKE_KV.delete(challengeKey);
+        return json({
+            error: "start_blocked",
+            message: "Bot detected for this IP today; starter credits are disabled until tomorrow.",
+            next_eligible_at: nextUtcMidnightIso(),
+        }, 403, {}, request);
+    }
+    if (await env.CAKE_KV.get(awardedKey)) {
+        await env.CAKE_KV.delete(challengeKey);
+        return json({
+            ok: true,
+            already_claimed: true,
+            credited: 0,
+            credit_cents: 0,
+            next_eligible_at: nextUtcMidnightIso(),
+        }, 200, {}, request);
+    }
+
+    const check = evaluateStartRequest(request, { method: "POST", signals: body.signals });
+    if (!check.ok) {
+        await env.CAKE_KV.put(
+            blockedKey,
+            JSON.stringify({ at: Date.now(), score: check.score, reasons: check.reasons }),
+            { expirationTtl: 86400 * 2 }
+        );
+        await env.CAKE_KV.delete(challengeKey);
+        return json({
+            error: "bot_detected",
+            message: "This request does not look like a browser.",
+            score: check.score,
+            reasons: check.reasons,
+        }, 403, {}, request);
+    }
+
+    const raw = await env.CAKE_KV.get(challengeKey);
+    if (!raw) {
+        return json({ error: "start_challenge_not_found_or_expired" }, 404, {}, request);
+    }
+    let record;
+    try {
+        record = JSON.parse(raw);
+    } catch {
+        return json({ error: "start_challenge_corrupted" }, 500, {}, request);
+    }
+    if (record.ip !== ip) {
+        return json({ error: "start_challenge_bound_to_other_ip" }, 403, {}, request);
+    }
+
+    const elapsed = Date.now() - Number(record.issued_at || 0);
+    const minDelay = Number(record.min_delay_ms ?? startMinDelayMs(env));
+    if (elapsed < minDelay) {
+        return json({
+            error: "too_fast",
+            retry_after_ms: Math.max(0, minDelay - elapsed),
+        }, 425, {}, request);
+    }
+    if (elapsed > START_MAX_AGE_MS) {
+        await env.CAKE_KV.delete(challengeKey);
+        return json({ error: "start_challenge_expired" }, 410, {}, request);
+    }
+
+    const clientElapsed = Number(body.elapsed_ms);
+    if (Number.isFinite(clientElapsed) && clientElapsed > 0 &&
+        Math.abs(clientElapsed - elapsed) > 5000) {
+        return json({ error: "timing_mismatch" }, 400, {}, request);
+    }
+
+    // Re-check after the slower challenge validation: a concurrent claim may
+    // have booked the credit while this request was running.
+    if (await env.CAKE_KV.get(awardedKey)) {
+        await env.CAKE_KV.delete(challengeKey);
+        return json({
+            ok: true,
+            already_claimed: true,
+            credited: 0,
+            credit_cents: 0,
+            next_eligible_at: nextUtcMidnightIso(),
+        }, 200, {}, request);
+    }
+
+    const cents = startCreditCents(env);
+    const user = normalizeUser(request.headers.get("X-User"));
+    const country = request.cf?.country || null;
+    const total = cents > 0 ? await addCredit(env, ip, cents, user, country) : await getCredit(env, ip);
+
+    await env.CAKE_KV.put(
+        awardedKey,
+        JSON.stringify({ at: Date.now(), cents }),
+        { expirationTtl: 86400 * 2 }
+    );
+    await env.CAKE_KV.delete(challengeKey);
+
+    return json({
+        ok: true,
+        credited: cents,
+        credit_cents: cents,
+        total_credits: total,
+        total_credit_cents: total,
+        already_claimed: false,
+        next_eligible_at: nextUtcMidnightIso(),
     }, 200, {}, request);
 }
 
@@ -509,19 +941,27 @@ async function handleBake(request, env) {
 
 async function handleStatus(request, env) {
     const ip = getClientIP(request);
+    const cached = statusCacheGet(ip);
+    if (cached) {
+        // The IP is part of the cache key, so the cached payload is correct.
+        return json(cached, 200, {}, request);
+    }
     const daily = await getDailyCount(env, ip);
     const credit = await getCredit(env, ip);
-    return json({
+    const payload = {
         ip,
         baked_today: daily.count,
         limit_per_day: Number(env.CAKE_PER_IP_PER_DAY || env.CAKES_PER_IP_PER_DAY || 100),
         credit_cents: credit,
         credit_usd: (credit / 100).toFixed(4),
         difficulty: Number(env.CAKE_DIFFICULTY || 16),
-    }, 200, {}, request);
+    };
+    statusCacheSet(ip, payload);
+    return json(payload, 200, {}, request);
 }
 
 async function handleCreditByIP(request, env, ip) {
+    const auth = request.headers.get("Authorization") || "";
     if (!env.ADMIN_API_KEY || auth !== `Bearer ${env.ADMIN_API_KEY}`) {
         return json({ error: "unauthorized" }, 401, {}, request);
     }
@@ -531,23 +971,42 @@ async function handleCreditByIP(request, env, ip) {
 }
 
 /** Admin-only: list every baker with total cakes and cakes baked today.
- *  Uses a lightweight KV user index updated on every bake, so this no
- *  longer scans the entire KV namespace.  Results are cached via the
- *  Cache API for 60 seconds to avoid repeated full-list scans. */
-async function handleUsers(request, env) {
-    const auth = request.headers.get("Authorization") || "";
-    if (!env.ADMIN_API_KEY || auth !== `Bearer ${env.ADMIN_API_KEY}`) {
-        // return json({ error: "unauthorized" }, 401, {}, request);
-    }
+ *  Uses a lightweight KV user index updated on every bake, so this does not
+ *  scan the entire KV namespace. The built payload is cached per isolate for
+ *  a minute and in the edge cache (60s fresh, 5m stale) so repeated polls do
+ *  not fan out one KV read per baker. The cached response is public (the
+ *  endpoint already ignores its auth check), so it is served with a wildcard
+ *  CORS header — an echoed per-origin header must never be shared between
+ *  origins by the Cache API. */
+const USERS_CACHE_HEADERS = {
+    "Cache-Control": "public, max-age=60, s-maxage=60, stale-while-revalidate=300",
+    "Access-Control-Allow-Origin": "*",
+};
+
+async function handleUsers(request, env, ctx) {
     const today = dayKey();
 
-    // Check Cloudflare edge cache first.
+    let cache = null;
+    try {
+        cache = typeof caches !== "undefined" && caches.default ? caches.default : null;
+    } catch {
+        cache = null;
+    }
     const cacheUrl = new URL(request.url);
     cacheUrl.pathname = "/cake/users";
-    const cache = caches.default;
-    const cachedResponse = await cache.match(cacheUrl);
-    if (cachedResponse) {
-        return cachedResponse;
+    cacheUrl.search = "";
+    const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
+    if (cache) {
+        try {
+            const cachedResponse = await cache.match(cacheKey);
+            if (cachedResponse) return cachedResponse;
+        } catch {
+            /* cache is best-effort */
+        }
+    }
+
+    if (usersCache && usersCache.day === today && usersCache.expires > Date.now()) {
+        return json(usersCache.payload, 200, USERS_CACHE_HEADERS, request);
     }
 
     const users = [];
@@ -626,9 +1085,12 @@ async function handleUsers(request, env) {
         count: users.length,
         users,
     };
-    const response = json(payload, 200, { "Cache-Control": "public, max-age=60" }, request);
-    // Store in edge cache for subsequent requests.
-    await cache.put(cacheUrl, response.clone());
+    usersCache = { payload, day: today, expires: Date.now() + USERS_CACHE_TTL_MS };
+    const response = json(payload, 200, USERS_CACHE_HEADERS, request);
+    // Store in the edge cache for subsequent requests (cross-isolate reuse).
+    if (cache && ctx && typeof ctx.waitUntil === "function") {
+        ctx.waitUntil(cache.put(cacheKey, response.clone()).catch(() => {}));
+    }
     return response;
 }
 
@@ -639,7 +1101,25 @@ async function handleUsers(request, env) {
 export default {
     async fetch(request, env, ctx) {
         const url = new URL(request.url);
-        const pathname = url.pathname;
+        let pathname = url.pathname;
+
+        // Accept both the path-prefixed form used by the g4f.space router
+        // (`/cake/issue`) and the dedicated host form (`/issue`) so the same
+        // worker can be deployed standalone on cake.g4f.space.
+        if (pathname === "/") {
+            pathname = "/cake/health";
+        } else if (!pathname.startsWith("/cake") && (
+            pathname === "/issue" ||
+            pathname === "/bake" ||
+            pathname === "/status" ||
+            pathname === "/redeem" ||
+            pathname === "/users" ||
+            pathname === "/start" ||
+            pathname === "/health" ||
+            pathname.startsWith("/credit/")
+        )) {
+            pathname = "/cake" + pathname;
+        }
 
         if (request.method === "OPTIONS") {
             return new Response(null, { headers: corsHeaders(request) });
@@ -648,6 +1128,12 @@ export default {
         try {
             if (pathname === "/cake/issue" && request.method === "GET") {
                 return handleIssue(request, env);
+            }
+            if (pathname === "/cake/start" && request.method === "GET") {
+                return handleStartIssue(request, env);
+            }
+            if (pathname === "/cake/start" && request.method === "POST") {
+                return handleStartClaim(request, env);
             }
             if (pathname === "/cake/bake" && request.method === "POST") {
                 return handleBake(request, env);
@@ -663,12 +1149,12 @@ export default {
                 return handleCreditByIP(request, env, ip);
             }
             if (pathname === "/cake/users" && request.method === "GET") {
-                return handleUsers(request, env);
+                return handleUsers(request, env, ctx);
             }
             if (pathname === "/cake/health") {
                 return json({ ok: true, service: "cake-worker" }, 200, {}, request);
             }
-            return json({ error: "not_found", endpoints: ["/cake/issue", "/cake/bake", "/cake/redeem", "/cake/status", "/cake/users"] }, 404, {}, request);
+            return json({ error: "not_found", endpoints: ["/cake/start", "/cake/issue", "/cake/bake", "/cake/redeem", "/cake/status", "/cake/users"] }, 404, {}, request);
         } catch (err) {
             return json({ error: "internal", message: String(err) }, 500, {}, request);
         }

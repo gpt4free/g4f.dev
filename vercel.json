@@ -1,5 +1,27 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/challenge",
+      "destination": "https://g4f.space/challenge",
+      "permanent": true
+    },
+    {
+      "source": "/challenge/:path*",
+      "destination": "https://g4f.space/challenge/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/cake",
+      "destination": "https://cake.g4f.space/health",
+      "permanent": true
+    },
+    {
+      "source": "/cake/:path*",
+      "destination": "https://cake.g4f.space/:path*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/:path*",
@@ -20,14 +42,6 @@
       "source": "/:path*",
       "has": [{ "type": "host", "value": "nvidia.g4f.dev" }],
       "destination": "/api/nvidia?path=/:path*"
-    },
-    {
-      "source": "/challenge",
-      "destination": "/api/challenge?path=/challenge"
-    },
-    {
-      "source": "/challenge/:path*",
-      "destination": "/api/challenge?path=/challenge/:path*"
     },
     {
       "source": "/:path*",

@@ -21,13 +21,14 @@
     "use strict";
 
     // Configuration -------------------------------------------------------
-    const CAKE_ENDPOINT = "https://g4f.space/cake"; // same-origin via route
+    const CAKE_ENDPOINT = "https://cake.g4f.space"; // dedicated cake worker route
     const BATCH_SIZE = 20;         // UUIDs fetched per request (server caps at 50)
     const POLL_INTERVAL_MS = 15000; // base re-fetch interval when queue empty
     const STORAGE_KEY = "g4f_cake_baker";
     const HEARTBEAT_KEY = "g4f_cake_heartbeat";
     const SETTINGS_KEY = "g4f_cake_settings"; // persisted user controls
     const STATUS_KEY = "g4f_cake_status";     // cross-tab status sync fallback
+    const START_CLAIM_KEY = "g4f_start_credit_day"; // last day the starter credit was claimed
     const THROTTLE_MAX_MS = 120000;           // throttle slider max (0 = no wait)
 
     // Adaptive throttling ------------------------------------------------
@@ -124,6 +125,104 @@
         } catch (err) {
             memoryStore.delete(key);
         }
+    }
+
+    // Starter credit ------------------------------------------------------
+    // One small bonus per IP per UTC day after a lightweight browser check.
+    // The server issues a nonce, the client waits a human-like minimum delay,
+    // then returns browser/header/TLS hints. Failure is silent: baking and the
+    // rest of the UI keep working.
+    function startDayKey() {
+        const now = new Date();
+        return `${now.getUTCFullYear()}-${now.getUTCMonth() + 1}-${now.getUTCDate()}`;
+    }
+
+    function collectStartSignals() {
+        const signals = {
+            webdriver: navigator.webdriver === true,
+            languages: Array.isArray(navigator.languages) ? navigator.languages.slice(0, 5) : [],
+            hardwareConcurrency: navigator.hardwareConcurrency || 0,
+            touch: navigator.maxTouchPoints || 0,
+            pdfViewer: navigator.pdfViewerEnabled === true,
+            visibility: document.visibilityState || null,
+        };
+        try {
+            signals.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+        } catch (err) { /* unavailable */ }
+        try {
+            signals.screen = {
+                width: screen.width,
+                height: screen.height,
+                colorDepth: screen.colorDepth,
+            };
+        } catch (err) { /* unavailable */ }
+        return signals;
+    }
+
+    let startClaimPromise = null;
+    async function claimStartCredits() {
+        if (startClaimPromise) return startClaimPromise;
+        const day = startDayKey();
+        if (storageGet(START_CLAIM_KEY) === day) return null;
+        startClaimPromise = (async () => {
+            try {
+                const issue = await fetch(`${CAKE_ENDPOINT}/start`, {
+                    cache: "no-store",
+                    headers: { "Accept": "application/json" },
+                });
+                const challenge = await issue.json().catch(() => ({}));
+                if (!issue.ok) return null;
+                if (challenge.already_claimed) {
+                    storageSet(START_CLAIM_KEY, day);
+                    return null;
+                }
+                if (!challenge.id) return null;
+
+                const receivedAt = performance.now();
+                const wait = Math.max(0, Number(challenge.min_delay_ms) || 0) + 250;
+                await new Promise((resolve) => setTimeout(resolve, wait));
+
+                const response = await fetch(`${CAKE_ENDPOINT}/start`, {
+                    method: "POST",
+                    cache: "no-store",
+                    headers: {
+                        "Accept": "application/json",
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        id: challenge.id,
+                        elapsed_ms: Math.round(performance.now() - receivedAt),
+                        signals: collectStartSignals(),
+                    }),
+                });
+                const result = await response.json().catch(() => ({}));
+                if (result.already_claimed) {
+                    storageSet(START_CLAIM_KEY, day);
+                    return null;
+                }
+                if (!response.ok || !result.ok) return null;
+
+                storageSet(START_CLAIM_KEY, day);
+                const credited = Number(result.credited) || 0;
+                if (credited > 0) {
+                    state.credits += credited;
+                    if (typeof syncControlPanel === "function") syncControlPanel();
+                    window.dispatchEvent(new CustomEvent("g4f:cake:accepted", {
+                        detail: {
+                            total: result.total_credit_cents,
+                            credited,
+                            reason: "start",
+                        },
+                    }));
+                }
+                return result;
+            } catch (err) {
+                return null;
+            }
+        })().finally(() => {
+            startClaimPromise = null;
+        });
+        return startClaimPromise;
     }
 
     function loadSettings() {
@@ -1812,7 +1911,7 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
         };
     }
 
-    window.G4FCakeBaker = { start, stop, status, setWorkers, setThrottle, setEnabled, setGPUMode, getSettings };
+    window.G4FCakeBaker = { start, stop, status, setWorkers, setThrottle, setEnabled, setGPUMode, getSettings, claimStartCredits };
 
     // Auto-start on chat and members pages --------------------------------
     // Matches both the production routes (/chat, /members) and the local
@@ -1861,6 +1960,10 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
                 state.gpuMode = true;
             }
             syncControlPanel();
+            // Claim the small once-per-day starter credit after the browser
+            // check. Do not await it: baking starts immediately and the credit
+            // event updates the panel when it arrives.
+            void claimStartCredits();
             if (settings.enabled) start();
             // If another tab is already baking, pull its latest status
             // snapshot so this tab's panel shows current credits without

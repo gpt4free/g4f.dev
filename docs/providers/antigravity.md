@@ -4,9 +4,11 @@ Antigravity is a provider that gives access to Google's Antigravity API (Code As
 
 ## Supported Models
 
+- **Auto**: `auto` (first mid-size Gemini model, falls back to Claude when Gemini quota is reached)
 - **Gemini 2.5**: `gemini-2.5-pro`, `gemini-2.5-flash`
 - **Gemini 3**: `gemini-3-pro-preview`, `gemini-3-flash-preview`, `gemini-3-pro-high`, `gemini-3-pro-low`
-- **Claude**: `claude-sonnet-4.5`, `claude-opus-4.5`
+- **Gemini 3.1–3.8**: Flash and Pro variants, including `gemini-3.1-flash-image`
+- **Claude**: `claude-sonnet-4.5`, `claude-sonnet-4.6`, `claude-opus-4.5`, `claude-opus-4.6`
 
 ## Features
 
@@ -17,6 +19,8 @@ Antigravity is a provider that gives access to Google's Antigravity API (Code As
 - ✅ Tool calls (function calling)
 - ✅ Reasoning tokens (thinking budget)
 - ✅ OAuth2 authentication with PKCE
+- ✅ Multiple accounts with automatic switching on quota errors
+- ✅ `auto` model with Gemini → Claude fallback
 
 ## Authentication
 
@@ -39,10 +43,14 @@ g4f auth antigravity login --no-browser
 # Login with specific project ID
 g4f auth antigravity login --project-id YOUR_PROJECT_ID
 
-# Check authentication status
+# Login as a named account (repeat for each Google account)
+g4f auth antigravity login --account work
+
+# List all configured accounts
 g4f auth antigravity status
 
-# Remove saved credentials
+# Remove one account, or all accounts
+g4f auth antigravity logout work
 g4f auth antigravity logout
 ```
 
@@ -62,9 +70,17 @@ if Antigravity.has_credentials():
 
 ### Credential Storage
 
-Credentials are stored in one of these locations (checked in order):
-1. g4f config directory: `~/.config/g4f/cookies/Antigravity.json`
-2. Default path: `~/.antigravity/oauth_creds.json`
+All of these credential sources are loaded and can be used together:
+
+1. One file per account in `~/.antigravity/accounts/` (created by `login --account NAME`)
+2. g4f config directory: `~/.config/g4f/cookies/auth_Antigravity.json`
+3. Default path: `~/.antigravity/oauth_creds.json`
+4. `ANTIGRAVITY_SERVICE_ACCOUNT` (a JSON object, an array of objects, or `{"accounts": [...]}`)
+
+When a request returns a quota/rate-limit error (HTTP 429 or `RESOURCE_EXHAUSTED`),
+the provider pauses that account for the affected model family (Gemini or Claude)
+and retries with the next account. Accounts become eligible again after the
+cooldown (default: 1 hour, configurable with `ANTIGRAVITY_QUOTA_COOLDOWN` in seconds).
 
 ## Usage Examples
 
@@ -107,6 +123,28 @@ for chunk in stream:
         print(chunk.choices[0].delta.content, end="", flush=True)
 ```
 
+### Automatic Model Selection
+
+```python
+from g4f.client import Client
+
+client = Client()
+
+response = client.chat.completions.create(
+    model="auto",
+    provider="Antigravity",
+    messages=[
+        {"role": "user", "content": "Summarize this document"}
+    ]
+)
+
+print(response.choices[0].message.content)
+```
+
+`auto` uses the first available mid-size Gemini Flash model. If Gemini returns a
+quota error for every configured account, the request is retried with a Claude
+model instead.
+
 ### With Thinking Budget (Reasoning)
 
 ```python
@@ -147,7 +185,9 @@ print(response.choices[0].message.content)
 
 | Variable | Description |
 |----------|-------------|
-| `ANTIGRAVITY_SERVICE_ACCOUNT` | JSON string with OAuth credentials (alternative to file-based auth) |
+| `ANTIGRAVITY_SERVICE_ACCOUNT` | JSON string with OAuth credentials, an array of credentials, or `{"accounts": [...]}` |
+| `ANTIGRAVITY_ACCOUNTS_DIR` | Directory with per-account credential JSON files (default: `~/.antigravity/accounts`) |
+| `ANTIGRAVITY_QUOTA_COOLDOWN` | Seconds an account is skipped after a quota error (default: `3600`) |
 | `ANTIGRAVITY_PROJECT_ID` | Google Cloud project ID (auto-discovered if not set) |
 
 ## Troubleshooting
@@ -166,6 +206,16 @@ Tokens are automatically refreshed. If refresh fails, run login again:
 g4f auth antigravity logout
 g4f auth antigravity login
 ```
+
+### Quota / rate-limit errors
+
+Add another Google account to keep requests running when one account runs out of
+quota:
+```bash
+g4f auth antigravity login --account second
+g4f auth antigravity status
+```
+With `model="auto"`, requests additionally fall back from Gemini to Claude.
 
 ### Port 51121 Already in Use
 

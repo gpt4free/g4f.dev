@@ -433,7 +433,8 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                     messages,
                     stream: true,
                     signal: controller_storage[message_id].signal,
-                    ...(mcpTools && mcpTools.length > 0 ? { tools: mcpTools } : {}),
+                    ...(searchButton?.classList.contains("active") ? { web_search: true } : {}),
+                    ...(mcpTools && mcpTools.length > 0 ? { tools: mcpTools, tool_choice: "auto" } : {}),
                     ...(conversation.data ? { conversation: conversation.data[provider] } : {}),
                     ...getExtraBody(provider)
                 };
@@ -634,7 +635,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
             base_url: apiBase,
             ignored: ignored,
             aspect_ratio: aspectRatio,
-            ...(mcpTools && mcpTools.length > 0 ? { tools: mcpTools } : {}),
+            ...(mcpTools && mcpTools.length > 0 ? { tools: mcpTools, tool_choice: "auto" } : {}),
             ...extraBody
         }, Object.values(image_storage), message_id, finish_message);
         if (result && result.ok === false

@@ -185,6 +185,21 @@ const say_hello = async () => {
     }
 }
 
+// Estimate a token count without downloading a tokenizer bundle. The exact
+// tokenizers are large (o200k_base is ~780 KiB compressed) and were the
+// biggest first-interaction cost, so the chat page estimates instead:
+// roughly 4 characters per token for Latin script, while CJK characters and
+// other wide glyphs map closer to one token each.
+function estimate_tokens(text) {
+    if (!text || Array.isArray(text)) {
+        return 0;
+    }
+    const value = String(text);
+    const wide = value.match(/[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF]/g)?.length || 0;
+    const rest = value.length - wide;
+    return Math.max(0, wide + Math.ceil(rest / 4));
+}
+
 function count_tokens(model, text, prompt_tokens = 0) {
     if (!text) {
         return 0;
@@ -204,9 +219,9 @@ function count_tokens(model, text, prompt_tokens = 0) {
         return GPTTokenizer_cl100k_base?.encode(text, model).length;
     } else if (window.GPTTokenizer_o200k_base) {
         return GPTTokenizer_o200k_base?.encode(text, model).length;
-    } else {
-        return prompt_tokens;
     }
+    // No tokenizer loaded: prefer real usage data, otherwise estimate.
+    return prompt_tokens || estimate_tokens(text);
 }
 
 function count_words(text) {
@@ -292,7 +307,6 @@ function count_words_and_tokens(text, model, completion_tokens, prompt_tokens, e
 }
 
 let countFocus = userInput;
-let tokenCounterLoading = false;
 
 const count_input = async () => {
     const countTokensEnabled = appStorage.getItem("countTokens") != "false" && count_words_and_tokens instanceof Function;
@@ -304,15 +318,6 @@ const count_input = async () => {
         }
     } else {
         inputCount.innerText = "";
-    }
-    // The tokenizer now loads on first interaction; refresh the displayed
-    // count once it is ready instead of leaving the word-only estimate.
-    if (countTokensEnabled && countFocus.value && !tokenCounterLoading && !window.GPTTokenizer_o200k_base && typeof window.loadTokenCounter === "function") {
-        tokenCounterLoading = true;
-        window.loadTokenCounter().finally(() => {
-            tokenCounterLoading = false;
-            if (countFocus.value) count_input();
-        });
     }
 };
 addonsLoaded.then(() => {
@@ -383,6 +388,7 @@ export default {
     updateCustomProviderOption,
     say_hello,
     count_tokens,
+    estimate_tokens,
     count_words,
     count_chars,
     count_words_and_tokens,

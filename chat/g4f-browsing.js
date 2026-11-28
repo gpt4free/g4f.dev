@@ -179,7 +179,7 @@
       type: "feed",
     };
     await save_conversation(conversation);
-    await load_conversations();
+    !window.load_conversations || load_conversations();
     if (typeof set_conversation === "function") {
       await set_conversation(id);
     } else if (typeof safe_load_conversation === "function") {
@@ -255,7 +255,7 @@
         console.debug("Feed refresh failed:", err);
       }
     }
-    await load_conversations();
+    !window.load_conversations || load_conversations();
   }
 
   async function addTriggerNotificationToConversation(item) {
@@ -281,7 +281,7 @@
       if (window.conversation_id === TRIGGER_CONV_ID && typeof safe_load_conversation === "function") {
         await safe_load_conversation(TRIGGER_CONV_ID);
       }
-      await load_conversations();
+      !window.load_conversations || load_conversations();
     } catch (err) {
       console.debug("Could not store trigger notification:", err);
     }

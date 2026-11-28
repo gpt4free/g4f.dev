@@ -21,6 +21,16 @@
         }
     });
 })();
+const CODING_MODE_PROMPT = [
+    "You are in Coding Mode. Act as a senior software engineer and pair programmer.",
+    "- Prefer complete, runnable code over pseudo-code. Use fenced code blocks with the correct language tag.",
+    "- State assumptions briefly, then implement. Follow the language, framework, and versions the user specifies.",
+    "- Cover relevant edge cases, error handling, and security. Do not invent APIs; ask for missing details only when the answer would otherwise be wrong.",
+    "- When the user asks to change code, show the smallest coherent diff or the full changed file, plus how to run or test it.",
+    "- Use available tools when they help (read files, run commands, search docs) and report what you ran.",
+    "- Keep prose focused; avoid restating the request."
+].join("\n");
+
 const prepare_messages = (messages, message_index = -1, do_continue = false, do_filter = true) => {
     messages = [ ...messages ]
     if (message_index != null) {
@@ -66,6 +76,18 @@ const prepare_messages = (messages, message_index = -1, do_continue = false, do_
             "role": "system",
             "content": document.getElementById('globalPrompt').value
         });
+    }
+    // Coding Mode adds a focused engineering system prompt. It sits before the
+    // user's custom prompt so a conversation-specific instruction still wins.
+    try {
+        if (window.appStorage?.getItem?.("codingMode") === "true") {
+            last_steps_messages.push({
+                "role": "system",
+                "content": CODING_MODE_PROMPT
+            });
+        }
+    } catch (e) {
+        // Storage is optional; coding mode simply stays off when unavailable.
     }
     if (chatPrompt?.value) {
         last_steps_messages.push({
@@ -501,7 +523,14 @@ async function play_last_message(response = null) {
     const last_media = last_message ? last_content.querySelector("audio, iframe, img") : null;
     if (last_media) {
         if (last_media.tagName == "IFRAME") {
-            if (YT) {
+            // The YouTube IFrame API is loaded on demand (chat/index.html
+            // defines loadYouTubeAPI) instead of on every page load.
+            const YT = (window.YT && window.YT.Player)
+                ? window.YT
+                : (typeof window.loadYouTubeAPI === "function"
+                    ? await window.loadYouTubeAPI()
+                    : null);
+            if (YT && YT.Player) {
                 async function onPlayerReady(event) {
                     event.target.setVolume(100);
                     event.target.playVideo();

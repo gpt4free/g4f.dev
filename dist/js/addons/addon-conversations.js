@@ -374,9 +374,6 @@ const load_conversation = async (conversation, append = false) => {
     let buffer = "";
     let completion_tokens = 0;
     const countTokensEnabled = appStorage.getItem("countTokens") != "false" && count_words_and_tokens instanceof Function;
-    if (countTokensEnabled && typeof window.loadTokenCounter === "function") {
-        await window.loadTokenCounter();
-    }
 
     if (!append) {
         chatBody.innerHTML = "";
@@ -595,7 +592,7 @@ const load_conversation = async (conversation, append = false) => {
         } catch (e) {
             add_error("Error showing suggestions:", e);
         }
-    } else if (countTokensEnabled && window.GPTTokenizer_o200k_base) {
+    } else if (countTokensEnabled) {
         try {
             let total_tokens = 0;
             for (const msg of messages) {
@@ -607,7 +604,12 @@ const load_conversation = async (conversation, append = false) => {
             let filtered = prepare_messages(messages, null, true, false);
             filtered = filtered.filter((item)=>!Array.isArray(item.content) && item.content);
             if (filtered.length > 0 || total_tokens > 0) {
-                let count_total = total_tokens || GPTTokenizer_o200k_base.encodeChat(filtered, "gpt-5").length
+                // No exact tokenizer is loaded; estimate from the text, or
+                // reuse real usage data reported by the provider.
+                const text = filtered.map((item) => item.content).join("\n");
+                let count_total = total_tokens || (typeof estimate_tokens === "function"
+                    ? estimate_tokens(text)
+                    : 0);
                 if (count_total > 0) {
                     const count_total_el = document.createElement("div");
                     count_total_el.classList.add("count_total");

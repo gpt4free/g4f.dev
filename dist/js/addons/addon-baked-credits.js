@@ -111,7 +111,7 @@ window.addEventListener('g4f:cake:accepted', (event) => {
 async function refreshCakeStatus() {
     if (Date.now() - lastSnapshotTs < CAKE_SNAPSHOT_TTL) return;
     try {
-        const res = await fetch('https://g4f.space/cake/status', { credentials: 'include' });
+        const res = await fetch('https://cake.g4f.space/status', { credentials: 'include' });
         if (res.ok) {
             const data = await res.json();
             if (data.credit_cents === lastCakeCredits) {

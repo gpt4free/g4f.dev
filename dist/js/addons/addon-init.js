@@ -30,12 +30,17 @@ function add_url_to_history(url) {
     }
 }
 
-const new_conversation = async (is_private = false) => {
+const new_conversation = async (is_private = false, defer_id = false) => {
     if (window.location.hash) {
         await clear_conversation();
         add_url_to_history(is_private ? "#private" : window.location.pathname);
     }
-    window.conversation_id = is_private ? null : generateUUID();
+    // When defer_id is set (startup), the random conversation id is generated
+    // later by addon-load.js. Creating it up front made the initial load ask
+    // the backend for an id it cannot know, which always 404'd.
+    if (!defer_id) {
+        window.conversation_id = is_private ? null : generateUUID();
+    }
     document.title = window.title || document.title;
     document.querySelector(".chat-top-panel .convo-title").innerText = is_private ? framework.translate("Private Conversation") : framework.translate("New Conversation");
     
@@ -100,11 +105,9 @@ function add_pinned(selected_provider, selected_model, save=true) {
     pin_container.appendChild(pinned);
 }
 
-searchButton.addEventListener("click", async () => {
-    setTimeout(() => userInput.focus(), 100);
-    searchButton.classList.toggle("active");
-    (searchButton.querySelector("*")).innerText = (searchButton.classList.contains("active") ? framework.translate("Search On") : framework.translate("Search Off"));
-});
+// Web search and coding mode are owned by the chat-tools addon
+// (addon-chat-tools.js) which restores their persisted state and keeps
+// the `.active` class and ARIA state in sync.
 
 async function save_storage(settings=false) {
     let filename = `${settings ? 'settings' : 'chat'} ${new Date().toLocaleString()}.json`.replaceAll(":", "-");
@@ -1734,8 +1737,12 @@ document.getElementById('refresh-pa-providers-btn')?.addEventListener('click', l
 /**
  * Handle tool calls from assistant
  */
-async function handleToolCalls(toolCalls, messages, model, provider, message_id, finish_message=()=>{}) {
+async function handleToolCalls(toolCalls, messages, model, provider, message_id, finish_message=()=>{}, depth=0) {
     try {
+        if (depth > 8) {
+            await add_message_chunk({type: "reasoning", token: "\n⚠️ **Tool loop stopped:** too many consecutive tool calls.\n"}, message_id);
+            return;
+        }
         console.debug('Handling tool calls:', toolCalls);
         // Display tool calls in the chat
         for (const toolCall of toolCalls) {
@@ -1751,7 +1758,10 @@ async function handleToolCalls(toolCalls, messages, model, provider, message_id,
         
         // Display tool results
         for (const result of toolResults) {
-            const resultMessage = `\n✅ **Tool Result:** \`${result.name}\`\n\`\`\`json\n${result.content}\n\`\`\`\n`;
+            const resultContent = typeof result.content === 'string'
+                ? result.content
+                : JSON.stringify(result.content ?? null, null, 2);
+            const resultMessage = `\n✅ **Tool Result:** \`${result.name}\`\n\`\`\`json\n${resultContent}\n\`\`\`\n`;
             await add_message_chunk({type: "reasoning", token: resultMessage}, message_id);
         }
         
@@ -1769,7 +1779,14 @@ async function handleToolCalls(toolCalls, messages, model, provider, message_id,
             }))
         }, ...toolResults];
 
-        
+        // Keep the selected tools available for the next turn. Without this
+        // the model could execute exactly one tool per user message and then
+        // had to finish with prose.
+        const selectedTools = mcpClient?.getSelectedToolsForAPI?.() || [];
+        const toolRequest = selectedTools.length
+            ? { tools: selectedTools, tool_choice: "auto" }
+            : {};
+
         // Make another API call with tool results
         controller_storage[message_id] = new AbortController();
         if (window.client) {
@@ -1777,7 +1794,8 @@ async function handleToolCalls(toolCalls, messages, model, provider, message_id,
                 model: model,
                 messages: updatedMessages,
                 stream: true,
-                signal: controller_storage[message_id].signal
+                signal: controller_storage[message_id].signal,
+                ...toolRequest
             });
             
             for await (const chunk of stream) {
@@ -1787,6 +1805,11 @@ async function handleToolCalls(toolCalls, messages, model, provider, message_id,
                 }
                 if (chunk.choices) {
                     const choice = chunk.choices[0];
+                    // A follow-up response can request another tool. Capture
+                    // the delta exactly like the main ask_gpt stream does.
+                    if (choice?.delta?.tool_calls) {
+                        await add_message_chunk({type: "tool_calls", tool_calls: choice.delta.tool_calls}, message_id);
+                    }
                     if (choice?.delta?.reasoning || choice?.delta?.reasoning_content) {
                         await add_message_chunk({type: "reasoning", token: choice.delta.reasoning || choice.delta.reasoning_content}, message_id);
                     }
@@ -1800,6 +1823,13 @@ async function handleToolCalls(toolCalls, messages, model, provider, message_id,
                         finish_storage[message_id] = choice.finish_reason;
                     }
                 }
+            }
+            // Run any tools requested by this follow-up before handing the
+            // message back to finish_message().
+            if (tool_calls_storage[message_id] && mcpClient) {
+                const nextCalls = Object.values(tool_calls_storage[message_id]);
+                delete tool_calls_storage[message_id];
+                await handleToolCalls(nextCalls, updatedMessages, model, provider, message_id, finish_message, depth + 1);
             }
         } else {
             const apiKey = get_api_key_by_provider(provider);
@@ -1819,8 +1849,9 @@ async function handleToolCalls(toolCalls, messages, model, provider, message_id,
                 download_media: downloadMedia,
                 debug_mode: appStorage.getItem("debugMode") == "true",
                 api_key: apiKey,
-                api_base: apiBase,
-                ignored: ignored
+                base_url: apiBase,
+                ignored: ignored,
+                ...toolRequest
             }, [], message_id, finish_message);
         }
     } catch (error) {

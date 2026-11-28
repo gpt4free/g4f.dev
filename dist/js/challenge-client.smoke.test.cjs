@@ -279,7 +279,7 @@ function check(name, cond) {
     const token3 = (await res.json()).token;
 
     res = await cakeWorker.fetch(
-        makeRequest("https://g4f.space/cake/redeem", "POST", { token: token3 }),
+        makeRequest("https://cake.g4f.space/redeem", "POST", { token: token3 }),
         cakeEnv, {}
     );
     check("direct /cake/redeem returns 200", res.status === 200);
@@ -292,13 +292,13 @@ function check(name, cond) {
     })());
 
     res = await cakeWorker.fetch(
-        makeRequest("https://g4f.space/cake/redeem", "POST", { token: token3 }),
+        makeRequest("https://cake.g4f.space/redeem", "POST", { token: token3 }),
         cakeEnv, {}
     );
     check("direct double redeem rejected", res.status === 409);
 
     res = await cakeWorker.fetch(
-        makeRequest("https://g4f.space/cake/redeem", "POST", { token: token3.slice(0, -2) + "xx" }),
+        makeRequest("https://cake.g4f.space/redeem", "POST", { token: token3.slice(0, -2) + "xx" }),
         cakeEnv, {}
     );
     check("direct tampered token rejected", res.status === 401);

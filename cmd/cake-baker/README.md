@@ -54,14 +54,14 @@ Each binary is accompanied by a `.sha256` checksum.
 
 # One-shot status check.
 ./cake-baker status
-./cake-baker status https://g4f.space/cake
+./cake-baker status https://cake.g4f.space
 
 # Print version.
 ./cake-baker -version
 
 # Custom settings.
 ./cake-baker \
-  -endpoint https://g4f.space/cake \
+  -endpoint https://cake.g4f.space \
   -batch 20 \
   -workers 8 \
   -difficulty 16 \
@@ -72,7 +72,7 @@ Each binary is accompanied by a `.sha256` checksum.
 
 | Flag         | Default                  | Description                                          |
 |--------------|--------------------------|------------------------------------------------------|
-| `-endpoint`  | `https://g4f.space/cake`  | cake worker endpoint                                 |
+| `-endpoint`  | `https://cake.g4f.space`  | cake worker endpoint                                 |
 | `-batch`     | `20`                     | number of UUIDs to request per issue                 |
 | `-workers`   | `4`                      | parallel hashing goroutines                          |
 | `-difficulty`| `16`                     | fallback leading-zero-bits target (worker overrides) |

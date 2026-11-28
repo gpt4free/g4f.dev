@@ -132,7 +132,7 @@
                         </span>
                     </div>
                     <div class="info" role="region" aria-label="GitHub Repository">
-                        <i class="fa-brands fa-github" aria-hidden="true"></i>
+                        <i class="fa-solid fa-code-branch" aria-hidden="true"></i>
                         <span class="convo-title">
                             github ~ 
                             <a href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener noreferrer">@xtekky/gpt4free</a>
@@ -194,7 +194,7 @@
                   <div class="field">
                       <span class="label">Count Words and Tokens</span>
                       <input type="checkbox" id="countTokens" checked aria-checked="true" />
-                      <label for="countTokens" class="toogle" title="Enable word and token counting"></label>
+                      <label for="countTokens" class="toogle" title="Enable word and estimated token counting"></label>
                   </div>
                   <div class="field">
                       <span class="label">Automatic Orientation (16:9 or 9:16)</span>
@@ -318,6 +318,11 @@
                         <button id="search" aria-label="Enable web search">
                             <small class="sr-only">Enable web search</small>
                             <i class="fa-solid fa-search" aria-hidden="true"></i>
+                        </button>
+
+                        <button id="coding-mode" aria-label="Enable coding mode" aria-pressed="false" title="Code-first answers with complete snippets">
+                            <small class="sr-only">Enable coding mode</small>
+                            <i class="fa-solid fa-code" aria-hidden="true"></i>
                         </button>
                     </div>
                 </section>

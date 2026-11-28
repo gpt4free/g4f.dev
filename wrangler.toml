@@ -5,8 +5,8 @@
 #   npx wrangler deploy
 #
 # from the repository root. It deploys ONE Worker (`api`) whose router entry
-# point dispatches to the API, auth/members, Puter, Pollinations, and Ollama
-# worker modules.
+# point dispatches to the API, auth/members, Puter, Pollinations, Ollama,
+# OpenRouter, Gemini, cake, and challenge worker modules.
 # That avoids Wrangler's automatic static-site detection, which treated the
 # repository root as an assets directory and failed with:
 #
@@ -39,7 +39,9 @@ routes = [
   { pattern = "openrouter.g4f.space", custom_domain = true, enabled = true, previews_enabled = false },
   { pattern = "groq.g4f.space", custom_domain = true, enabled = true, previews_enabled = false },
   { pattern = "nvidia.g4f.space", custom_domain = true, enabled = true, previews_enabled = false },
-  { pattern = "huggingface.g4f.space", custom_domain = true, enabled = true, previews_enabled = false }
+  { pattern = "huggingface.g4f.space", custom_domain = true, enabled = true, previews_enabled = false },
+  { pattern = "cake.g4f.space", custom_domain = true, enabled = true, previews_enabled = false },
+  { pattern = "challenge.g4f.space", custom_domain = true, enabled = true, previews_enabled = false }
 ]
 
 # KV Namespace (shared with the auth/members worker for auth and server index)
@@ -47,12 +49,12 @@ routes = [
 binding = "MEMBERS_KV"
 id = "87b74eadf8124782a9b10dda75a872b6"
 
-# KV Namespace shared with the cake worker. Optional: uncomment after creating
-# it with `npx wrangler kv namespace create CAKE_KV` and replacing the id. The
-# API worker degrades gracefully when CAKE_KV is absent.
-# [[kv_namespaces]]
-# binding = "CAKE_KV"
-# id = "<CAKE_KV_NAMESPACE_ID>"
+# KV namespace shared by the cake and challenge workers (the ledger, issue
+# batches, community translations and follow-ups). The same namespace is used
+# by the split `g4f-cake` deployment and by the split API worker.
+[[kv_namespaces]]
+binding = "CAKE_KV"
+id = "ac3a8ffbd37b45819521d653d0617868"
 
 # D1 database for error tracking (error_logs table).
 [[d1_databases]]
@@ -84,6 +86,28 @@ GEMINI_WORKER_URL = "https://gemini.g4f.space"
 #   npx wrangler secret put POLLINATIONS_ACCOUNT_KEY
 POLLINATIONS_KEY_ID = "udAgkmDyDv1RhpHWrF2Az9insQWi0Q3X"
 POLLINATIONS_MIN_POLLEN_BUDGET = "0.00001"
+# Passkeys are verified against this relying party and these allowed origins.
+WEBAUTHN_RP_ID = "g4f.space"
+WEBAUTHN_RP_NAME = "GPT4Free"
+WEBAUTHN_ORIGINS = "https://auth.g4f.space,https://g4f.space"
+# Cake / challenge service. These are non-secret defaults; override per
+# environment with wrangler vars. CHALLENGE_SECRET, CHALLENGE_JWT_SECRET and
+# ADMIN_API_KEY are secrets:
+#   npx wrangler secret put CHALLENGE_SECRET
+#   npx wrangler secret put CHALLENGE_JWT_SECRET
+#   npx wrangler secret put ADMIN_API_KEY
+CAKE_DIFFICULTY = "4"
+CAKE_CREDIT_CENTS = "5"
+CAKE_PER_IP_PER_DAY = "50"
+CAKE_ISSUE_BATCH = "5"
+CAKE_ISSUE_TTL_SEC = "600"
+CAKE_START_CREDIT_CENTS = "10"
+CAKE_START_MIN_DELAY_MS = "1200"
+CHALLENGE_PER_IP_PER_DAY = "100"
+CHALLENGE_MAX_PER_DAY = "150"
+CHALLENGE_TTL_SEC = "300"
+TRANSLATIONS_BATCH = "8"
+CAKE_WORKER_URL = "https://cake.g4f.space"
 
 # Refresh the public servers index every 15 minutes; hourly runs also prune
 # the D1 tables. The same trigger pins the Pollinations key budget.

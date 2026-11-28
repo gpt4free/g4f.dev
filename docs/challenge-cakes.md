@@ -64,7 +64,7 @@ Upstash returns `ERR This database has reached current Fixed plan limits.
 Please upgrade manually or enable auto upgrade on Upstash Console` once the
 database exceeds its plan. Every command (`GET`, `SET`, `SCAN`, `PING`) fails
 until the database is upgraded, auto-upgrade is enabled in the Upstash console,
-or the billing window resets. The Vercel adapter treats this as a quota error:
+or the billing window resets. The Upstash-backed KV treats this as a quota error:
 `/challenge/health` reports `quota_exceeded: true`, command retries back off for
 five minutes per isolate, and the challenge lifecycle pauses. The operator must
 restore the Upstash database; code cannot recover data that the provider is
@@ -100,22 +100,74 @@ each store back (with retries for Blob's eventual consistency). Private stores
 are the default; pass `--access public` for a public store. Do not commit Redis
 dump files; `*.rdb` is ignored.
 
-### Caching
+### Caching to control cloud cost
 
-The three public GETs above are cached on two levels:
+The three public GETs above are cached on three levels:
 
+- **Cloudflare edge cache** (Cache API, fresh 1 hour / stale 24 hours) — the
+  Worker stores the built response and serves it across isolates without any
+  KV read. A stale hit is returned immediately and refreshed in the background
+  with `ctx.waitUntil`, so a cache stampede collapses into one KV read. Cache
+  keys ignore query-parameter order.
 - **Per-isolate memory cache** (1 hour TTL, invalidated in-process when the
   translation store or the follow-up pool is written) — removes the
-  Upstash/Blob round-trips, and makes `/challenge/translations/languages`
-  read each language store only once per isolate instead of once per request.
-- **CDN cache** driven by the `Cache-Control` headers above: Vercel's edge
-  network honors `s-maxage`/`max-age` for public GETs, which is where
-  cross-isolate reuse happens. `stale-while-revalidate` serves a stale copy
-  while the cache refreshes.
+  Upstash/Blob round-trips inside the same isolate, including the per-language
+  KV fan-out of `/challenge/translations/languages`.
+- **HTTP `Cache-Control`** (`max-age`, `s-maxage` and
+  `stale-while-revalidate`) for browsers and any CDN in front of the Worker.
 
-Everything else (`/challenge/issue`, `/challenge/solve`, `/challenge/redeem`,
-`/challenge/status`, admin endpoints) is sent with `Cache-Control: no-store`,
-since those responses are per-IP or mutations.
+`/challenge/health`, `/challenge/issue`, `/challenge/solve`,
+`/challenge/redeem`, `/challenge/status`, and admin endpoints are sent with
+`Cache-Control: no-store`, since those responses are per-IP or mutations.
+The KV health probe used by issue/solve/redeem is memoized for 30 seconds
+(5 seconds after a failure) so a healthy backend costs no extra KV read per
+challenge round.
+
+The cake worker caches `/cake/users` for 60 seconds (edge + per-isolate) and
+`/cake/status` for 5 seconds per IP. Both caches are invalidated locally on a
+bake or challenge redemption, which removes most polling reads from the
+shared KV namespace.
+
+### Starter credits and bot detection
+
+On first load the cake client requests `GET https://cake.g4f.space/start`.
+The worker returns a short-lived nonce (180s TTL), the minimum human delay
+(`CAKE_START_MIN_DELAY_MS`, default 1200ms), and the starter credit amount
+(`CAKE_START_CREDIT_CENTS`, default 10 = `$0.10`). The client waits and posts
+`{id, elapsed_ms, signals}` back to `POST /start`. A successful claim is
+credited once per IP per UTC day and the result is dispatched as
+`g4f:cake:accepted`, so every credits UI updates immediately.
+
+The claim is scored from server-side properties a casual script cannot easily
+fake:
+
+- **Header count and values** — too few/many headers, missing `User-Agent`,
+  `Accept`, or `Accept-Language`, automation user agents (curl, headless,
+  puppeteer, scrapy, …), Worker/loopback headers, and proxy headers.
+- **TLS / HTTP fingerprint** — `request.cf.tlsVersion` must be TLS 1.2/1.3,
+  `tlsCipher` should be present, `httpProtocol` should be HTTP/2 or HTTP/3,
+  and `verifiedBot` is rejected.
+- **Cloudflare Bot Management** — when the zone has a score
+  (`request.cf.botManagement.score`), low scores are rejected and borderline
+  scores are penalized.
+- **Origin/referer** — POST claims must come from an allowed g4f.dev /
+  g4f.space origin.
+- **Timing** — the server measures the delay from challenge issue to claim,
+  requires the minimum delay, rejects stale challenges, and checks the
+  client-reported elapsed time against its own clock.
+- **Client hints** — `navigator.webdriver`, languages, hardware concurrency,
+  timezone, screen, touch support, and visibility state refine the score.
+
+If any stage detects a bot, the worker writes a `cake:start:blocked:<ip>:<day>`
+marker, so that IP cannot claim starter credits again that day — even if it
+retries later with better-looking headers. Once the daily credit is booked,
+the worker short-circuits with `already_claimed` and no longer runs bot
+detection for that IP/day; the bonus decision is already final.
+
+The endpoint is conservative on purpose: obvious bots get `403 bot_detected`
+with scoring reasons; real browsers pass. Challenge issuance is also capped at
+10 nonces/IP/day. When the claim fails or the browser is offline, the client
+silently continues baking.
 
 Challenge kinds:
 
@@ -209,7 +261,7 @@ re-solving the same topic refreshes its entry):
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `CAKE_KV` | — | KV namespace (shared with the cake worker). On Vercel: Upstash REST credentials. |
+| `CAKE_KV` | — | KV namespace (shared with the cake worker). On Cloudflare: a KV binding. On the optional Vercel adapter: Upstash REST credentials. |
 | `BLOB_READ_WRITE_TOKEN` | — | Optional Vercel Blob token. Community translations are stored in Blob first and read from it before `CAKE_KV`. Without Upstash, Blob becomes the primary KV. |
 | `BLOB_STORE_ID` | — | Blob store id (set automatically by the Vercel integration). Required to read private stores. |
 | `BLOB_ACCESS` | auto | `private` or `public`. Detected automatically from the store on the first read or write; set it to skip the probe. |
@@ -217,10 +269,12 @@ re-solving the same topic refreshes its entry):
 | `CHALLENGE_SECRET` | — | AES sealing key material (required). |
 | `CHALLENGE_JWT_SECRET` | — | HS256 signing secret (required). |
 | `CAKE_CREDIT_CENTS` | `5` | Credit per solved challenge (0.05¢). |
+| `CAKE_START_CREDIT_CENTS` | `10` | One starter credit per IP/day (`$0.10`). |
+| `CAKE_START_MIN_DELAY_MS` | `1200` | Minimum delay between starter nonce issue and claim. |
 | `CHALLENGE_PER_IP_PER_DAY` | `100` | Per-IP issue limit. |
 | `CHALLENGE_MAX_PER_DAY` | `150` | Global issue limit. |
 | `CHALLENGE_TTL_SEC` | `300` | Challenge validity after issue. |
-| `CAKE_WORKER_URL` | `https://g4f.space/cake` | Cake worker base URL the redeem proxy forwards to. |
+| `CAKE_WORKER_URL` | `https://cake.g4f.space` | Cake worker base URL the redeem proxy forwards to. |
 | `SNIPPETS_URL` | `/dist/js/snippets/chat.context.json` | Overrides all snippet catalogs with a single URL (cached 1h). By default the worker loads every per-page catalog (`chat`, `index`, `home`, `members`, `manifesto`, `community`, `playground`, `stats`, `language-selection`, `meta`) and merges them. |
 | `TRANSLATIONS_BATCH` | `8` | Snippets per translations challenge. |
 | `ADMIN_API_KEY` | — | Optional, for admin endpoints. |
@@ -236,28 +290,54 @@ re-solving the same topic refreshes its entry):
 | `challenge:redeemed:<hash>` | 900s | Token replay marker (written by both workers — the cake worker computes the identical hash for `/cake/redeem`). |
 | `challenge:translations:<lang>` | 365d | Community translation store per base language, served to the UI. |
 | `challenge:followups:<lang>` | 30d | Community follow-up pool per base language (`[{topic, q, at}]`, max 100 topics), served via `/challenge/followups`. |
+| `cake:start:<id>` | 180s | Starter bot-detection nonce bound to the issuing IP. |
+| `cake:start:awarded:<ip>:<day>` | 2d | One starter credit per IP per UTC day. |
+| `cake:start:blocked:<ip>:<day>` | 2d | Bot detected: starter credits disabled for this IP/day. |
+| `cake:start:rate:<ip>:<day>` | 2d | Starter nonce issuance counter (max 10/IP/day). |
 | `cakes:credit:<ip>` | — | **Shared cake ledger** — same key `cake-worker.js` writes on PoW bakes and `api-worker.js` reads for anonymous usage gating. |
 
 ## Deployment
 
-**Vercel** (this repo): `api/challenge.js` adapts the Cloudflare-style worker
-(`workers/challenge-worker.js`) to the edge runtime — same pattern as
-`api/worker.js`. Routing is in `vercel.json`:
+**Cloudflare (primary):** both services are part of the `g4f.space` router
+Worker. `workers/g4f-space-router.js` imports `challenge-worker.js` and
+`cake-worker.js`, so one deploy serves:
 
-```json
-{"source": "/challenge", "destination": "/api/challenge?path=/challenge"},
-{"source": "/challenge/:path*", "destination": "/api/challenge?path=/challenge/:path*"}
+```text
+https://g4f.space/challenge/*      challenge worker
+https://g4f.space/cake/*           cake worker
+https://challenge.g4f.space/*      challenge worker (bare paths)
+https://cake.g4f.space/*           cake worker (bare paths)
 ```
 
-Set `CHALLENGE_SECRET` and `CHALLENGE_JWT_SECRET` in the Vercel project env
-vars, plus the Upstash REST vars used for `CAKE_KV` (same as the other workers).
-If `BLOB_READ_WRITE_TOKEN` is also set, Blob becomes the primary store for
-`challenge:translations:<lang>`: reads prefer Blob, writes update Blob before
-Upstash, and Upstash keeps a secondary copy. Missing languages are hydrated from
-the static seed files, so translations survive an Upstash plan-limit outage.
+```bash
+npx wrangler deploy
+```
 
-**Cloudflare** (optional): deploy `workers/challenge-worker.js` with a wrangler
-config binding `CAKE_KV`, mirroring `wrangler-cake.toml`.
+Create the shared `CAKE_KV` namespace once and put its id in the root
+`wrangler.toml` (the split `workers/wrangler-cake.toml` uses the same id):
+
+```bash
+npx wrangler kv namespace create CAKE_KV
+npx wrangler secret put CHALLENGE_SECRET
+npx wrangler secret put CHALLENGE_JWT_SECRET
+npx wrangler secret put ADMIN_API_KEY
+```
+
+The challenge worker redeems through the cake module in the same Worker
+(`env.CAKE_WORKER`) instead of a public subrequest, so a redemption is not
+billed as a second request.
+
+**Vercel (redirect only):** `vercel.json` redirects the old
+`g4f.dev/challenge/*` and `g4f.dev/cake/*` URLs to `g4f.space` (308, so POST
+bodies are preserved). `api/challenge.js` remains as an optional rollback /
+standalone adapter for the Vercel edge runtime, but it is no longer wired into
+the public routes. If you use it, set `CHALLENGE_SECRET` and
+`CHALLENGE_JWT_SECRET` in the Vercel project env vars, plus the Upstash REST
+vars used for `CAKE_KV`. If `BLOB_READ_WRITE_TOKEN` is also set, Blob becomes
+the primary store for `challenge:translations:<lang>`: reads prefer Blob,
+writes update Blob before Upstash, and Upstash keeps a secondary copy. Missing
+languages are hydrated from the static seed files, so translations survive an
+Upstash plan-limit outage.
 
 ## Client integration
 

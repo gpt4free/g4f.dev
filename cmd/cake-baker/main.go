@@ -53,7 +53,7 @@ import (
 // ---------------------------------------------------------------------------
 
 const (
-	defaultEndpoint   = "https://g4f.space/cake"
+	defaultEndpoint   = "https://cake.g4f.space"
 	defaultBatch       = 20
 	defaultWorkers     = 4
 	defaultDifficulty  = 16
@@ -579,7 +579,7 @@ func (b *Baker) bakeBatch(ctx context.Context) error {
 var version = "dev"
 
 func main() {
-	endpoint := flag.String("endpoint", defaultEndpoint, "cake worker endpoint (e.g. https://g4f.space/cake)")
+	endpoint := flag.String("endpoint", defaultEndpoint, "cake worker endpoint (e.g. https://cake.g4f.space)")
 	batch := flag.Int("batch", defaultBatch, "number of UUIDs to request per issue")
 	workers := flag.Int("workers", defaultWorkers, "parallel hashing goroutines")
 	difficulty := flag.Int("difficulty", defaultDifficulty, "fallback leading-zero-bits target (worker overrides)")

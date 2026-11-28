@@ -77,6 +77,19 @@ const DISCORD_OAUTH_SCOPES = "identify email guilds";
 // Discord sign-in); this index tracks every account that linked the identity.
 const DISCORD_ACCOUNTS_INDEX_PREFIX = "discord_accounts:";
 
+// Passkeys (WebAuthn). Credentials are indexed by their base64url id so a
+// login can find the account without asking for a username. Challenges are
+// short-lived and single-use. The RP ID defaults to g4f.space because the
+// members page runs first-party on auth.g4f.space; deployments on other hosts
+// can override WEBAUTHN_RP_ID / WEBAUTHN_ORIGINS.
+const PASSKEY_CREDENTIAL_PREFIX = "passkey_credential:";
+const PASSKEY_CHALLENGE_PREFIX = "passkey_challenge:";
+const PASSKEY_CHALLENGE_TTL = 5 * 60;
+const PASSKEY_TIMEOUT_MS = 60 * 1000;
+const DEFAULT_WEBAUTHN_RP_ID = "g4f.space";
+const DEFAULT_WEBAUTHN_RP_NAME = "GPT4Free";
+const DEFAULT_WEBAUTHN_ORIGINS = "https://auth.g4f.space,https://g4f.space";
+
 // Hash-to-tier upgrade mappings for anonymous users
 // Maps hash values to tier upgrades
 const TIER_UPGRADE_HASHES = {
@@ -291,6 +304,16 @@ function getSafeUser(user) {
     if (safeUser.github && typeof safeUser.github === "object") {
         const { access_token, refresh_token, token_expires_at, ...publicGithub } = safeUser.github;
         safeUser.github = publicGithub;
+    }
+    // A passkey's public key is stored for signature verification only. Send
+    // just the metadata the dashboard needs to list and remove credentials.
+    if (Array.isArray(safeUser.passkeys)) {
+        safeUser.passkeys = safeUser.passkeys.map((passkey) => ({
+            id: passkey.id,
+            name: passkey.name,
+            created_at: passkey.created_at,
+            last_used_at: passkey.last_used_at
+        }));
     }
     return safeUser;
 }
@@ -696,6 +719,11 @@ var USER_TIER_LIMITS = {
             } else if (pathname === "/members/api/recent-users") {
                 const gated = await gateUnauthenticatedRequest(request, env, "recent_users", 30, 60 * 1000);
                 if (gated) return gated;
+            } else if (pathname.startsWith("/members/api/auth/passkey/")) {
+                // Passkey login has no session, so apply the same per-IP gate
+                // used by other unauthenticated endpoints.
+                const gated = await gateUnauthenticatedRequest(request, env, "passkey_auth", 20, 60 * 1000);
+                if (gated) return gated;
             } else if (pathname.startsWith("/members/api/anonymous/")) {
                 const gated = await gateUnauthenticatedRequest(request, env, "anon_upgrade", 20, 60 * 1000);
                 if (gated) return gated;
@@ -768,6 +796,27 @@ var USER_TIER_LIMITS = {
             }
             if (pathname === "/members/api/user/unlink") {
                 return handleUnlinkProvider(request, env);
+            }
+
+            // WebAuthn passkeys: registration/management requires a session,
+            // authentication starts a new one.
+            if (pathname === "/members/api/user/passkeys") {
+                return handleListPasskeys(request, env);
+            }
+            if (pathname === "/members/api/user/passkeys/register/options") {
+                return handlePasskeyRegisterOptions(request, env);
+            }
+            if (pathname === "/members/api/user/passkeys/register/verify") {
+                return handlePasskeyRegisterVerify(request, env);
+            }
+            if (pathname === "/members/api/user/passkeys/remove") {
+                return handlePasskeyRemove(request, env);
+            }
+            if (pathname === "/members/api/auth/passkey/options") {
+                return handlePasskeyAuthOptions(request, env);
+            }
+            if (pathname === "/members/api/auth/passkey/verify") {
+                return handlePasskeyAuthVerify(request, env);
             }
 
             // Discord community onboarding / instant free-tier upgrade
@@ -4170,6 +4219,12 @@ ${buttonsHtml}
         await env.MEMBERS_KV.delete(`api_key:${keyData.key_hash}`);
     }
 
+    // Delete passkey login indexes; without these a deleted credential could
+    // still resolve to this (now removed) account.
+    for (const passkey of user.passkeys || []) {
+        await env.MEMBERS_KV.delete(passkeyCredentialKey(passkey.id));
+    }
+
     // Delete all sessions for this user (tracked via user_sessions index)
     const sessionsKey = `user_sessions:${user.id}`;
     const sessionsList = await env.MEMBERS_KV.get(sessionsKey);
@@ -4816,6 +4871,581 @@ const body = await request.json().catch(() => ({}));
     });
   }
   
+  // ============================================
+  // WebAuthn / Passkeys
+  // ============================================
+
+  function getWebAuthnConfig(env) {
+    const rpId = String(env.WEBAUTHN_RP_ID || DEFAULT_WEBAUTHN_RP_ID).trim();
+    const rpName = String(env.WEBAUTHN_RP_NAME || DEFAULT_WEBAUTHN_RP_NAME).trim();
+    const origins = String(env.WEBAUTHN_ORIGINS || DEFAULT_WEBAUTHN_ORIGINS)
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
+    return { rpId, rpName, origins };
+  }
+
+  function isAllowedWebAuthnOrigin(origin, config) {
+    if (!origin || !config.origins.includes(origin)) return false;
+    try {
+      const parsed = new URL(origin);
+      if (parsed.origin !== origin) return false;
+      if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && parsed.hostname === "localhost")) {
+        return false;
+      }
+      return parsed.hostname === config.rpId || parsed.hostname.endsWith("." + config.rpId);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function base64urlEncode(bytes) {
+    let binary = "";
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function base64urlDecode(value) {
+    if (typeof value !== "string" || !/^[A-Za-z0-9_-]+$/.test(value)) {
+      throw new Error("Invalid base64url value");
+    }
+    const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (value.length % 4)) % 4);
+    const binary = atob(padded);
+    return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  }
+
+  function normalizePasskeyCredentialId(value) {
+    if (typeof value !== "string") throw new Error("Invalid credential id");
+    const id = value.replace(/=+$/, "");
+    if (!/^[A-Za-z0-9_-]{16,1400}$/.test(id)) throw new Error("Invalid credential id");
+    return id;
+  }
+
+  function equalBytes(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    let difference = 0;
+    for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
+    return difference === 0;
+  }
+
+  function concatBytes(...arrays) {
+    const result = new Uint8Array(arrays.reduce((total, array) => total + array.length, 0));
+    let offset = 0;
+    for (const array of arrays) {
+      result.set(array, offset);
+      offset += array.length;
+    }
+    return result;
+  }
+
+  async function sha256Bytes(bytes) {
+    return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  }
+
+  function generatePasskeyToken(byteLength = 32) {
+    return base64urlEncode(crypto.getRandomValues(new Uint8Array(byteLength)));
+  }
+
+  function passkeyCredentialKey(credentialId) {
+    return `${PASSKEY_CREDENTIAL_PREFIX}${credentialId}`;
+  }
+
+  function passkeyChallengeKey(challengeId) {
+    return `${PASSKEY_CHALLENGE_PREFIX}${challengeId}`;
+  }
+
+  async function createPasskeyChallenge(env, type, userId = null) {
+    const challengeId = generatePasskeyToken(24);
+    const challenge = generatePasskeyToken(32);
+    await env.MEMBERS_KV.put(passkeyChallengeKey(challengeId), JSON.stringify({
+      challenge,
+      type,
+      user_id: userId,
+      created_at: new Date().toISOString()
+    }), { expirationTtl: PASSKEY_CHALLENGE_TTL });
+    return { challengeId, challenge, challengeBytes: base64urlDecode(challenge) };
+  }
+
+  /**
+   * Challenges are single use: the KV entry is deleted before any validation
+   * so a failed ceremony cannot be replayed with a corrected response.
+   */
+  async function consumePasskeyChallenge(env, challengeId, type, userId = null) {
+    if (typeof challengeId !== "string" || !/^[A-Za-z0-9_-]{16,128}$/.test(challengeId)) return null;
+    const key = passkeyChallengeKey(challengeId);
+    const raw = await env.MEMBERS_KV.get(key);
+    await env.MEMBERS_KV.delete(key);
+    invalidateAuthKv(key);
+    if (!raw) return null;
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+    if (!data || data.type !== type || (userId ? data.user_id !== userId : Boolean(data.user_id))) {
+      return null;
+    }
+    if (Date.now() - new Date(data.created_at).getTime() > PASSKEY_CHALLENGE_TTL * 1000) {
+      return null;
+    }
+    try {
+      return { challengeBytes: base64urlDecode(data.challenge) };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function verifyPasskeyClientData(clientDataBytes, expectedChallenge, expectedType, request, config) {
+    let clientData;
+    try {
+      clientData = JSON.parse(new TextDecoder().decode(clientDataBytes));
+    } catch (e) {
+      throw new Error("Invalid client data");
+    }
+    if (clientData.type !== expectedType) throw new Error("Unexpected WebAuthn type");
+    if (clientData.crossOrigin === true) throw new Error("Cross-origin WebAuthn is not allowed");
+    let challenge;
+    try {
+      challenge = base64urlDecode(clientData.challenge);
+    } catch (e) {
+      throw new Error("Invalid challenge");
+    }
+    if (!equalBytes(challenge, expectedChallenge)) throw new Error("Challenge mismatch");
+    const requestOrigin = request.headers.get("Origin") || new URL(request.url).origin;
+    if (clientData.origin !== requestOrigin || !isAllowedWebAuthnOrigin(clientData.origin, config)) {
+      throw new Error("Unexpected WebAuthn origin");
+    }
+  }
+
+  // Minimal definite-length CBOR decoder for attestationObject and COSE keys.
+  // WebAuthn uses only definite-length maps, arrays, text and byte strings.
+  function decodeCborItem(data, offset = 0) {
+    if (!Number.isInteger(offset) || offset >= data.length) throw new Error("Invalid CBOR data");
+    const initial = data[offset];
+    const major = initial >>> 5;
+    const additional = initial & 0x1f;
+    let cursor = offset + 1;
+    const readUnsigned = () => {
+      if (additional < 24) return additional;
+      const byteLength = { 24: 1, 25: 2, 26: 4, 27: 8 }[additional];
+      if (!byteLength || cursor + byteLength > data.length) throw new Error("Invalid CBOR length");
+      let value = 0;
+      for (let i = 0; i < byteLength; i++) {
+        value = value * 256 + data[cursor + i];
+        if (!Number.isSafeInteger(value)) throw new Error("CBOR value too large");
+      }
+      cursor += byteLength;
+      return value;
+    };
+
+    switch (major) {
+      case 0:
+        return { value: readUnsigned(), offset: cursor };
+      case 1:
+        return { value: -1 - readUnsigned(), offset: cursor };
+      case 2: {
+        const length = readUnsigned();
+        if (cursor + length > data.length) throw new Error("Invalid CBOR byte string");
+        return { value: data.slice(cursor, cursor + length), offset: cursor + length };
+      }
+      case 3: {
+        const length = readUnsigned();
+        if (cursor + length > data.length) throw new Error("Invalid CBOR text string");
+        return { value: new TextDecoder().decode(data.slice(cursor, cursor + length)), offset: cursor + length };
+      }
+      case 4: {
+        const count = readUnsigned();
+        if (count > 256) throw new Error("CBOR array too large");
+        const value = [];
+        for (let i = 0; i < count; i++) {
+          const item = decodeCborItem(data, cursor);
+          value.push(item.value);
+          cursor = item.offset;
+        }
+        return { value, offset: cursor };
+      }
+      case 5: {
+        const count = readUnsigned();
+        if (count > 256) throw new Error("CBOR map too large");
+        const value = new Map();
+        for (let i = 0; i < count; i++) {
+          const key = decodeCborItem(data, cursor);
+          cursor = key.offset;
+          const item = decodeCborItem(data, cursor);
+          cursor = item.offset;
+          value.set(key.value, item.value);
+        }
+        return { value, offset: cursor };
+      }
+      case 7:
+        if (additional === 20) return { value: false, offset: cursor };
+        if (additional === 21) return { value: true, offset: cursor };
+        if (additional === 22) return { value: null, offset: cursor };
+        throw new Error("Unsupported CBOR value");
+      default:
+        throw new Error("Unsupported CBOR type");
+    }
+  }
+
+  function decodeCborMap(bytes) {
+    const decoded = decodeCborItem(bytes, 0);
+    if (!(decoded.value instanceof Map) || decoded.offset !== bytes.length) {
+      throw new Error("Invalid CBOR map");
+    }
+    return decoded.value;
+  }
+
+  function parsePasskeyAttestationObject(bytes) {
+    const attestation = decodeCborMap(bytes);
+    const fmt = attestation.get("fmt");
+    const attStmt = attestation.get("attStmt");
+    const authData = attestation.get("authData");
+    // Browsers request attestation: "none" for passkeys; accepting only that
+    // format avoids pretending to validate vendor attestation chains.
+    if (fmt !== "none") throw new Error("Unsupported attestation format");
+    if (!(attStmt instanceof Map) || attStmt.size !== 0) throw new Error("Attestation statements are not supported");
+    if (!(authData instanceof Uint8Array)) throw new Error("Missing authenticator data");
+    return authData;
+  }
+
+  function coseKeyToJwk(bytes) {
+    const key = decodeCborMap(bytes);
+    // ES256 (P-256) is the algorithm used by platform passkeys and is the
+    // only one requested in pubKeyCredParams.
+    if (key.get(1) !== 2 || key.get(3) !== -7 || key.get(-1) !== 1) {
+      throw new Error("Unsupported public key algorithm");
+    }
+    const x = key.get(-2);
+    const y = key.get(-3);
+    if (!(x instanceof Uint8Array) || !(y instanceof Uint8Array) || x.length !== 32 || y.length !== 32) {
+      throw new Error("Invalid EC public key");
+    }
+    return { kty: "EC", crv: "P-256", x: base64urlEncode(x), y: base64urlEncode(y) };
+  }
+
+  function parsePasskeyAuthenticatorData(authData, expectAttestedCredential) {
+    if (!(authData instanceof Uint8Array) || authData.length < 37) {
+      throw new Error("Invalid authenticator data");
+    }
+    const flags = authData[32];
+    // UP (user presence) and UV (user verification) are required because the
+    // ceremonies request userVerification: "required".
+    if (!(flags & 0x01) || !(flags & 0x04)) throw new Error("User verification is required");
+    const attested = Boolean(flags & 0x40);
+    if (attested !== expectAttestedCredential) throw new Error("Unexpected authenticator data");
+    const signCount = (
+        (authData[33] << 24) | (authData[34] << 16) | (authData[35] << 8) | authData[36]
+    ) >>> 0;
+    const parsed = {
+      rpIdHash: authData.slice(0, 32),
+      flags,
+      signCount,
+      credentialId: null,
+      publicKey: null
+    };
+    if (!attested) return parsed;
+
+    if (authData.length < 55) throw new Error("Incomplete attested credential data");
+    // authData: 32-byte rpIdHash + flags + 4-byte counter + 16-byte AAGUID
+    // + 2-byte credential id length + credential id + COSE public key.
+    const credentialLength = (authData[53] << 8) | authData[54];
+    const start = 55;
+    if (credentialLength < 16 || start + credentialLength >= authData.length) {
+      throw new Error("Invalid credential id length");
+    }
+    parsed.credentialId = base64urlEncode(authData.slice(start, start + credentialLength));
+    parsed.publicKey = coseKeyToJwk(authData.slice(start + credentialLength));
+    return parsed;
+  }
+
+  // WebAuthn ECDSA signatures are DER-encoded; WebCrypto expects r || s.
+  function derSignatureToRaw(bytes) {
+    if (!(bytes instanceof Uint8Array) || bytes.length < 8 || bytes[0] !== 0x30) {
+      throw new Error("Invalid signature encoding");
+    }
+    let cursor = 1;
+    let totalLength = bytes[cursor++];
+    if (totalLength & 0x80) {
+      const extraBytes = totalLength & 0x7f;
+      if (extraBytes !== 1 || cursor + extraBytes > bytes.length) throw new Error("Unsupported signature length");
+      totalLength = bytes[cursor++];
+    }
+    if (cursor + totalLength !== bytes.length) throw new Error("Invalid signature length");
+    const readComponent = () => {
+      if (bytes[cursor++] !== 0x02) throw new Error("Invalid signature component");
+      const length = bytes[cursor++];
+      if (!length || cursor + length > bytes.length) throw new Error("Invalid signature component");
+      let value = bytes.slice(cursor, cursor + length);
+      cursor += length;
+      while (value.length > 1 && value[0] === 0) value = value.slice(1);
+      if (value.length > 32) throw new Error("Invalid signature component");
+      const padded = new Uint8Array(32);
+      padded.set(value, 32 - value.length);
+      return padded;
+    };
+    return concatBytes(readComponent(), readComponent());
+  }
+
+  function readPasskeyCredential(body, registration) {
+    if (!body || typeof body !== "object") throw new Error("Invalid credential");
+    const credential = body.credential;
+    const response = credential && credential.response;
+    if (!credential || credential.type !== "public-key" || !response) throw new Error("Invalid credential");
+    if (registration
+      ? typeof response.attestationObject !== "string"
+      : (typeof response.authenticatorData !== "string" || typeof response.signature !== "string")) {
+      throw new Error("Invalid credential response");
+    }
+    if (typeof response.clientDataJSON !== "string") throw new Error("Invalid client data");
+    const id = normalizePasskeyCredentialId(credential.id);
+    const rawId = base64urlDecode(String(credential.rawId || "").replace(/=+$/, ""));
+    if (base64urlEncode(rawId) !== id) throw new Error("Credential id mismatch");
+    return { id, response };
+  }
+
+  function publicPasskey(passkey) {
+    return {
+      id: passkey.id,
+      name: passkey.name,
+      created_at: passkey.created_at,
+      last_used_at: passkey.last_used_at
+    };
+  }
+
+  function passkeyError(message, status, request) {
+    return jsonResponse({ error: message }, status, getCorsHeaders(request));
+  }
+
+  async function handleListPasskeys(request, env) {
+    const user = await authenticateRequest(request, env);
+    if (!user) return passkeyError("Unauthorized", 401, request);
+    return jsonResponse({ passkeys: getSafeUser(user).passkeys || [] }, 200, getCorsHeaders(request));
+  }
+
+  async function handlePasskeyRegisterOptions(request, env) {
+    if (request.method !== "POST") return passkeyError("Method not allowed", 405, request);
+    const user = await authenticateRequest(request, env);
+    if (!user) return passkeyError("Unauthorized", 401, request);
+
+    const config = getWebAuthnConfig(env);
+    const { challengeId, challenge } = await createPasskeyChallenge(env, "webauthn.create", user.id);
+    return jsonResponse({
+      challengeId,
+      publicKey: {
+        challenge,
+        rp: { id: config.rpId, name: config.rpName },
+        user: {
+          id: base64urlEncode(new TextEncoder().encode(user.id)),
+          name: user.email || user.username || user.id,
+          displayName: user.name || user.username || user.id
+        },
+        pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+        authenticatorSelection: {
+          residentKey: "preferred",
+          userVerification: "required"
+        },
+        attestation: "none",
+        timeout: PASSKEY_TIMEOUT_MS,
+        excludeCredentials: (user.passkeys || []).map((passkey) => ({
+          type: "public-key",
+          id: passkey.id
+        }))
+      }
+    }, 200, getCorsHeaders(request));
+  }
+
+  async function handlePasskeyRegisterVerify(request, env) {
+    if (request.method !== "POST") return passkeyError("Method not allowed", 405, request);
+    const user = await authenticateRequest(request, env);
+    if (!user) return passkeyError("Unauthorized", 401, request);
+
+    let body;
+    try {
+      body = await request.json();
+    } catch (e) {
+      return passkeyError("Invalid JSON body", 400, request);
+    }
+
+    const config = getWebAuthnConfig(env);
+    let credential;
+    let challenge;
+    let parsed;
+    try {
+      credential = readPasskeyCredential(body, true);
+      challenge = await consumePasskeyChallenge(env, body.challengeId, "webauthn.create", user.id);
+      if (!challenge) return passkeyError("Registration challenge expired or invalid", 400, request);
+      verifyPasskeyClientData(
+        base64urlDecode(credential.response.clientDataJSON),
+        challenge.challengeBytes,
+        "webauthn.create",
+        request,
+        config
+      );
+      const authData = parsePasskeyAttestationObject(base64urlDecode(credential.response.attestationObject));
+      parsed = parsePasskeyAuthenticatorData(authData, true);
+      if (!equalBytes(parsed.rpIdHash, await sha256Bytes(new TextEncoder().encode(config.rpId)))) {
+        throw new Error("Wrong relying party");
+      }
+      if (parsed.credentialId !== credential.id) throw new Error("Credential id mismatch");
+    } catch (e) {
+      return passkeyError("Invalid passkey registration", 400, request);
+    }
+
+    if (await env.MEMBERS_KV.get(passkeyCredentialKey(credential.id))) {
+      return passkeyError("This passkey is already registered", 409, request);
+    }
+
+    const name = typeof body.name === "string" && body.name.trim()
+      ? body.name.trim().slice(0, 80)
+      : "Passkey";
+    const passkey = {
+      id: credential.id,
+      name,
+      publicKey: parsed.publicKey,
+      rp_id: config.rpId,
+      sign_count: parsed.signCount,
+      created_at: new Date().toISOString(),
+      last_used_at: null
+    };
+    user.passkeys = [...(user.passkeys || []).filter((item) => item.id !== credential.id), passkey];
+    user.updated_at = new Date().toISOString();
+    await saveUser(env, user);
+    await env.MEMBERS_KV.put(passkeyCredentialKey(credential.id), user.id);
+
+    return jsonResponse({ user: getSafeUser(user), passkey: publicPasskey(passkey) }, 200, getCorsHeaders(request));
+  }
+
+  async function handlePasskeyRemove(request, env) {
+    if (request.method !== "POST") return passkeyError("Method not allowed", 405, request);
+    const user = await authenticateRequest(request, env);
+    if (!user) return passkeyError("Unauthorized", 401, request);
+
+    let body;
+    let credentialId;
+    try {
+      body = await request.json();
+      credentialId = normalizePasskeyCredentialId(body && body.credentialId);
+    } catch (e) {
+      return passkeyError("Invalid credential id", 400, request);
+    }
+
+    const passkeys = user.passkeys || [];
+    if (!passkeys.some((passkey) => passkey.id === credentialId)) {
+      return passkeyError("Passkey not found", 404, request);
+    }
+    user.passkeys = passkeys.filter((passkey) => passkey.id !== credentialId);
+    user.updated_at = new Date().toISOString();
+    await saveUser(env, user);
+    if (await env.MEMBERS_KV.get(passkeyCredentialKey(credentialId)) === user.id) {
+      await env.MEMBERS_KV.delete(passkeyCredentialKey(credentialId));
+    }
+    return jsonResponse({ user: getSafeUser(user), message: "Passkey removed" }, 200, getCorsHeaders(request));
+  }
+
+  async function handlePasskeyAuthOptions(request, env) {
+    if (request.method !== "GET" && request.method !== "POST") {
+      return passkeyError("Method not allowed", 405, request);
+    }
+    const config = getWebAuthnConfig(env);
+    const { challengeId, challenge } = await createPasskeyChallenge(env, "webauthn.get");
+    // An empty allowCredentials list asks for a discoverable passkey, so the
+    // browser can select one without the user typing a username.
+    return jsonResponse({
+      challengeId,
+      publicKey: {
+        challenge,
+        rpId: config.rpId,
+        allowCredentials: [],
+        userVerification: "required",
+        timeout: PASSKEY_TIMEOUT_MS
+      }
+    }, 200, getCorsHeaders(request));
+  }
+
+  async function handlePasskeyAuthVerify(request, env) {
+    if (request.method !== "POST") return passkeyError("Method not allowed", 405, request);
+
+    let body;
+    try {
+      body = await request.json();
+    } catch (e) {
+      return passkeyError("Invalid JSON body", 400, request);
+    }
+
+    const config = getWebAuthnConfig(env);
+    let credential;
+    let challenge;
+    let authData;
+    let parsed;
+    let clientDataBytes;
+    try {
+      credential = readPasskeyCredential(body, false);
+      challenge = await consumePasskeyChallenge(env, body.challengeId, "webauthn.get");
+      if (!challenge) return passkeyError("Login challenge expired or invalid", 400, request);
+      clientDataBytes = base64urlDecode(credential.response.clientDataJSON);
+      verifyPasskeyClientData(clientDataBytes, challenge.challengeBytes, "webauthn.get", request, config);
+      authData = base64urlDecode(credential.response.authenticatorData);
+      parsed = parsePasskeyAuthenticatorData(authData, false);
+      if (!equalBytes(parsed.rpIdHash, await sha256Bytes(new TextEncoder().encode(config.rpId)))) {
+        throw new Error("Wrong relying party");
+      }
+    } catch (e) {
+      return passkeyError("Invalid passkey assertion", 400, request);
+    }
+
+    const userId = await env.MEMBERS_KV.get(passkeyCredentialKey(credential.id));
+    const user = userId ? await getUser(env, userId) : null;
+    const passkey = user && (user.passkeys || []).find((item) => item.id === credential.id);
+    if (!passkey || passkey.rp_id !== config.rpId) {
+      return passkeyError("Unknown passkey", 401, request);
+    }
+    // A zero counter means the authenticator does not track signatures; some
+    // synced passkeys always report zero. Once it advances it must keep doing
+    // so, which detects a cloned private key.
+    if (passkey.sign_count > 0 && parsed.signCount <= passkey.sign_count) {
+      return passkeyError("Passkey signature counter did not advance", 401, request);
+    }
+
+    try {
+      const key = await crypto.subtle.importKey(
+        "jwk",
+        passkey.publicKey,
+        { name: "ECDSA", namedCurve: "P-256" },
+        false,
+        ["verify"]
+      );
+      const signedData = concatBytes(authData, await sha256Bytes(clientDataBytes));
+      const signature = derSignatureToRaw(base64urlDecode(credential.response.signature));
+      const valid = await crypto.subtle.verify(
+        { name: "ECDSA", hash: "SHA-256" },
+        key,
+        signature,
+        signedData
+      );
+      if (!valid) throw new Error("Invalid signature");
+    } catch (e) {
+      return passkeyError("Passkey verification failed", 401, request);
+    }
+
+    const now = new Date().toISOString();
+    passkey.sign_count = parsed.signCount;
+    passkey.last_used_at = now;
+    user.last_login = now;
+    user.updated_at = now;
+    await saveUser(env, user);
+
+    const { sessionToken, expires } = await createSession(env, user.id);
+    return jsonResponse({
+      session: sessionToken,
+      user: getSafeUser(user),
+      expires
+    }, 200, {
+      "Set-Cookie": buildSessionCookie(sessionToken),
+      ...getCorsHeaders(request)
+    });
+  }
+
   // ============================================
   // Session Management
   // ============================================

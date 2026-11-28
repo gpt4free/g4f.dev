@@ -64,7 +64,7 @@ const ctx = { waitUntil() {} };
  *  pruning, not a network round-trip. Seed translation files are served from
  *  `seeds` (one object per language) and `seedIndex`; anything else is a 404,
  *  so tests never depend on the real network. */
-async function callWorker(path, env, { seeds = {}, seedIndex = null } = {}) {
+async function callWorker(path, env, { seeds = {}, seedIndex = null, ctx: requestCtx = ctx } = {}) {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const target = String(url);
@@ -95,10 +95,38 @@ async function callWorker(path, env, { seeds = {}, seedIndex = null } = {}) {
     throw new Error(`unexpected fetch: ${url}`);
   };
   try {
-    return await worker.fetch(new Request(`https://g4f.dev${path}`), env, ctx);
+    return await worker.fetch(new Request(`https://g4f.dev${path}`), env, requestCtx);
   } finally {
     globalThis.fetch = originalFetch;
   }
+}
+
+/** Minimal Cloudflare Cache API stand-in. Responses are copied so a later
+ *  `match()` can hand out a fresh body. */
+function installEdgeCache() {
+  const store = new Map();
+  globalThis.caches = {
+    default: {
+      async match(request) {
+        const key = typeof request === "string" ? request : request.url;
+        const entry = store.get(key);
+        return entry ? entry.clone() : undefined;
+      },
+      async put(request, response) {
+        const key = typeof request === "string" ? request : request.url;
+        const body = await response.arrayBuffer();
+        store.set(key, new Response(body, {
+          status: response.status,
+          headers: response.headers,
+        }));
+      },
+      async delete(request) {
+        const key = typeof request === "string" ? request : request.url;
+        return store.delete(key);
+      },
+    },
+  };
+  return store;
 }
 
 test("translations fall back to the Blob mirror when the primary fails", async () => {
@@ -263,5 +291,84 @@ test("Upstash HTTP errors carry their detail", async () => {
     assert.equal(kv.quotaExceeded, true);
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test("a public GET is served from the edge cache without touching KV", async () => {
+  const store = installEdgeCache();
+  try {
+    // Query-parameter order must not affect the cache key.
+    store.set(
+      "https://g4f.dev/challenge/translations?lang=de",
+      new Response(JSON.stringify({ language: "de", count: 1, translations: { Home: "Startseite" } }), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": "public, max-age=3600",
+          "x-g4f-cached-at": String(Date.now()),
+        },
+      })
+    );
+    const primary = new MemoryKv();
+    primary.failReads = true; // a cache miss would return 503
+    const response = await callWorker("/challenge/translations?lang=de", {
+      CAKE_KV: primary,
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.count, 1);
+    assert.equal(body.translations.Home, "Startseite");
+  } finally {
+    delete globalThis.caches;
+  }
+});
+
+test("a public GET populates the edge cache for subsequent requests", async () => {
+  const store = installEdgeCache();
+  try {
+    const pending = [];
+    const requestCtx = { waitUntil(promise) { pending.push(promise); } };
+    const primary = new MemoryKv({
+      "challenge:translations:es": JSON.stringify({ Home: "Inicio" }),
+    });
+    const response = await callWorker(
+      "/challenge/translations?lang=es",
+      { CAKE_KV: primary },
+      { ctx: requestCtx }
+    );
+    assert.equal(response.status, 200);
+    await Promise.all(pending);
+    const cached = store.get("https://g4f.dev/challenge/translations?lang=es");
+    assert.ok(cached, "expected the response in the edge cache");
+    assert.ok(cached.headers.get("x-g4f-cached-at"), "expected a freshness marker");
+  } finally {
+    delete globalThis.caches;
+  }
+});
+
+test("a cached public GET ignores query parameter order", async () => {
+  const store = installEdgeCache();
+  try {
+    store.set(
+      "https://g4f.dev/challenge/followups?count=3&lang=fr",
+      new Response(JSON.stringify({ ok: true, language: "fr", q: ["Pourquoi ?"] }), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": "public, max-age=3600",
+          "x-g4f-cached-at": String(Date.now()),
+        },
+      })
+    );
+    const primary = new MemoryKv();
+    primary.failReads = true;
+    const response = await callWorker("/challenge/followups?lang=fr&count=3", {
+      CAKE_KV: primary,
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(body.q, ["Pourquoi ?"]);
+  } finally {
+    delete globalThis.caches;
   }
 });

@@ -35,8 +35,8 @@
     "use strict";
 
     // Configuration -------------------------------------------------------
-    const CHALLENGE_ENDPOINT = "https://beta.g4f.dev/challenge"; // same-origin via route
-    const CAKE_ENDPOINT = "https://g4f.space/cake"; // same-origin via route
+    const CHALLENGE_ENDPOINT = "https://cake.g4f.space/challenge"; // Cloudflare worker
+    const CAKE_ENDPOINT = "https://cake.g4f.space"; // dedicated cake worker route
     const POLL_INTERVAL_MS = 5000;   // wait between challenge rounds
     const MAX_ROUNDS_PER_SESSION = 50;
     const STORAGE_KEY = "g4f_challenge_client";

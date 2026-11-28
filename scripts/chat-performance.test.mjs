@@ -11,18 +11,92 @@ const read = (path) => readFileSync(join(ROOT, path), "utf8");
 const chat = read("chat/index.html");
 const style = read("dist/css/style.css");
 const addonLoad = read("dist/js/addons/addon-load.js");
+const addonInit = read("dist/js/addons/addon-init.js");
+const addonSettings = read("dist/js/addons/addon-settings.js");
+const addonConversations = read("dist/js/addons/addon-conversations.js");
+const addonV2 = read("dist/js/v2.js");
 const language = read("language-selection.html");
 
 test("chat defers optional third-party scripts until they are needed", () => {
     assert.match(chat, /window\.loadMathJax\s*=/);
-    assert.match(chat, /window\.loadTokenCounter\s*=/);
     assert.doesNotMatch(chat, /<script[^>]+src="[^"]*mathjax@3[^"]*"/);
     assert.doesNotMatch(chat, /<script[^>]+src="[^"]*gpt-tokenizer[^"]*"/);
+});
+
+test("tokens are estimated instead of downloading the exact tokenizer", () => {
+    // The o200k tokenizer is ~780 KiB compressed and used to load on the
+    // first keypress. Counts now come from a cheap client-side estimate.
+    assert.doesNotMatch(chat, /loadTokenCounter/);
+    assert.match(addonSettings, /function estimate_tokens\(/);
+    assert.match(addonSettings, /estimate_tokens,\s*\n\s*count_words/);
+    assert.match(addonConversations, /estimate_tokens\(/);
+    assert.doesNotMatch(addonConversations, /loadTokenCounter/);
+});
+
+test("the token estimate is a sane character heuristic", () => {
+    const source = addonSettings.match(
+        /function estimate_tokens\(text\) \{[\s\S]*?\n\}\n/
+    )?.[0];
+    assert.ok(source, "estimate_tokens source found");
+    const estimate = new Function(`${source}; return estimate_tokens;`)();
+    assert.equal(estimate(""), 0);
+    assert.equal(estimate(null), 0);
+    assert.equal(estimate("abcd"), 1);
+    assert.equal(estimate("abcdefgh"), 2);
+    assert.equal(estimate("你好"), 2);
+    assert.ok(estimate("hello world") >= 2);
 });
 
 test("chat discovers and prioritizes its LCP image", () => {
     assert.match(chat, /<link[^>]+rel="preload"[^>]+as="image"[^>]+g4f\.svg/);
     assert.match(chat, /fetchpriority="high"/);
+});
+
+test("font CSS is discovered early and icon fonts stay blocking", () => {
+    assert.match(chat, /<link[^>]+rel="preload"[^>]+as="style"[^>]+fonts\.googleapis\.com/);
+    // Font Awesome is layout-critical; deferring it caused an icon swap that
+    // shifted the empty state on desktop, so the CSS stays render-blocking.
+    assert.match(chat, /<link rel="stylesheet" href="\/dist\/css\/all\.min\.css" \/>/);
+    assert.doesNotMatch(chat, /href="\/dist\/css\/all\.min\.css"[^>]+media="print"/);
+    // Only the faces the page uses should be fetched; preloading all three
+    // icon fonts pulled ~300 KiB before first paint.
+    assert.doesNotMatch(chat, /rel="preload"[^>]+as="font"[^>]+fa-(solid|regular|brands)/);
+});
+
+test("optional heavy scripts are deferred until they are needed", () => {
+    // Credit baking is background work: ~107 KiB of scripts and workers.
+    assert.doesNotMatch(chat, /<script[^>]+src="[^"]*cake-baker\.js/);
+    assert.doesNotMatch(chat, /<script[^>]+src="[^"]*challenge-client\.js/);
+    assert.match(chat, /requestIdleCallback\(load/);
+    // The YouTube IFrame API is only needed for video messages.
+    assert.match(chat, /window\.loadYouTubeAPI\s*=/);
+    assert.doesNotMatch(chat, /<script[^>]+src="[^"]*youtube\.com\/iframe_api"/);
+    // Message rendering libs load on first interaction, before the addons.
+    assert.match(chat, /window\.loadRenderLibs\s*=/);
+    assert.doesNotMatch(chat, /<script[^>]+src="[^"]*sanitize-html\.js/);
+    assert.doesNotMatch(chat, /<script[^>]+src="[^"]*highlight(\.min|js-copy\.min)?\.js/);
+    assert.match(addonV2, /await window\.loadRenderLibs\(\)/);
+});
+
+test("a brand-new chat does not ask the backend for its conversation id", () => {
+    // On startup, on_load defers the random conversation id. The initial
+    // /backend-api/v2/chat/<id> lookup is therefore skipped for a new chat,
+    // since the backend cannot know a freshly generated id and would 404.
+    assert.match(addonLoad, /new_conversation\(locationHash === "private", true\)/);
+    const source = addonInit.match(
+        /const new_conversation = async \(is_private = false, defer_id = false\) => \{[\s\S]*?\n\};/
+    )?.[0];
+    assert.ok(source, "new_conversation source found");
+    assert.match(
+        source,
+        /if \(!defer_id\) \{\s*window\.conversation_id = is_private \? null : generateUUID\(\);/
+    );
+});
+
+test("the initial chat markup avoids the Font Awesome brands font", () => {
+    // Brands was ~116 KiB and was only needed for the GitHub and USB icon.
+    // The remaining brand icon (WhatsApp) is rendered lazily by an addon.
+    assert.doesNotMatch(chat, /fa-brands/);
 });
 
 test("the full-size iframe is an overlay, not an in-flow element", () => {

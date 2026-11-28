@@ -190,6 +190,57 @@
             background: white;
             color: #333;
         }
+
+        .oauth-btn.passkey {
+            background: linear-gradient(135deg, #1e88ff, #6a5cff);
+            color: white;
+        }
+
+        .passkey-hint {
+            margin: 0.75rem auto 0 !important;
+            max-width: 400px;
+            color: rgba(255,255,255,0.55) !important;
+            font-size: 0.85rem !important;
+        }
+
+        .passkey-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .passkey-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.9rem 1rem;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+
+        .passkey-item-info {
+            min-width: 0;
+        }
+
+        .passkey-item-name {
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+
+        .passkey-item-meta {
+            margin-top: 0.2rem;
+            color: rgba(255,255,255,0.55);
+            font-size: 0.85rem;
+        }
+
+        .passkey-empty {
+            color: rgba(255,255,255,0.55);
+            text-align: center;
+            padding: 1.5rem 0;
+            margin: 0;
+        }
         
         .oauth-btn svg {
             width: 24px;
@@ -284,11 +335,6 @@
             margin: 0 0 0.75rem;
             color: rgba(255, 255, 255, 0.68);
             font-size: 0.92rem;
-        }
-
-        .discord-banner-content p.discord-banner-hint {
-            margin-top: -0.35rem;
-            font-size: 0.8rem;
         }
 
         .discord-steps {
@@ -1374,6 +1420,9 @@
                 <button class="oauth-btn g4f" id="redirectLoginG4f">
                     🔮 Sign in with G4F Account
                 </button>
+                <button class="oauth-btn passkey" id="redirectLoginPasskey">
+                    🔑 Sign in with a passkey
+                </button>
             </div>
         </section>
 
@@ -1386,7 +1435,14 @@
                 <button class="oauth-btn g4f" id="loginG4f">
                     🔮 Sign in with G4F Account
                 </button>
+                <button class="oauth-btn passkey" id="loginPasskey">
+                    🔑 Sign in with a passkey
+                </button>
             </div>
+
+            <p class="passkey-hint">
+                Passkeys are handled on auth.g4f.space so your browser can match the saved credential.
+            </p>
             
             <p style="margin-top: 2rem; font-size: 0.9rem; color: rgba(255,255,255,0.5);">
                 By signing in, you agree to our <a href="/terms.html" style="color: var(--secondary);">Terms of Service</a> and <a href="/privacy.html" style="color: var(--secondary);">Privacy Policy</a>.
@@ -1402,7 +1458,6 @@
                 <p id="discordUpgradeText">
                     Connect Discord and join the G4F support server — we will verify your membership and upgrade your account right away.
                 </p>
-                <p class="discord-banner-hint">The same Discord account can be connected to multiple G4F accounts; each account is verified separately.</p>
                 <div class="discord-steps" id="discordUpgradeSteps">
                     <span class="discord-step" data-step="connect"><i class="fas fa-circle" aria-hidden="true"></i> Connect Discord</span>
                     <span class="discord-step" data-step="join"><i class="fas fa-circle" aria-hidden="true"></i> Join support server</span>
@@ -1728,6 +1783,22 @@
                     </div>
                 </div>
 
+                <!-- Passkeys / Security Card -->
+                <div class="card" style="grid-column: 1 / -1;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                        <h2 style="margin: 0;"><span class="icon">🔑</span> Passkeys</h2>
+                        <button class="btn btn-small" id="addPasskeyBtn">
+                            <i class="fas fa-plus"></i> Add Passkey
+                        </button>
+                    </div>
+                    <p style="color: rgba(255,255,255,0.6); margin-bottom: 1rem; font-size: 0.9rem;">
+                        Sign in with your fingerprint, face, device PIN, or security key. Passkeys never leave your device.
+                    </p>
+                    <div id="passkeysList" class="passkey-list">
+                        <p class="passkey-empty">Loading passkeys...</p>
+                    </div>
+                </div>
+
                 <!-- Quick Links Card -->
                 <div class="card" style="grid-column: 1 / -1;">
                     <h2><span class="icon">🚀</span> Quick Actions</h2>
@@ -1819,6 +1890,10 @@
         const dashboard = document.getElementById('dashboard');
         const loginG4f = document.getElementById('loginG4f');
         const redirectLoginG4f = document.getElementById('redirectLoginG4f');
+        const loginPasskey = document.getElementById('loginPasskey');
+        const redirectLoginPasskey = document.getElementById('redirectLoginPasskey');
+        const addPasskeyBtn = document.getElementById('addPasskeyBtn');
+        const passkeysList = document.getElementById('passkeysList');
         const logoutBtn = document.getElementById('logoutBtn');
         const userName = document.getElementById('userName');
         const generateKeyBtn = document.getElementById('generateKeyBtn');
@@ -2141,6 +2216,9 @@
             // Load API keys
             await loadApiKeys();
 
+            // Load passkeys managed on this account
+            await loadPasskeys();
+
             // Derive and store workspace secret for cross-device sync
             ensureWorkspaceSecret().then((secret) => {
                 updateSecretSyncUI(secret);
@@ -2417,6 +2495,198 @@
                 conversation: externalConversation,
             }, selectedProvider || null);
         });
+
+        // ============================================
+        // Passkeys (WebAuthn)
+        // ============================================
+
+        function toBase64Url(bytes) {
+            let binary = '';
+            for (const byte of bytes) binary += String.fromCharCode(byte);
+            return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+
+        function fromBase64Url(value) {
+            const padded = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4);
+            return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0));
+        }
+
+        // Passkeys are bound to the host that created them. Run the ceremony
+        // on auth.g4f.space so the default RP ID (g4f.space) matches.
+        function ensurePasskeyHost() {
+            if (IS_AUTH_HOST) return true;
+            const target = new URL(AUTH_MEMBERS_URL);
+            target.search = window.location.search;
+            target.hash = window.location.hash;
+            target.searchParams.set('passkey', '1');
+            window.location.assign(target.toString());
+            return false;
+        }
+
+        function passkeyCredentialPayload(credential, responseFields) {
+            const response = {};
+            for (const field of responseFields) {
+                response[field] = toBase64Url(new Uint8Array(credential.response[field]));
+            }
+            return {
+                id: credential.id,
+                rawId: toBase64Url(new Uint8Array(credential.rawId)),
+                type: credential.type,
+                response
+            };
+        }
+
+        async function startPasskeyLogin() {
+            if (!ensurePasskeyHost()) return;
+            if (!window.PublicKeyCredential) {
+                showToast('This browser does not support passkeys.', 'error');
+                return;
+            }
+            const button = loginPasskey || redirectLoginPasskey;
+            if (button) button.disabled = true;
+            try {
+                const options = await apiRequest('/auth/passkey/options', { method: 'GET' });
+                if (options.error) throw new Error(options.error);
+                options.publicKey.challenge = fromBase64Url(options.publicKey.challenge);
+                const credential = await navigator.credentials.get({ publicKey: options.publicKey });
+                if (!credential) throw new Error('Passkey login was cancelled');
+                const result = await apiRequest('/auth/passkey/verify', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        challengeId: options.challengeId,
+                        credential: passkeyCredentialPayload(credential, [
+                            'clientDataJSON',
+                            'authenticatorData',
+                            'signature'
+                        ])
+                    })
+                });
+                if (result.error) throw new Error(result.error);
+                localStorage.setItem('g4f_session', result.session);
+                localStorage.setItem('g4f_user', JSON.stringify(result.user));
+                if (result.expires) localStorage.setItem('g4f_expires', String(result.expires));
+                showToast('Successfully signed in with a passkey!');
+                if (externalRedirect && isValidRedirectUrl(externalRedirect)) {
+                    const hashQuery = new URLSearchParams({
+                        session: result.session,
+                        user: JSON.stringify(result.user || {}),
+                        expires: String(result.expires || '')
+                    });
+                    if (externalConversation) hashQuery.set('conversation', externalConversation);
+                    window.location.href = `${externalRedirect}#${hashQuery.toString()}`;
+                    return;
+                }
+                await showDashboard(result.user);
+            } catch (e) {
+                if (e && e.name === 'NotAllowedError') {
+                    showToast('Passkey login was cancelled.', 'error');
+                } else {
+                    showToastFormat('Passkey login failed: {0}', 'error', e.message || e);
+                }
+            } finally {
+                if (button) button.disabled = false;
+            }
+        }
+
+        async function registerPasskey() {
+            if (!ensurePasskeyHost()) return;
+            if (!window.PublicKeyCredential) {
+                showToast('This browser does not support passkeys.', 'error');
+                return;
+            }
+            const name = window.prompt('Name this passkey', 'This device');
+            if (!name || !name.trim()) return;
+            if (addPasskeyBtn) addPasskeyBtn.disabled = true;
+            try {
+                const options = await apiRequest('/user/passkeys/register/options', { method: 'POST' });
+                if (options.error) throw new Error(options.error);
+                const publicKey = options.publicKey;
+                publicKey.challenge = fromBase64Url(publicKey.challenge);
+                publicKey.user.id = fromBase64Url(publicKey.user.id);
+                publicKey.excludeCredentials = (publicKey.excludeCredentials || []).map((item) => ({
+                    ...item,
+                    id: fromBase64Url(item.id)
+                }));
+                const credential = await navigator.credentials.create({ publicKey });
+                if (!credential) throw new Error('Passkey registration was cancelled');
+                const result = await apiRequest('/user/passkeys/register/verify', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        challengeId: options.challengeId,
+                        name: name.trim(),
+                        credential: passkeyCredentialPayload(credential, [
+                            'clientDataJSON',
+                            'attestationObject'
+                        ])
+                    })
+                });
+                if (result.error) throw new Error(result.error);
+                showToast('Passkey added.');
+                await loadPasskeys(result.user && result.user.passkeys);
+            } catch (e) {
+                if (e && e.name === 'NotAllowedError') {
+                    showToast('Passkey registration was cancelled.', 'error');
+                } else {
+                    showToastFormat('Failed to add passkey: {0}', 'error', e.message || e);
+                }
+            } finally {
+                if (addPasskeyBtn) addPasskeyBtn.disabled = false;
+            }
+        }
+
+        async function removePasskey(credentialId) {
+            if (!confirm('Remove this passkey? You will need another sign-in method next time.')) return;
+            try {
+                const result = await apiRequest('/user/passkeys/remove', {
+                    method: 'POST',
+                    body: JSON.stringify({ credentialId })
+                });
+                if (result.error) throw new Error(result.error);
+                showToast('Passkey removed.');
+                await loadPasskeys(result.user && result.user.passkeys);
+            } catch (e) {
+                showToastFormat('Failed to remove passkey: {0}', 'error', e.message || e);
+            }
+        }
+
+        async function loadPasskeys(userPasskeys) {
+            if (!passkeysList) return;
+            let passkeys = userPasskeys;
+            if (!passkeys) {
+                try {
+                    const result = await apiRequest('/user/passkeys');
+                    if (result.error) throw new Error(result.error);
+                    passkeys = result.passkeys || [];
+                } catch (e) {
+                    passkeysList.innerHTML = '<p class="passkey-empty">Could not load passkeys.</p>';
+                    return;
+                }
+            }
+            if (!passkeys.length) {
+                passkeysList.innerHTML = '<p class="passkey-empty">No passkeys yet. Add one to sign in without a password or third-party account.</p>';
+                return;
+            }
+            passkeysList.innerHTML = passkeys.map((passkey) => `
+                <div class="passkey-item" data-credential-id="${escapeHtml(passkey.id)}">
+                    <div class="passkey-item-info">
+                        <div class="passkey-item-name">${escapeHtml(passkey.name || 'Passkey')}</div>
+                        <div class="passkey-item-meta">Added ${passkey.created_at ? new Date(passkey.created_at).toLocaleDateString() : '—'}${passkey.last_used_at ? ` · Last used ${new Date(passkey.last_used_at).toLocaleDateString()}` : ''}</div>
+                    </div>
+                    <button class="btn btn-secondary btn-small" data-remove-passkey="${escapeHtml(passkey.id)}">
+                        <i class="fas fa-trash"></i> Remove
+                    </button>
+                </div>
+            `).join('');
+            passkeysList.querySelectorAll('[data-remove-passkey]').forEach((button) => {
+                button.addEventListener('click', () => removePasskey(button.dataset.removePasskey));
+            });
+        }
+
+        function initPasskeys() {
+            if (loginPasskey) loginPasskey.addEventListener('click', startPasskeyLogin);
+            if (redirectLoginPasskey) redirectLoginPasskey.addEventListener('click', startPasskeyLogin);
+            if (addPasskeyBtn) addPasskeyBtn.addEventListener('click', registerPasskey);
+        }
 
         function isTokenExpired(expires) {
             if (!expires) return false;
@@ -3118,6 +3388,8 @@
                 return;
             }
 
+            const passkeyLoginRequested = urlParams.get('passkey') === '1';
+
             // Connect to backend
             if (typeof framework !== 'undefined') {
                 framework.connectToBackend();
@@ -3134,6 +3406,16 @@
 
             // Initialize API keys module
             initApiKeys();
+
+            // Initialize passkey controls and resume a passkey sign-in that
+            // was bounced here from g4f.dev because of third-party cookies.
+            initPasskeys();
+            if (passkeyLoginRequested && !localStorage.getItem('g4f_session')) {
+                const cleanUrl = new URL(window.location.href);
+                cleanUrl.searchParams.delete('passkey');
+                window.history.replaceState({}, document.title, cleanUrl.toString());
+                await startPasskeyLogin();
+            }
         });
         
         // ============================================

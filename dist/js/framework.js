@@ -196,7 +196,7 @@ function hasWords(text) {
 // translateAll() as a free first source and by the translations UI to show
 // coverage per language.
 const GLOBAL_TRANSLATIONS_KEY = "globalTranslations";
-const CHALLENGE_TRANSLATIONS_URL = "https://beta.g4f.dev/challenge/translations";
+const CHALLENGE_TRANSLATIONS_URL = "https://g4f.space/challenge/translations";
 framework.globalTranslations = (() => {
     try {
         return JSON.parse(localStorage.getItem(GLOBAL_TRANSLATIONS_KEY) || "{}");

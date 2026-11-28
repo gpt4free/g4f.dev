@@ -77,7 +77,7 @@ languages the Flask GUI serves. Unprefixed URLs stay canonical for English, and
 `/en/...` is not generated; selecting English from a locale page returns to the
 unprefixed path.
 
-The build reads `https://beta.g4f.dev/challenge/translations?lang=<lang>` by
+The build reads `https://g4f.space/challenge/translations?lang=<lang>` by
 default. Set `G4F_TRANSLATIONS_URL`, `--translations-url`, or
 `--translations-file` to use another source, or pass `--no-translations` for an
 offline build. When the API fails or returns an empty package, the build falls

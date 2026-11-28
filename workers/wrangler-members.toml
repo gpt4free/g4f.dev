@@ -22,6 +22,11 @@ bucket_name = "g4f-members"  # Replace with actual bucket name
 DISCORD_GUILD_ID = "1307026861037064243"
 DISCORD_GUILD_NAME = "g4f support"
 
+# WebAuthn / passkeys. The RP ID must be a registrable suffix of every origin.
+WEBAUTHN_RP_ID = "g4f.space"
+WEBAUTHN_RP_NAME = "GPT4Free"
+WEBAUTHN_ORIGINS = "https://auth.g4f.space,https://g4f.space"
+
 # OAuth credentials (set as secrets)
 # wrangler secret put GITHUB_CLIENT_ID
 # wrangler secret put GITHUB_CLIENT_SECRET
