@@ -35,7 +35,7 @@
     "use strict";
 
     // Configuration -------------------------------------------------------
-    const CHALLENGE_ENDPOINT = "https://cake.g4f.space/challenge"; // Cloudflare worker
+    const CHALLENGE_ENDPOINT = "https://g4f.space/challenge"; // Cloudflare worker
     const CAKE_ENDPOINT = "https://cake.g4f.space"; // dedicated cake worker route
     const POLL_INTERVAL_MS = 5000;   // wait between challenge rounds
     const MAX_ROUNDS_PER_SESSION = 50;
@@ -126,8 +126,8 @@
             _clientPromise = (async () => {
                 // challenge-client.js is a classic script — load the ES
                 // module dynamically (or grab the classes from window).
-                const { LLM7, Kilo } = await loadClientModule();
-                const network = [LLM7];
+                const { Kilo } = await loadClientModule();
+                const network = [];
                 if (isLocalhost()) network.push(Kilo);
                 const ClientClass = network[Math.floor(Math.random() * network.length)];
                 console.info(`[G4FChallenge] no local model — using network provider: ${ClientClass.name}`);

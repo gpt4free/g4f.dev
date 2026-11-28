@@ -67,7 +67,11 @@
         "Brainstorm ideas",
         "Creative names for a robot coffee shop",
         "Help me write",
-        "A friendly team update email"
+        "A friendly team update email",
+        "Help me write a friendly email asking my team for project updates",
+        "Brainstorm 10 creative names for a coffee shop run by robots",
+        "Write a Python function that finds all prime numbers up to n",
+        "Explain quantum computing in simple terms"
     ],
     "Providers & Models": [
         "Providers API key",

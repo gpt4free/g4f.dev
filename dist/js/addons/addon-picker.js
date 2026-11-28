@@ -981,36 +981,46 @@ const apiExport = {};
         if (localModels) {
             return localModels;
         }
-        let url;
-        if (providerName.startsWith('https://') || providerName.startsWith('http://')) {
-            url = `${providerName}/models`;
-        } else if (providerName && providerName.startsWith('custom:')) {
-            const serverId = providerName.slice('custom:'.length);
-            url = `https://g4f.space/custom/${serverId}/models`;
-        } else {
-            url = `https://g4f.space/api/${providerName}/models`;
+        try {
+            let url;
+            if (providerName.startsWith('https://') || providerName.startsWith('http://')) {
+                url = `${providerName}/models`;
+            } else if (providerName && providerName.startsWith('custom:')) {
+                const serverId = providerName.slice('custom:'.length);
+                url = `https://g4f.space/custom/${serverId}/models`;
+            } else {
+                url = `https://g4f.space/api/${providerName}/models`;
+            }
+            const result = await fetchWithRetry(url, {
+                'Accept': 'application/json',
+                ...typeof appStorage !== 'undefined' && appStorage.getItem('g4f_session') ? {'Authorization': `Bearer ${appStorage.getItem('g4f_session') || ''}`} : {},
+            }, `models for ${providerName}`);
+            return result.ok ? (result.data || []) : [];
+        } catch (e) {
+            console.error(`Failed to fetch models for ${providerName}:`, e);
+            return [];
         }
-        const result = await fetchWithRetry(url, {
-            'Accept': 'application/json',
-            ...typeof appStorage !== 'undefined' && appStorage.getItem('g4f_session') ? {'Authorization': `Bearer ${appStorage.getItem('g4f_session') || ''}`} : {},
-        }, `models for ${providerName}`);
-        return result.ok ? (result.data || []) : [];
     }
 
     // Fetch models for a core provider via the backend API.
     // Core providers: {backendUrl}/backend-api/v2/models/{name}
     async function fetchCoreProviderModels(providerName) {
-        const backendUrl = (window.framework && window.framework.backendUrl)
-            || window.location.origin;
-        const url = `${backendUrl}/backend-api/v2/models/${providerName}`;
-        const headers = { 'Accept': 'application/json' };
-        // Pass API key if the provider requires auth
-        if (typeof window.get_api_key_by_provider === 'function') {
-            const apiKey = window.get_api_key_by_provider(providerName);
-            if (apiKey) headers['x-api-key'] = apiKey;
+        try {
+            const backendUrl = (window.framework && window.framework.backendUrl)
+                || window.location.origin;
+            const url = `${backendUrl}/backend-api/v2/models/${providerName}`;
+            const headers = { 'Accept': 'application/json' };
+            // Pass API key if the provider requires auth
+            if (typeof window.get_api_key_by_provider === 'function') {
+                const apiKey = window.get_api_key_by_provider(providerName);
+                if (apiKey) headers['x-api-key'] = apiKey;
+            }
+            const result = await fetchWithRetry(url, headers, `core models for ${providerName}`);
+            return result.ok ? (result.data || []) : [];
+        } catch (e) {
+            console.error(`Failed to fetch core models for ${providerName}:`, e);
+            return [];
         }
-        const result = await fetchWithRetry(url, headers, `core models for ${providerName}`);
-        return result.ok ? (result.data || []) : [];
     }
 
     // Build a prefix emoji for a core provider based on its attributes.
@@ -1102,13 +1112,14 @@ const apiExport = {};
             }
         }
 
+        const providerConfigs = (typeof window.loadProviders === 'function')
+            ? (await window.loadProviders())
+            : {};
+
         async function loadLiveProviders() {
             // ----------------------------------------------------------
             // 1. Live providers (from window.loadProviders() / providers.json)
             // ----------------------------------------------------------
-            const providerConfigs = (typeof window.loadProviders === 'function')
-                ? (await window.loadProviders())
-                : {};
 
             // Bulk models index (used as a fallback / for non-live providers)
             let allModels = {};
@@ -1305,19 +1316,23 @@ const apiExport = {};
                     if (!isDisabled) allEntry.models = allEntry.models.concat(models);
                 }
             }
-
-            await setCachedProviders(allEntry);
-            if (!cachedProviders || !Array.isArray(cachedProviders.models)) {
-                await loadProvidersState(allEntry);
-            }
         }
         try {
+            let timmer = 0;
+            const runner = setInterval(() => { ++timmer; console.log(`Loading providers for ${timmer} seconds...`); }, 1000);
             await Promise.all([
-                loadCoreProviders(),
-                loadLiveProviders(),
-                loadCustomProviders(),
-                loadPaProviders()
+                loadCoreProviders().then(e => console.log('Loaded core providers in ', timmer, ' seconds', e)).catch(e => console.error('Failed to load core providers', e)),
+                loadLiveProviders().then(e => console.log('Loaded live providers in ', timmer, ' seconds', e)).catch(e => console.error('Failed to load live providers', e)),
+                loadCustomProviders().then(e => console.log('Loaded custom providers in ', timmer, ' seconds', e)).catch(e => console.error('Failed to load custom providers', e)),
+                loadPaProviders().then(e => console.log('Loaded PA providers in ', timmer, ' seconds', e)).catch(e => console.error('Failed to load PA providers', e))
             ]);
+            clearInterval(runner);
+
+            await setCachedProviders(allEntry);
+            // if (!cachedProviders || !Array.isArray(cachedProviders.models)) {
+                await loadProvidersState(allEntry);
+            // }
+            console.log('Finished loading providers in ', timmer, ' seconds');
         } catch (e) {
             console.error('Picker: failed to load', e);
             notify('Picker: failed to load providers', 'error');
