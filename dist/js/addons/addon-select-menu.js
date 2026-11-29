@@ -478,6 +478,14 @@
 
     // ── Init / Teardown ──────────────────────────────────────────────
     function init() {
+        function isTouchDevice() {
+            return (
+                navigator.maxTouchPoints > 0 ||
+                window.matchMedia('(pointer: coarse)').matches ||
+                'ontouchstart' in window
+            );
+        }
+        if (isTouchDevice()) return;
         if (G.ready) return;
         G.ready = true;
         injectCSS();
