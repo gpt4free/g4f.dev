@@ -79,6 +79,7 @@ const G4F_SPACE_API_PATHS = [
   "/backend-api",
   "/media",
   "/thumbnail",
+  "/screenshot",
   "/search",
   "/files",
   "/pa",
