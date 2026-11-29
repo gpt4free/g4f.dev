@@ -405,8 +405,10 @@ async function validateAnswer(payload, answer, language) {
             return "missing_translations";
         }
         const sources = Object.keys(translations);
-        const snippets = await loadSnippets();
-        const knownKeys = sources.filter((key) => snippets.includes(key));
+        // loadSnippets() returns the catalog grouped by section; the flat list
+        // of valid source texts is snippetsKeys (populated by the same load).
+        await loadSnippets();
+        const knownKeys = sources.filter((key) => snippetsKeys.includes(key));
         if (sources.length === 0 || knownKeys.length === 0) return "missing_translations";
         if (sources.length > 100 || knownKeys.length > 100) return "too_many_translations";
         if (!("..." in translations)) return "invalid_translation";
