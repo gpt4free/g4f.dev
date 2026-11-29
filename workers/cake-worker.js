@@ -78,8 +78,6 @@ function corsHeaders(request) {
     };
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /** Short-lived per-IP status cache. The baker polls /cake/status every few
  *  seconds for the lock-holding tab; each poll is two KV reads (daily counter
  *  + credit). Five seconds of staleness is invisible to the UI and removes
@@ -1133,7 +1131,8 @@ export default {
                 return handleStartIssue(request, env);
             }
             if (pathname === "/cake/start" && request.method === "POST") {
-                return handleStartClaim(request, env);
+                await handleStartClaim(request, env);
+                return new Response(null, { status: 204 });
             }
             if (pathname === "/cake/bake" && request.method === "POST") {
                 return handleBake(request, env);
