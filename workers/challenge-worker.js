@@ -396,7 +396,7 @@ function buildChallengePayload(kind, language) {
 
 /** Validate a decrypted answer against its challenge payload. Returns an
  *  error string or null when the answer is acceptable. */
-async function validateAnswer(payload, answer, language) {
+async function validateAnswer(env, payload, answer, language) {
     if (!answer || typeof answer !== "object") return "answer_not_json";
     if (payload.kind === "translations") {
         // Batch: expect { translations: { "<source>": "<translation>" } }.
@@ -407,7 +407,7 @@ async function validateAnswer(payload, answer, language) {
         const sources = Object.keys(translations);
         // loadSnippets() returns the catalog grouped by section; the flat list
         // of valid source texts is snippetsKeys (populated by the same load).
-        await loadSnippets();
+        await loadSnippets(env);
         const knownKeys = sources.filter((key) => snippetsKeys.includes(key));
         if (sources.length === 0 || knownKeys.length === 0) return "missing_translations";
         if (sources.length > 100 || knownKeys.length > 100) return "too_many_translations";
@@ -1047,7 +1047,7 @@ async function handleSolve(request, env) {
     //    payload was random at issue time, so instead validate the answer
     //    against the challenge kind + language recorded at issue time.
     const payload = buildChallengePayload(record.kind, record.language);
-    const error = await validateAnswer(payload, answer, language || record.language);
+    const error = await validateAnswer(env, payload, answer, language || record.language);
     if (error) {
         return json({ error, kind: record.kind }, 400, {}, request);
     }
@@ -1071,7 +1071,7 @@ async function handleSolve(request, env) {
 
     if (record.kind === "translations") {
         try {
-            await handleTranslationsSubmit(record.language, answer, env);
+            await handleTranslationsSubmit(env, record.language, answer);
         } catch { /* pool is best-effort */ }
     }
 
@@ -1202,7 +1202,7 @@ async function handleRedeem(request, env, ctx) {
  *  store. Internal helper called from handleSolve (the solve JWT already
  *  credits the user — no separate token check here). Throws on invalid
  *  input; the caller treats the pool as best-effort. */
-async function handleTranslationsSubmit(language, translations, env) {
+async function handleTranslationsSubmit(env, language, translations) {
     translations = translations.translations || translations;
     language = baseLanguage(language || "");
     if (!language || language === "en") {
