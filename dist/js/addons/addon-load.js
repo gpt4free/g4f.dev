@@ -558,7 +558,7 @@ async function load_follow_up_questions(messages, new_response) {
     const new_messages = [{role: "assistant", content: new_response}, {role: "user", content: prompt}];
     console.log("Loading follow up questions with messages:", new_messages);
     try {
-        const response = await fetch("https://g4f.space/ai/?json=true", {
+        const response = await fetch("https://g4f.space/v1", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -572,6 +572,8 @@ async function load_follow_up_questions(messages, new_response) {
         }
         window.captureUserTierHeaders?.(response.headers);
         const follow_up_questions = await response.json()
+        follow_up_questions = follow_up_questions.choices?.[0]?.message?.content;
+        follow_up_questions = JSON.parse(follow_up_questions);
         suggestions = follow_up_questions.q || follow_up_questions.questions || follow_up_questions;
         const conversation = await get_conversation(window.conversation_id);
         conversation.title = follow_up_questions.title || conversation.title || "";

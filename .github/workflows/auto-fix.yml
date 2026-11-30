@@ -1,0 +1,59 @@
+# Hook: when a build on `main` fails in gpt4free/g4f.dev, ask g4f.space for a
+# patch, validate it locally and open a ready-for-review PR with the fix.
+#
+# Setup:
+#   - Add an Actions secret G4F_API_KEY (API key for https://g4f.space/v1).
+#   - Optional repository variables: G4F_API_URL, G4F_FIX_MODEL,
+#     G4F_FIX_FALLBACK_MODEL (defaults are in the script).
+# Keep .github/scripts/auto-fix.mjs in sync with xtekky/gpt4free.
+# CI logs and the failing commit diff are sent to g4f.space (GitHub masks
+# secrets in logs). The hook never opens a PR while another autofix/ PR is
+# open and refuses to edit .github/workflows/*, so it cannot easily loop or
+# override CI itself.
+name: Auto-fix failed builds
+
+on:
+  workflow_run:
+    workflows:
+      - "Deploy static content to Pages"
+      - "Sync to Pages mirror"
+    types:
+      - completed
+
+permissions:
+  actions: read
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: auto-fix-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  auto-fix:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout failing commit and full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Generate fix and open PR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          DEFAULT_BRANCH: main
+          G4F_API_KEY: ${{ secrets.G4F_API_KEY }}
+          G4F_API_URL: ${{ vars.G4F_API_URL || 'https://g4f.space/v1/chat/completions' }}
+          G4F_MODEL: ${{ vars.G4F_FIX_MODEL || 'deepseek/deepseek-v4.1-flash-1017' }}
+          G4F_FALLBACK_MODEL: ${{ vars.G4F_FIX_FALLBACK_MODEL || 'openai/gpt-oss-120b' }}
+        run: node .github/scripts/auto-fix.mjs
