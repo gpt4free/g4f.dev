@@ -27,7 +27,6 @@
  *   cakes:consumed:<ip>             — KV list of consumed cake-ids (for spend tracking)
  *   cakes:user:<user>               — KV mapping of user label to IP
  *   cakes:user_index:<ip>           — KV aggregated per-IP user stats for /cake/users
- *   cakes:today_ips                  — KV list of IPs that baked today (TTL = 1 day, resets daily)
  *   cake:<uuid>                     — KV object storing { ip, baked_at, hash, salt } (TTL = 365 days)
  *   challenge:redeemed:<hash>        — challenge-JWT replay marker (TTL = 900s, written by /cake/redeem)
  *
@@ -40,6 +39,7 @@
  *   CAKE_ISSUE_TTL_SEC   — seconds before an issued UUID expires (default: 600)
  *   CAKE_START_CREDIT_CENTS — starter credit per IP/day (default: 10 = $0.10)
  *   CAKE_START_MIN_DELAY_MS — minimum delay between /cake/start issue and claim (default: 1200)
+ *   CAKE_KV_BUFFER_FLUSH_MS — delay before buffered ledger writes reach KV (default: 5000)
  *   ADMIN_API_KEY        — bearer token for admin endpoints
  *   CHALLENGE_JWT_SECRET — HMAC secret shared with challenge-worker.js; the
  *                          credit JWTs it mints are redeemed via /cake/redeem
@@ -107,9 +107,9 @@ function statusCacheDelete(ip) {
     statusCache.delete(ip);
 }
 
-/** The admin user listing is expensive (today-IPs index + one KV read per
- *  IP). Cache the built payload per isolate for a minute; the edge cache
- *  handles cross-isolate reuse. Mutations invalidate the local copy. */
+/** The admin user listing scans the per-IP user index and is cached per
+ *  isolate for a minute; the edge cache handles cross-isolate reuse.
+ *  Mutations invalidate the local copy. */
 const USERS_CACHE_TTL_MS = 60 * 1000;
 let usersCache = null;
 
@@ -355,7 +355,7 @@ function dayKey() {
 // KV binding and flush them once after a short delay instead of retrying
 // rejected puts. The delay promise is passed to ctx.waitUntil in the same
 // request that created it, so it cannot outlive that request.
-const KV_BUFFER_FLUSH_MS = 1000;
+const KV_BUFFER_FLUSH_MS = 5000;
 const kvBufferStates = new WeakMap();
 
 function kvBufferState(env) {
@@ -481,26 +481,9 @@ async function addCredit(env, ip, cents, user, country, ctx) {
     entry.country = entry.country || country || null;
     stageKvSet(env, userIndexKey, JSON.stringify(entry), { expirationTtl: 86400 * 365 });
 
-    // Track today's active IPs so /cake/users can skip the full-list scan.
-    const todayIpsKey = "cakes:today_ips";
-    const rawToday = await readKvBuffered(env, todayIpsKey);
-    let todayIps;
-    if (rawToday) {
-        try {
-            todayIps = JSON.parse(rawToday);
-        } catch {
-            todayIps = { day: today, ips: [] };
-        }
-    } else {
-        todayIps = { day: today, ips: [] };
-    }
-    if (todayIps.day !== today) {
-        todayIps = { day: today, ips: [] };
-    }
-    if (!todayIps.ips.includes(ip)) {
-        todayIps.ips.push(ip);
-        stageKvSet(env, todayIpsKey, JSON.stringify(todayIps), { expirationTtl: 86400 });
-    }
+    // The old cakes:today_ips index was one global key rewritten by every
+    // credit, which made KV rate-limit addCredit. /cake/users already has a
+    // cached full-list fallback, so it no longer needs that hot key.
     scheduleKvFlush(env, ctx);
 
     // The cached status and admin listing are now stale for this IP.
@@ -600,7 +583,7 @@ async function handleChallengeRedeem(request, env, ctx) {
     }
 
     // Credit via the cake worker's own ledger path — this also updates the
-    // user index / today-IPs so challenge earnings appear in /cake/users.
+    // per-IP user index so challenge earnings appear in /cake/users.
     const user = normalizeUser(request.headers.get("X-User"));
     const country = request.headers.get("CF-IPCountry") || null;
     const total = await addCredit(env, ip, cents, user, country, ctx);
@@ -1082,71 +1065,44 @@ async function handleUsers(request, env, ctx) {
     }
 
     const users = [];
-    // Use the today-IPs index instead of listing all user_index keys.
-    const todayIpsRaw = await env.CAKE_KV.get("cakes:today_ips");
-    let todayIps = [];
-    if (todayIpsRaw) {
+    const seenKeys = new Set();
+    const pushUserEntry = (raw) => {
+        if (!raw) return;
         try {
-            const parsed = JSON.parse(todayIpsRaw);
-            if (parsed.day === today && Array.isArray(parsed.ips)) {
-                todayIps = parsed.ips;
+            const entry = JSON.parse(raw);
+            if (entry.day === today && entry.today > 0) {
+                users.push({
+                    total: entry.total || 0,
+                    today: entry.today || 0,
+                    user: normalizeUser(entry.user),
+                    country: entry.country || null,
+                });
             }
         } catch {
-            // fall through to empty list
+            // ignore malformed entries
         }
-    }
+    };
 
-    if (todayIps.length > 0) {
-        // Fetch all user_index entries in parallel.
-        const entries = await Promise.all(
-            todayIps.map((ip) =>
-                env.CAKE_KV.get(`cakes:user_index:${ip}`).then((raw) => ({ raw, ip }))
-            )
+    // The old cakes:today_ips index was a global hot key; list user_index
+    // entries directly and overlay anything still waiting in the write buffer.
+    let cursor;
+    do {
+        const listArgs = { prefix: "cakes:user_index:" };
+        if (cursor) listArgs.cursor = cursor;
+        const listed = await env.CAKE_KV.list(listArgs);
+        const pageEntries = await Promise.all(
+            listed.keys.map((key) => env.CAKE_KV.get(key.name).then((raw) => ({ raw })))
         );
-        for (const { raw } of entries) {
-            if (!raw) continue;
-            try {
-                const entry = JSON.parse(raw);
-                if (entry.day === today && entry.today > 0) {
-                    users.push({
-                        total: entry.total || 0,
-                        today: entry.today || 0,
-                        user: normalizeUser(entry.user),
-                        country: entry.country || null,
-                    });
-                }
-            } catch {
-                // ignore malformed entries
-            }
+        for (const { raw } of pageEntries) {
+            pushUserEntry(raw);
         }
-    } else {
-        // Fallback: full list scan if today-IPs index is missing.
-        let cursor;
-        do {
-            const listArgs = { prefix: "cakes:user_index:" };
-            if (cursor) listArgs.cursor = cursor;
-            const listed = await env.CAKE_KV.list(listArgs);
-            const pageEntries = await Promise.all(
-                listed.keys.map((key) => env.CAKE_KV.get(key.name).then((raw) => ({ raw })))
-            );
-            for (const { raw } of pageEntries) {
-                if (!raw) continue;
-                try {
-                    const entry = JSON.parse(raw);
-                    if (entry.day === today && entry.today > 0) {
-                        users.push({
-                            total: entry.total || 0,
-                            today: entry.today || 0,
-                            user: normalizeUser(entry.user),
-                            country: entry.country || null,
-                        });
-                    }
-                } catch {
-                    // ignore malformed entries
-                }
-            }
-            cursor = listed.list_complete ? null : listed.cursor;
-        } while (cursor);
+        for (const key of listed.keys) seenKeys.add(key.name);
+        cursor = listed.list_complete ? null : listed.cursor;
+    } while (cursor);
+
+    for (const [key, entry] of kvBufferState(env).buffer) {
+        if (!key.startsWith("cakes:user_index:") || seenKeys.has(key)) continue;
+        pushUserEntry(entry.value);
     }
 
     users.sort((a, b) => b.total - a.total || b.today - a.today);
@@ -1205,8 +1161,7 @@ export default {
                 return handleStartIssue(request, env, ctx);
             }
             if (pathname === "/cake/start" && request.method === "POST") {
-                await handleStartClaim(request, env, ctx);
-                return new Response(null, { status: 204 });
+                return handleStartClaim(request, env, ctx);
             }
             if (pathname === "/cake/bake" && request.method === "POST") {
                 return handleBake(request, env, ctx);

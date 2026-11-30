@@ -121,7 +121,7 @@ function isForbiddenPath(pathname) {
     || pathname.endsWith(".sql") || pathname.endsWith(".bak")
     || pathname.endsWith("/env") || pathname.endsWith(".env")
     || pathname.includes("_profiler") || pathname.includes("debug")
-    ;
+    || ["/robots.txt", "/sitemap.xml"].includes(pathname)
 }
 
 function notFoundResponse() {

@@ -19,7 +19,17 @@ globalThis.caches = {
   },
 };
 
-const ctx = { waitUntil() {} };
+const pendingWaitUntil = [];
+const ctx = {
+  waitUntil(promise) { pendingWaitUntil.push(promise); },
+};
+
+async function settleBufferedWrites() {
+  while (pendingWaitUntil.length) {
+    const pending = pendingWaitUntil.splice(0);
+    await Promise.all(pending);
+  }
+}
 
 class MemoryKv {
   constructor() {
@@ -182,6 +192,7 @@ test("challenge redemption calls the cake module without a network hop", async (
       }),
       {
         CAKE_KV: kv,
+        CAKE_KV_BUFFER_FLUSH_MS: "0",
         CHALLENGE_JWT_SECRET: secret,
         CAKE_CREDIT_CENTS: "5",
         CAKE_WORKER: cakeWorker,
@@ -191,10 +202,58 @@ test("challenge redemption calls the cake module without a network hop", async (
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.credited, 5);
+    await settleBufferedWrites();
     assert.equal(await kv.get(`cakes:credit:${ip}`), "5");
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("cake credits are buffered into one KV write per key", async () => {
+  await settleBufferedWrites();
+  const kv = new MemoryKv();
+  const puts = [];
+  const originalPut = kv.put.bind(kv);
+  kv.put = async (key, value, options) => {
+    puts.push(key);
+    return originalPut(key, value, options);
+  };
+  const secret = "test-jwt-secret";
+  const ip = "203.0.113.8";
+  const tokenFor = (challengeId) => signJwt({
+    sub: `challenge:${ip}`,
+    credit_cents: 5,
+    challenge_id: challengeId,
+    exp: Math.floor(Date.now() / 1000) + 600,
+  }, secret);
+  const [firstToken, secondToken] = await Promise.all([
+    tokenFor("buffer-test-1"),
+    tokenFor("buffer-test-2"),
+  ]);
+
+  const redeem = (token) => cakeWorker.fetch(
+    new Request("https://cake.g4f.space/redeem", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "CF-Connecting-IP": ip,
+      },
+      body: JSON.stringify({ token }),
+    }),
+    {
+      CAKE_KV: kv,
+      CHALLENGE_JWT_SECRET: secret,
+      CAKE_CREDIT_CENTS: "5",
+      CAKE_KV_BUFFER_FLUSH_MS: "50",
+    },
+    ctx
+  );
+
+  const responses = await Promise.all([redeem(firstToken), redeem(secondToken)]);
+  assert.deepEqual(responses.map((response) => response.status), [200, 200]);
+  await settleBufferedWrites();
+  assert.equal(await kv.get(`cakes:credit:${ip}`), "10");
+  assert.equal(puts.filter((key) => key === `cakes:credit:${ip}`).length, 1);
 });
 
 test("the router preserves cf metadata for dedicated-host bare paths", async () => {
@@ -204,6 +263,7 @@ test("the router preserves cf metadata for dedicated-host bare paths", async () 
   });
   const response = await router.fetch(request, {
     CAKE_KV: kv,
+    CAKE_KV_BUFFER_FLUSH_MS: "0",
     CAKE_START_MIN_DELAY_MS: "0",
     CAKE_START_CREDIT_CENTS: "10",
   }, ctx);
@@ -215,6 +275,7 @@ test("the starter challenge awards one small credit per IP per day", async () =>
   const kv = new MemoryKv();
   const env = {
     CAKE_KV: kv,
+    CAKE_KV_BUFFER_FLUSH_MS: "0",
     CAKE_START_MIN_DELAY_MS: "0",
     CAKE_START_CREDIT_CENTS: "10",
   };
@@ -256,6 +317,7 @@ test("the starter challenge awards one small credit per IP per day", async () =>
   assert.equal(claimResponse.status, 200);
   const claimed = await claimResponse.json();
   assert.equal(claimed.credited, 10);
+  await settleBufferedWrites();
   assert.equal(await kv.get(`cakes:credit:${ip}`), "10");
 
   // A second claim on the same IP/day is a no-op.
@@ -290,6 +352,7 @@ test("the starter challenge rejects obvious automation", async () => {
   const kv = new MemoryKv();
   const env = {
     CAKE_KV: kv,
+    CAKE_KV_BUFFER_FLUSH_MS: "0",
     CAKE_START_MIN_DELAY_MS: "0",
     CAKE_START_CREDIT_CENTS: "10",
   };
@@ -338,6 +401,7 @@ test("the starter challenge enforces the human delay", async () => {
   const kv = new MemoryKv();
   const env = {
     CAKE_KV: kv,
+    CAKE_KV_BUFFER_FLUSH_MS: "0",
     CAKE_START_MIN_DELAY_MS: "1200",
     CAKE_START_CREDIT_CENTS: "10",
   };

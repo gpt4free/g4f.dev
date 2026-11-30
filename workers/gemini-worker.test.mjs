@@ -134,3 +134,21 @@ test("Poe allowlists only keep models with zero or missing pricing", () => {
     [models[0], models[1]]
   );
 });
+
+test("Airforce allowlists only keep free-tier models", () => {
+  const server = { base_url: "https://api.airforce/v1/models" };
+  const models = [
+    { id: "llama-instant", tier: "free" },
+    { id: "codestral-2508", tier: "free", pricepermilliontokens: 20 },
+    { id: "gpt-5", tier: "paid", pricepermilliontokens: 131 },
+    { id: "image-1", tier: "paid", access_tiers: ["free"] }
+  ];
+  assert.deepEqual(
+    filterProviderAllowedModels(server, models.map((m) => m.id), models),
+    ["llama-instant", "codestral-2508"]
+  );
+  assert.deepEqual(
+    filterProviderAllowedModels(server, models),
+    [models[0], models[1]]
+  );
+});

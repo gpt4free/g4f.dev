@@ -319,9 +319,20 @@ const POE_HOSTS = new Set([
   "api.poe.com",
   "poe.com"
 ]);
+// Airforce's OpenAI-compatible endpoint uses the same /v1 convention.
+const AIRFORCE_HOSTS = new Set([
+  "api.airforce",
+]);
 function isPoeBaseUrl(baseUrl) {
   try {
     return POE_HOSTS.has(new URL(String(baseUrl || "")).hostname.toLowerCase());
+  } catch (e) {
+    return false;
+  }
+}
+function isAirforceBaseUrl(baseUrl) {
+  try {
+    return AIRFORCE_HOSTS.has(new URL(String(baseUrl || "")).hostname.toLowerCase());
   } catch (e) {
     return false;
   }
@@ -330,7 +341,9 @@ function normalizeBaseUrl(baseUrl) {
   const raw = String(baseUrl || "");
   try {
     const url = new URL(raw);
-    if (!isPoeBaseUrl(url.origin)) return raw.replace(/\/+$/, "");
+    if (!isPoeBaseUrl(url.origin) && !isAirforceBaseUrl(url.origin)) {
+      return raw.replace(/\/+$/, "");
+    }
     url.pathname = url.pathname.replace(/\/+$/, "").replace(/\/models$/, "") || "/";
     return url.toString().replace(/\/+$/, "");
   } catch (e) {
@@ -396,25 +409,33 @@ function filterProviderAllowedModels(server, models, rawModels) {
         !/(?:^|[-_.])(?:pro|ultra)(?:$|[-_.])/.test(id);
     });
   }
-  if (isPoeBaseUrl(server?.base_url)) {
-    const metadataById = new Map();
-    if (Array.isArray(rawModels)) {
-      for (const raw of rawModels) {
-        if (!raw) continue;
-        const id = typeof raw === "string" ? raw : raw.id || raw.name;
-        if (id) metadataById.set(String(id), raw);
-      }
-    }
-    return models.filter((model) => {
-      const metadata = typeof model === "object" && model !== null
-        ? model
-        : metadataById.get(String(model));
-      // Stored allowlists contain IDs only. Keep them unless we know the
-      // pricing, so legacy servers do not lose every model on sanitize.
-      return metadata ? isFreePoeModel(metadata) : true;
-    });
+  const freeModelCheck = isPoeBaseUrl(server?.base_url)
+    ? isFreePoeModel
+    : isAirforceBaseUrl(server?.base_url)
+      ? isFreeAirforceModel
+      : null;
+  if (freeModelCheck) {
+    return filterModelsByMetadata(models, rawModels, freeModelCheck);
   }
   return models;
+}
+function filterModelsByMetadata(models, rawModels, isFreeModel) {
+  const metadataById = new Map();
+  if (Array.isArray(rawModels)) {
+    for (const raw of rawModels) {
+      if (!raw) continue;
+      const id = typeof raw === "string" ? raw : raw.id || raw.name;
+      if (id) metadataById.set(String(id), raw);
+    }
+  }
+  return models.filter((model) => {
+    const metadata = typeof model === "object" && model !== null
+      ? model
+      : metadataById.get(String(model));
+    // Stored allowlists contain IDs only. Keep them unless we know the
+    // pricing/tier, so legacy servers do not lose every model on sanitize.
+    return metadata ? isFreeModel(metadata) : true;
+  });
 }
 function sanitizeProviderServer(server) {
   if (server?.allowed_models) {
@@ -455,6 +476,26 @@ function isFreePoeModel(model) {
 }
 function filterFreePoeModels(models) {
   return (Array.isArray(models) ? models : []).filter(isFreePoeModel);
+}
+// Airforce exposes an explicit access tier on every catalog entry; `free` is
+// the free-tier catalog, while `paid` models require a plan or wallet balance.
+function isFreeAirforceModel(model) {
+  if (!model || typeof model !== "object") return false;
+  const tier = model.tier ?? model.access_tier;
+  if (tier === undefined || tier === null || tier === "") return false;
+  return String(tier).trim().toLowerCase() === "free";
+}
+function filterFreeAirforceModels(models) {
+  return (Array.isArray(models) ? models : []).filter(isFreeAirforceModel);
+}
+function filterFreeProviderModels(server, data) {
+  if (!data || !Array.isArray(data.data)) return data;
+  if (isPoeBaseUrl(server?.base_url)) {
+    data.data = filterFreePoeModels(data.data);
+  } else if (isAirforceBaseUrl(server?.base_url)) {
+    data.data = filterFreeAirforceModels(data.data);
+  }
+  return data;
 }
 // Build the request handed to a bundled provider module. Provider workers may
 // rate-limit or geo-tag by client IP, so carry the Cloudflare request headers
@@ -979,7 +1020,7 @@ async function safe(request, env, ctx) {
         return handleGetServerUsage(request, env);
       }
       if (pathname === "/custom/api/servers/public") {
-        return handleListPublicServers(request, env, user, ctx, cacheKey);
+        return handleListPublicServers(env);
       }
       if (pathname.match(/^\/custom\/api\/servers\/[^/]+\/models$/)) {
         const serverId = pathname.split("/")[4];
@@ -1659,13 +1700,7 @@ async function getPublicServers(env, blocklist = true) {
   });
   return publicServers;
 }
-async function handleListPublicServers(request, env, user, ctx, cacheKey) {
-  // Serve the index as-is. Servers are validated by the scheduled cron
-  // handler (updatePublicServers), never on user requests.
-  const cachedResponse = await getCachedResponse(request, cacheKey);
-  if (cachedResponse) {
-    return cachedResponse;
-  }
+async function handleListPublicServers(env) {
   const publicServers = await getPublicServers(env);
   const safeServers = publicServers.map(({ api_keys, ...s }) => ({
     ...s,
@@ -1674,7 +1709,6 @@ async function handleListPublicServers(request, env, user, ctx, cacheKey) {
   const response = jsonResponse({
     servers: safeServers
   });
-  ctx.waitUntil(setCachedResponse(request, response, CACHE_HEADERS.SHORT, cacheKey, ctx));
   return response;
 }
 async function updatePublicServers(env) {
@@ -1765,10 +1799,7 @@ async function handleGetServerModels(request, env, serverId, user) {
     }
     const response = await fetchModelEndpoint(env, `${normalizeBaseUrl(server.base_url)}/models`, headers);
     if (response.ok) {
-      const data = await response.json();
-      if (isPoeBaseUrl(server.base_url) && Array.isArray(data.data)) {
-        data.data = filterFreePoeModels(data.data);
-      }
+      const data = filterFreeProviderModels(server, await response.json());
       // Auto-update stored allowed_models when enabled (default)
       if (server.auto_update_models !== false && data.data && Array.isArray(data.data)) {
         const freshModels = data.data.map((m) => m.id).filter(Boolean);
@@ -1851,14 +1882,13 @@ async function handleModels(request, env, ctx, serverId, user, server, cacheKey,
       if (!response.ok) {
         throw Error(`Error ${response.status}: ${await response.text()}`);
       }
-      data = await response.json();
-      if (isPoeBaseUrl(server.base_url) && Array.isArray(data.data)) {
-        data.data = filterFreePoeModels(data.data);
-      }
+      data = filterFreeProviderModels(server, await response.json());
     }
     if (server.allowed_models && server.allowed_models.length > 0) {
       data.data = data.data.filter((model) => server.allowed_models.includes(model.id));
-      if (!data.data.length) {
+      // Free-only providers must not fall back to ID-only stubs: those have no
+      // pricing/tier metadata and could reintroduce paid models.
+      if (!data.data.length && !isPoeBaseUrl(server.base_url) && !isAirforceBaseUrl(server.base_url)) {
         data.data = server.allowed_models.map((m) => {
           return { id: m };
         });
@@ -1867,6 +1897,7 @@ async function handleModels(request, env, ctx, serverId, user, server, cacheKey,
     if (isKiloFreeOnly) {
       data.data = (data.data || []).filter(isFreeKiloModel);
     }
+    data = filterFreeProviderModels(server, data);
     const modelCount = await getModelsFromStats(env, server);
     data.data.forEach(m=>{
       m.requests = modelCount[m.id];
@@ -2351,7 +2382,9 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
       ctx.waitUntil(response.clone().text().then((body) => {
         let upstreamMessage = body.trim().substring(0, 900);
         if (response.status === 400 && firstMessage) {
-          upstreamMessage = `Bad Request: ${upstreamMessage} with ${JSON.stringify(firstMessage.split("\n")[0])}`;
+          const requestBodyCopy = {...requestBody}
+          requestBodyCopy.messages = requestBodyCopy.messages?.map(m => ({ ...Object.keys(m) }));
+          upstreamMessage = `Bad Request: ${upstreamMessage} with ${JSON.stringify(requestBodyCopy)}`;
         }
         const message = `Upstream ${response.status}${upstreamMessage ? `: ${upstreamMessage}` : ""}`;
         return persistErrorToKv(env, new Error(message), errorContext);
@@ -3304,6 +3337,7 @@ var validateServerCache = new Map();
 // refresh loop and on every create/update; a short TTL avoids re-fetching the
 // same upstream repeatedly across requests in a warm isolate.
 async function validateServer(env, baseUrl, apiKeysStr, skipCache = false) {
+  baseUrl = normalizeBaseUrl(baseUrl);
   const cacheKey = `${baseUrl}|${apiKeysStr || ""}`;
   const now = Date.now();
   if (!skipCache) {

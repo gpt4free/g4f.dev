@@ -156,8 +156,9 @@ when none is present, the worker uses `GEMINI_API_KEY` or `GOOGLE_API_KEY`.
 
 Poe (`https://api.poe.com/v1`) model listings are restricted to free models:
 entries with `pricing: null` or with every defined pricing field equal to zero.
-A saved `base_url` ending in `/v1/models` is normalized to `/v1` so the worker
-does not request `/v1/models/models`.
+Airforce (`https://api.airforce/v1`) listings keep only `tier: "free"` models.
+A saved `base_url` ending in `/v1/models` is normalized to `/v1` for both so
+the worker does not request `/v1/models/models`.
 
 ### CORS proxy
 
