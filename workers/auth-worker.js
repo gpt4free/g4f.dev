@@ -5689,6 +5689,7 @@ const body = await request.json().catch(() => ({}));
         status,
         headers: {
             "Content-Type": "application/json",
+            "Cache-Control": "no-store",
             ...extraHeaders
         }
     });
@@ -5899,9 +5900,7 @@ const body = await request.json().catch(() => ({}));
       const limits = getRateLimitsForTier(tier);
       const usage = await getUserRateLimitUsage(env, user.id);
       const now = Date.now();
-  
-      const windowLabels = { minute: 'per minute', hour: 'per hour', day: 'per day' };
-  
+    
       const response = {
           user_id: user.id,
           tier,

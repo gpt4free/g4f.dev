@@ -612,6 +612,7 @@ async function refreshModels(provider) {
             if (!new_models) {
                 throw new Error("No models available for provider: " + provider);
             }
+            setQuotaInfo(new_models, quota);
             // Quota labels are UI-only — strip them before caching so stale
             // copies don't accumulate "Remaining: x%" suffixes.
             new_models.forEach((model) => {

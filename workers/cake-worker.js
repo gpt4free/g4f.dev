@@ -69,7 +69,7 @@ function corsHeaders(request) {
     const origin = request.headers.get("Origin") || "";
     const allowed = isAllowedOrigin(origin);
     return {
-        "Access-Control-Allow-Origin": allowed ? origin : "null",
+        "Access-Control-Allow-Origin": allowed ? origin : "*",
         "Access-Control-Allow-Credentials": "true",
         "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Forwarded-For, X-User",
