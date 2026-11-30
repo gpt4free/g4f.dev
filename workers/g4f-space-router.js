@@ -118,7 +118,10 @@ function isG4fSpaceApiPath(pathname) {
 function isForbiddenPath(pathname) {
   return pathname.startsWith("/.") || pathname.startsWith("/_")
     || pathname.endsWith(".py") || pathname.endsWith(".php")
-    || pathname.endsWith(".sql") || pathname.endsWith(".bak");
+    || pathname.endsWith(".sql") || pathname.endsWith(".bak")
+    || pathname.endsWith("/env") || pathname.endsWith(".env")
+    || pathname.includes("_profiler") || pathname.includes("debug")
+    ;
 }
 
 function notFoundResponse() {

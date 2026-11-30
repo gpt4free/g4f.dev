@@ -351,9 +351,80 @@ function dayKey() {
     return `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`;
 }
 
+// KV rejects rapid writes to the same key. Buffer counter/credit writes per
+// KV binding and flush them once after a short delay instead of retrying
+// rejected puts. The delay promise is passed to ctx.waitUntil in the same
+// request that created it, so it cannot outlive that request.
+const KV_BUFFER_FLUSH_MS = 1000;
+const kvBufferStates = new WeakMap();
+
+function kvBufferState(env) {
+    const binding = env.CAKE_KV;
+    let state = kvBufferStates.get(binding);
+    if (!state) {
+        state = { buffer: new Map(), scheduled: false, flushing: false };
+        kvBufferStates.set(binding, state);
+    }
+    return state;
+}
+
+function kvFlushDelayMs(env) {
+    const configured = Number(env.CAKE_KV_BUFFER_FLUSH_MS);
+    return Number.isFinite(configured) && configured >= 0 ? configured : KV_BUFFER_FLUSH_MS;
+}
+
+function stageKvSet(env, key, value, options) {
+    const { buffer } = kvBufferState(env);
+    const previous = buffer.get(key);
+    buffer.set(key, {
+        value,
+        options: options || previous?.options,
+    });
+}
+
+async function readKvBuffered(env, key) {
+    const { buffer } = kvBufferState(env);
+    if (buffer.has(key)) return buffer.get(key).value;
+    return env.CAKE_KV.get(key);
+}
+
+function scheduleKvFlush(env, ctx) {
+    const state = kvBufferState(env);
+    if (state.scheduled || !ctx || typeof ctx.waitUntil !== "function") return;
+    state.scheduled = true;
+    ctx.waitUntil(
+        new Promise((resolve) => setTimeout(resolve, kvFlushDelayMs(env)))
+            .then(() => flushKvBuffer(env))
+            .finally(() => {
+                state.scheduled = false;
+            })
+    );
+}
+
+async function flushKvBuffer(env) {
+    const state = kvBufferState(env);
+    if (!state.buffer.size || state.flushing) return;
+    const batch = [...state.buffer.entries()];
+    state.buffer.clear();
+    state.flushing = true;
+    try {
+        for (const [key, entry] of batch) {
+            try {
+                await env.CAKE_KV.put(key, entry.value, entry.options);
+            } catch (error) {
+                // Put the change back so a later flush can try again.
+                stageKvSet(env, key, entry.value, entry.options);
+                console.error(`Buffered KV write failed for ${key}`, error);
+            }
+        }
+    } finally {
+        state.flushing = false;
+    }
+}
+
 async function getDailyCount(env, ip, user) {
     const key = `cakes:baked:${ip}`;
-    const raw = await env.CAKE_KV.get(key);
+    const raw = await readKvBuffered(env, key);
     const normalized = normalizeUser(user);
     if (!raw) return { count: 0, day: dayKey(), user: normalized };
     try {
@@ -366,38 +437,40 @@ async function getDailyCount(env, ip, user) {
     }
 }
 
-async function setDailyCount(env, ip, count, user) {
+async function setDailyCount(env, ip, count, user, ctx) {
     const normalized = normalizeUser(user);
-    await env.CAKE_KV.put(`cakes:baked:${ip}`, JSON.stringify({ count, day: dayKey(), user: normalized }), { expirationTtl: 86400 });
+    stageKvSet(env, `cakes:baked:${ip}`, JSON.stringify({ count, day: dayKey(), user: normalized }), { expirationTtl: 86400 });
+    scheduleKvFlush(env, ctx);
     statusCacheDelete(ip);
 }
 
 async function getIssuedList(env, ip) {
-    const raw = await env.CAKE_KV.get(`cakes:issued:${ip}`);
+    const raw = await readKvBuffered(env, `cakes:issued:${ip}`);
     return raw ? JSON.parse(raw) : [];
 }
 
-async function setIssuedList(env, ip, list) {
-    await env.CAKE_KV.put(`cakes:issued:${ip}`, JSON.stringify(list), {
+async function setIssuedList(env, ip, list, ctx) {
+    stageKvSet(env, `cakes:issued:${ip}`, JSON.stringify(list), {
         expirationTtl: Number(env.CAKE_ISSUE_TTL_SEC || 600),
     });
+    scheduleKvFlush(env, ctx);
 }
 
 async function getCredit(env, ip) {
-    const raw = await env.CAKE_KV.get(`cakes:credit:${ip}`);
+    const raw = await readKvBuffered(env, `cakes:credit:${ip}`);
     return raw ? Number(raw) : 0;
 }
 
-async function addCredit(env, ip, cents, user, country) {
+async function addCredit(env, ip, cents, user, country, ctx) {
     const current = await getCredit(env, ip);
-    await env.CAKE_KV.put(`cakes:credit:${ip}`, String(current + cents));
+    stageKvSet(env, `cakes:credit:${ip}`, String(current + cents));
     const normalized = normalizeUser(user);
     if (normalized) {
-        await env.CAKE_KV.put(`cakes:user:${normalized}`, ip, { expirationTtl: 86400 * 365 });
+        stageKvSet(env, `cakes:user:${normalized}`, ip, { expirationTtl: 86400 * 365 });
     }
     const today = dayKey();
     const userIndexKey = `cakes:user_index:${ip}`;
-    const existing = await env.CAKE_KV.get(userIndexKey);
+    const existing = await readKvBuffered(env, userIndexKey);
     let entry = existing ? JSON.parse(existing) : { total: 0, today: 0, day: today, user: normalized, country: country || null };
     if (entry.day !== today) {
         entry = { total: entry.total, today: 0, day: today, user: normalized || normalizeUser(entry.user) || null, country: country || entry.country || null };
@@ -406,11 +479,11 @@ async function addCredit(env, ip, cents, user, country) {
     entry.today += 1;
     entry.user = normalizeUser(entry.user) || normalized || null;
     entry.country = entry.country || country || null;
-    await env.CAKE_KV.put(userIndexKey, JSON.stringify(entry), { expirationTtl: 86400 * 365 });
+    stageKvSet(env, userIndexKey, JSON.stringify(entry), { expirationTtl: 86400 * 365 });
 
     // Track today's active IPs so /cake/users can skip the full-list scan.
     const todayIpsKey = "cakes:today_ips";
-    const rawToday = await env.CAKE_KV.get(todayIpsKey);
+    const rawToday = await readKvBuffered(env, todayIpsKey);
     let todayIps;
     if (rawToday) {
         try {
@@ -426,8 +499,9 @@ async function addCredit(env, ip, cents, user, country) {
     }
     if (!todayIps.ips.includes(ip)) {
         todayIps.ips.push(ip);
-        await env.CAKE_KV.put(todayIpsKey, JSON.stringify(todayIps), { expirationTtl: 86400 });
+        stageKvSet(env, todayIpsKey, JSON.stringify(todayIps), { expirationTtl: 86400 });
     }
+    scheduleKvFlush(env, ctx);
 
     // The cached status and admin listing are now stale for this IP.
     statusCacheDelete(ip);
@@ -494,7 +568,7 @@ async function redeemMarkerKey(ip, challengeId) {
  *  proxied redemption (challenge worker → here) credits the original solver
  *  even though the request originates from the proxy's egress IP — and a
  *  stolen token only benefits its embedded IP, never the redeemer's. */
-async function handleChallengeRedeem(request, env) {
+async function handleChallengeRedeem(request, env, ctx) {
     let body;
     try {
         body = await request.json();
@@ -529,7 +603,7 @@ async function handleChallengeRedeem(request, env) {
     // user index / today-IPs so challenge earnings appear in /cake/users.
     const user = normalizeUser(request.headers.get("X-User"));
     const country = request.headers.get("CF-IPCountry") || null;
-    const total = await addCredit(env, ip, cents, user, country);
+    const total = await addCredit(env, ip, cents, user, country, ctx);
 
     // Mark the token as redeemed (TTL 900s > token TTL 600s).
     await env.CAKE_KV.put(redeemedKey, "1", { expirationTtl: 900 });
@@ -550,7 +624,7 @@ async function handleChallengeRedeem(request, env) {
 
 /** GET /cake/start — issue a short-lived starter nonce, unless this IP already
  *  claimed today. The client must wait `min_delay_ms` and POST the id back. */
-async function handleStartIssue(request, env) {
+async function handleStartIssue(request, env, ctx) {
     const ip = getClientIP(request);
     const day = dayKey();
     const awardedKey = startAwardedKey(ip, day);
@@ -626,7 +700,7 @@ async function handleStartIssue(request, env) {
 
 /** POST /cake/start { id, elapsed_ms?, signals? } — verify the timing and
  *  browser signals, then award one starter credit per IP per UTC day. */
-async function handleStartClaim(request, env) {
+async function handleStartClaim(request, env, ctx) {
     const ip = getClientIP(request);
 
     const contentLength = Number(request.headers.get("content-length") || 0);
@@ -735,7 +809,7 @@ async function handleStartClaim(request, env) {
     const cents = startCreditCents(env);
     const user = normalizeUser(request.headers.get("X-User"));
     const country = request.cf?.country || null;
-    const total = cents > 0 ? await addCredit(env, ip, cents, user, country) : await getCredit(env, ip);
+    const total = cents > 0 ? await addCredit(env, ip, cents, user, country, ctx) : await getCredit(env, ip);
 
     await env.CAKE_KV.put(
         awardedKey,
@@ -759,7 +833,7 @@ async function handleStartClaim(request, env) {
 // Route handlers
 // ---------------------------------------------------------------------------
 
-async function handleIssue(request, env) {
+async function handleIssue(request, env, ctx) {
     const ip = getClientIP(request);
     const url = new URL(request.url);
     const defaultBatch = Number(env.CAKE_ISSUE_BATCH || 5);
@@ -788,7 +862,7 @@ async function handleIssue(request, env) {
     }
     // Keep only the most recent 50 issued UUIDs to bound the list size.
     const trimmed = issued.slice(-50);
-    await setIssuedList(env, ip, trimmed);
+    await setIssuedList(env, ip, trimmed, ctx);
 
     return json({
         uuids: newUuids,
@@ -800,7 +874,7 @@ async function handleIssue(request, env) {
     }, 200, {}, request);
 }
 
-async function handleBake(request, env) {
+async function handleBake(request, env, ctx) {
     const ip = getClientIP(request);
     const perDay = Number(env.CAKE_PER_IP_PER_DAY || env.CAKES_PER_IP_PER_DAY || 100);
     const difficulty = Number(env.CAKE_DIFFICULTY || 16);
@@ -878,13 +952,13 @@ async function handleBake(request, env) {
         { expirationTtl: 86400 * 365 }
     );
 
-    // 6. Remove the uuid from the issued list so it can't be re-baked.
-    const remaining = issued.filter((e) => e.uuid !== uuid);
-    await setIssuedList(env, ip, remaining);
+    // 6. Keep the issued-list entry until its TTL expires. Rewriting
+    //    cakes:issued:<ip> here used to hit KV's per-key write limit; the
+    //    cake:<uuid> record above already prevents the same UUID being reused.
 
     // 7. Increment daily counter and credit.
-    await setDailyCount(env, ip, daily.count + 1, daily.user);
-    const totalCents = await addCredit(env, ip, creditCents, daily.user, request.cf?.country || null);
+    await setDailyCount(env, ip, daily.count + 1, daily.user, ctx);
+    const totalCents = await addCredit(env, ip, creditCents, daily.user, request.cf?.country || null, ctx);
 
     // 8. If the request carries a members JWT, forward the credit to the
     //    members worker so it lands on the user's account too. Failures
@@ -1125,23 +1199,23 @@ export default {
 
         try {
             if (pathname === "/cake/issue" && request.method === "GET") {
-                return handleIssue(request, env);
+                return handleIssue(request, env, ctx);
             }
             if (pathname === "/cake/start" && request.method === "GET") {
-                return handleStartIssue(request, env);
+                return handleStartIssue(request, env, ctx);
             }
             if (pathname === "/cake/start" && request.method === "POST") {
-                await handleStartClaim(request, env);
+                await handleStartClaim(request, env, ctx);
                 return new Response(null, { status: 204 });
             }
             if (pathname === "/cake/bake" && request.method === "POST") {
-                return handleBake(request, env);
+                return handleBake(request, env, ctx);
             }
             if (pathname === "/cake/status" && request.method === "GET") {
                 return handleStatus(request, env);
             }
             if (pathname === "/cake/redeem" && request.method === "POST") {
-                return handleChallengeRedeem(request, env);
+                return handleChallengeRedeem(request, env, ctx);
             }
             if (pathname.startsWith("/cake/credit/") && request.method === "GET") {
                 const ip = decodeURIComponent(pathname.slice("/cake/credit/".length));
