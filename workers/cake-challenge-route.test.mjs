@@ -382,6 +382,7 @@ test("the starter challenge rejects obvious automation", async () => {
     ctx
   );
   assert.equal(noTls.status, 202);
+});
 
 test("the starter challenge enforces the human delay", async () => {
   const kv = new MemoryKv();
