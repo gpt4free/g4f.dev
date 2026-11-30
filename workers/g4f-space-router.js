@@ -48,7 +48,7 @@ import geminiWorker from "./gemini.js";
 import cakeWorker from "./cake-worker.js";
 import challengeWorker from "./challenge-worker.js";
 
-const WORKER_VERSION = "2026-11-28-cake-challenge-1";
+const WORKER_VERSION = "2026-11-30-" + crypto.randomUUID().substring(0, 4);
 
 const PROVIDER_WORKERS = {
   puter: puterWorker,
