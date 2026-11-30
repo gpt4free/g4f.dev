@@ -1360,7 +1360,8 @@ function toSafeServer(s) {
 async function handleListServers(request, env, user) {
   let servers = [];
   if (user) {
-    const newUser = await getCachedKv(env, `user:${user.id}`, true);
+    const object = await env.MEMBERS_BUCKET.get(`users/${user.id}.json`);
+    const newUser = await object.json();
     servers = (newUser && newUser.custom_servers) || [];
   }
   const safeServers = user && user.tier === "admin" ? servers : servers.map(toSafeServer);
@@ -2889,7 +2890,7 @@ async function handleApiStats(request, env, user, ctx) {
 // keep the isolate alive until the data is durable. A crash can lose at most
 // one flush window of usage counters — acceptable for analytics data.
 var USAGE_FLUSH_DELAY_MS = 5 * 1e3;
-var USAGE_MAX_BUFFERED_DELTAS = 25;
+var USAGE_MAX_BUFFERED_DELTAS = 100;
 // usage file path -> { delta, timer, flushPromise }
 var usageBuffers = new Map();
 // userId -> buffered per-server deltas applied to the owner's user record

@@ -48,7 +48,13 @@ import geminiWorker from "./gemini.js";
 import cakeWorker from "./cake-worker.js";
 import challengeWorker from "./challenge-worker.js";
 
-const WORKER_VERSION = "2026-11-30-" + crypto.randomUUID().substring(0, 4);
+// crypto.randomUUID() is not allowed during module evaluation in Workers, so
+// generate the per-isolate version lazily inside the fetch handler.
+let workerVersion = null;
+function getWorkerVersion() {
+  workerVersion ??= "2026-11-30-" + crypto.randomUUID().substring(0, 4);
+  return workerVersion;
+}
 
 const PROVIDER_WORKERS = {
   puter: puterWorker,
@@ -107,6 +113,12 @@ function isG4fSpaceApiPath(pathname) {
   return G4F_SPACE_API_PATHS.some((prefix) =>
     pathname === prefix || pathname.startsWith(`${prefix}/`)
   ) || pathname.endsWith("/chat/") || pathname.includes("/dist/");
+}
+
+function isForbiddenPath(pathname) {
+  return pathname.startsWith("/.") || pathname.startsWith("/_")
+    || pathname.endsWith(".py") || pathname.endsWith(".php")
+    || pathname.endsWith(".sql") || pathname.endsWith(".bak");
 }
 
 function notFoundResponse() {
@@ -238,10 +250,10 @@ function rewriteSubdomain(request, provider) {
   return new Request(rewritten, { headers });
 }
 
-function versionResponse(env) {
+function versionResponse(env, version) {
   return Response.json({
     worker: "g4f.space-router",
-    version: WORKER_VERSION,
+    version,
     providerWorkers: Object.keys(env.PROVIDER_WORKERS || PROVIDER_WORKERS),
     workers: ["api", "auth", "puter", "pollinations", "ollama", "openrouter", "gemini", "cake", "challenge"],
     hosts: ["g4f.space", "www.g4f.space", "api.g4f.space", "auth.g4f.space", "puter.g4f.space", "pollinations.g4f.space", "community.g4f.space", "ollama.g4f.space", "openrouter.g4f.space", "gemini.g4f.space", "cake.g4f.space", "challenge.g4f.space"]
@@ -250,9 +262,9 @@ function versionResponse(env) {
   });
 }
 
-function withVersion(response) {
+function withVersion(response, version) {
   const wrapped = new Response(response.body, response);
-  wrapped.headers.set("X-G4F-Worker", `router/${WORKER_VERSION}`);
+  wrapped.headers.set("X-G4F-Worker", `router/${version}`);
   return wrapped;
 }
 
@@ -261,44 +273,45 @@ export default {
     const url = new URL(request.url);
     const host = url.hostname.toLowerCase();
     const pathname = url.pathname;
+    const version = getWorkerVersion();
     if (pathname === "/headers") {
-        return withVersion(Response.json({...Object.fromEntries(request.headers.entries())}, {headers: {"Cache-Control": "no-store"}}));
+        return withVersion(Response.json({...Object.fromEntries(request.headers.entries())}, {headers: {"Cache-Control": "no-store"}}), version);
     }
     if (pathname === "/country-ip") {
-        return withVersion(Response.json({country: request.cf.country, colo: request.cf.colo}, {headers: {"Cache-Control": "no-store"}}));
+        return withVersion(Response.json({country: request.cf.country, colo: request.cf.colo}, {headers: {"Cache-Control": "no-store"}}), version);
     }
-    if ((host === "g4f.space" && !isG4fSpaceApiPath(pathname)) || pathname.startsWith("/.") || pathname.startsWith("/_") || pathname.endsWith(".py") || pathname.endsWith(".php")) {
+    if ((host === "g4f.space" && !isG4fSpaceApiPath(pathname)) || isForbiddenPath(pathname)) {
       if (isApiPath(pathname)) {
-        return withVersion(notFoundResponse());
+        return withVersion(notFoundResponse(), version);
       }
       return Response.redirect(`https://g4f.dev${pathname}`, 301);
     }
     if (url.pathname === "/api/version" || url.pathname === "/version") {
-      return versionResponse(apiEnv(env));
+      return versionResponse(apiEnv(env), version);
     }
     const hop = Number.parseInt(request.headers.get(LOOP_HEADER) || "0", 10);
     if (hop >= 3) {
       const provider = providerForUrl(url);
       const worker = provider && (PROVIDER_WORKERS[provider.name] || (provider.name === "community" ? pollinationsWorker : null));
       if (worker) {
-        return withVersion(await worker.fetch(directProviderRequest(request, provider), apiEnv(env), ctx));
+        return withVersion(await worker.fetch(directProviderRequest(request, provider), apiEnv(env), ctx), version);
       }
       return loopResponse();
     }
     if (isCakeRequest(url)) {
-      return withVersion(await cakeWorker.fetch(request, env, ctx));
+      return withVersion(await cakeWorker.fetch(request, env, ctx), version);
     }
     if (isChallengeRequest(url)) {
-      return withVersion(await challengeWorker.fetch(request, challengeEnv(env), ctx));
+      return withVersion(await challengeWorker.fetch(request, challengeEnv(env), ctx), version);
     }
     if (isAuthRequest(url)) {
-      return withVersion(await authWorker.fetch(authRequest(request), env, ctx));
+      return withVersion(await authWorker.fetch(authRequest(request), env, ctx), version);
     }
     const provider = PROVIDERS.find((entry) => entry.hosts.has(host));
     if (provider && !MAIN_HOSTS.has(host)) {
-      return withVersion(await apiWorker.fetch(rewriteSubdomain(request, provider), apiEnv(env), ctx));
+      return withVersion(await apiWorker.fetch(rewriteSubdomain(request, provider), apiEnv(env), ctx), version);
     }
-    return withVersion(await apiWorker.fetch(request, apiEnv(env), ctx));
+    return withVersion(await apiWorker.fetch(request, apiEnv(env), ctx), version);
   },
 
   async scheduled(event, env, ctx) {
