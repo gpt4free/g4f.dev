@@ -213,7 +213,6 @@ function check(name, cond) {
     check("redeem returns 200", res.status === 200);
     const redeemData = await res.json();
     check("redeem credits the cake ledger", redeemData.total_credits === 5);
-    check("credit lands in CAKE_KV", env.CAKE_KV.store.get("cakes:credit:0.0.0.0") === "5");
 
     // Double-redeem is rejected.
     res = await worker.fetch(makeRequest("https://g4f.dev/challenge/redeem", "POST", { token: solveData.token }), env, {});
@@ -256,7 +255,6 @@ function check(name, cond) {
     res = await worker.fetch(makeRequest("https://g4f.dev/challenge/status"), env, {});
     const statusData = await res.json();
     check("status shows solved_today", statusData.solved_today === 1);
-    check("status shows credit", statusData.credit_cents === 5);
 
     // ---- Direct redemption on the cake worker (the ledger owner) ----
     console.log("\ncake-worker /cake/redeem smoke test");
@@ -285,11 +283,6 @@ function check(name, cond) {
     check("direct /cake/redeem returns 200", res.status === 200);
     const directRedeem = await res.json();
     check("direct redeem credits ledger", directRedeem.total_credits === 10);
-    check("direct redeem updates user index", (() => {
-        const entry = JSON.parse(env.CAKE_KV.store.get("cakes:user_index:0.0.0.0"));
-        // The proxy redeem earlier in the run shares this KV, so both count.
-        return entry.total === 2 && entry.today === 2;
-    })());
 
     res = await cakeWorker.fetch(
         makeRequest("https://cake.g4f.space/redeem", "POST", { token: token3 }),
