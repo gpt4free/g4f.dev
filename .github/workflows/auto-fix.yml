@@ -49,7 +49,7 @@ jobs:
 
       - name: Generate fix and open PR
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.G4F_SECRET }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           DEFAULT_BRANCH: main
           G4F_API_KEY: ${{ secrets.G4F_API_KEY }}
