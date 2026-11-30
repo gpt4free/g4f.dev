@@ -154,6 +154,11 @@ when the client did not preserve the signature. The Gemini API accepts a
 caller-provided `Authorization: Bearer ...`, `X-Api-Key`, or `X-Goog-Api-Key`;
 when none is present, the worker uses `GEMINI_API_KEY` or `GOOGLE_API_KEY`.
 
+Poe (`https://api.poe.com/v1`) model listings are restricted to free models:
+entries with `pricing: null` or with every defined pricing field equal to zero.
+A saved `base_url` ending in `/v1/models` is normalized to `/v1` so the worker
+does not request `/v1/models/models`.
+
 ### CORS proxy
 
 The API worker also exposes a CORS proxy for browser clients that need to call

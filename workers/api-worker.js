@@ -313,6 +313,30 @@ const GEMINI_HOSTS = new Set([
   "generativelanguage.googleapis.com",
   "gemini.g4f.space"
 ]);
+// Poe's OpenAI-compatible endpoint. Accept both the documented base URL and
+// the full /models URL so older saved servers keep working.
+const POE_HOSTS = new Set([
+  "api.poe.com",
+  "poe.com"
+]);
+function isPoeBaseUrl(baseUrl) {
+  try {
+    return POE_HOSTS.has(new URL(String(baseUrl || "")).hostname.toLowerCase());
+  } catch (e) {
+    return false;
+  }
+}
+function normalizeBaseUrl(baseUrl) {
+  const raw = String(baseUrl || "");
+  try {
+    const url = new URL(raw);
+    if (!isPoeBaseUrl(url.origin)) return raw.replace(/\/+$/, "");
+    url.pathname = url.pathname.replace(/\/+$/, "").replace(/\/models$/, "") || "/";
+    return url.toString().replace(/\/+$/, "");
+  } catch (e) {
+    return raw.replace(/\/+$/, "");
+  }
+}
 function isPollinationsBaseUrl(baseUrl) {
   let url;
   try {
@@ -356,7 +380,7 @@ function getProviderWorker(env, server) {
   const name = inferProviderWorkerName(server);
   return name && env.PROVIDER_WORKERS ? env.PROVIDER_WORKERS[name] : null;
 }
-function filterProviderAllowedModels(server, models) {
+function filterProviderAllowedModels(server, models, rawModels) {
   if (!Array.isArray(models) || models.length === 0) return models || [];
   const provider = inferProviderWorkerName(server);
   if (provider === "openrouter") {
@@ -370,6 +394,24 @@ function filterProviderAllowedModels(server, models) {
       return id.startsWith("gemini-") &&
         !/(?:embedding|imagen|image|veo|audio|speech|tts|live|robotics|computer-use|deep-research)/.test(id) &&
         !/(?:^|[-_.])(?:pro|ultra)(?:$|[-_.])/.test(id);
+    });
+  }
+  if (isPoeBaseUrl(server?.base_url)) {
+    const metadataById = new Map();
+    if (Array.isArray(rawModels)) {
+      for (const raw of rawModels) {
+        if (!raw) continue;
+        const id = typeof raw === "string" ? raw : raw.id || raw.name;
+        if (id) metadataById.set(String(id), raw);
+      }
+    }
+    return models.filter((model) => {
+      const metadata = typeof model === "object" && model !== null
+        ? model
+        : metadataById.get(String(model));
+      // Stored allowlists contain IDs only. Keep them unless we know the
+      // pricing, so legacy servers do not lose every model on sanitize.
+      return metadata ? isFreePoeModel(metadata) : true;
     });
   }
   return models;
@@ -393,6 +435,26 @@ function isFreeKiloModel(model) {
     return Number(p.prompt) === 0 && Number(p.completion) === 0;
   }
   return false;
+}
+// Poe marks free models with `pricing: null`; request-priced models expose a
+// pricing object. Treat an all-zero pricing object as free too.
+function isFreePoeModel(model) {
+  if (!model || typeof model !== "object") return false;
+  const pricing = model.pricing;
+  if (pricing === null || pricing === undefined) return true;
+  if (typeof pricing === "number" || typeof pricing === "string") {
+    return Number(pricing) === 0;
+  }
+  if (typeof pricing === "object") {
+    const values = Object.values(pricing)
+      .filter((value) => value !== null && value !== undefined && value !== "")
+      .map((value) => Number(value));
+    return values.every((value) => Number.isFinite(value) && value === 0);
+  }
+  return false;
+}
+function filterFreePoeModels(models) {
+  return (Array.isArray(models) ? models : []).filter(isFreePoeModel);
 }
 // Build the request handed to a bundled provider module. Provider workers may
 // rate-limit or geo-tag by client IP, so carry the Cloudflare request headers
@@ -1241,7 +1303,7 @@ async function getMembersKv(env, key) {
 
 async function putMembersKv(env, key, value, options) {
   getMembersKvStats(key).kv_writes += 1;
-  kvMemoryCache.delete(key);
+  kvMemoryCache.set(key, { time: Date.now(), value });
   return env.MEMBERS_KV.put(key, value, options);
 }
 
@@ -1343,7 +1405,7 @@ async function handleCreateServer(request, env) {
   if(ipv4.test(baseUrl.hostname)) {
     baseUrl.hostname = `${baseUrl.hostname}.nip.io`;
   }
-  body.base_url = baseUrl.toString().replace(/\/$/, "");
+  body.base_url = normalizeBaseUrl(baseUrl.toString());
   // skip the validation memo — a user creating a server right after fixing it
   // must not be served a stale (up to 5 min old) failure result
   const validationResult = await validateServer(env, body.base_url, body.api_keys, true);
@@ -1450,7 +1512,7 @@ async function handleUpdateServer(request, env) {
           const newUrl = new URL(body.base_url);
           const queryUrls = newUrl.searchParams.get("url");
           newUrl.searchParams.delete("url");
-          server.base_url = String(newUrl).replace(/\/$/, "");
+          server.base_url = normalizeBaseUrl(String(newUrl));
           if (queryUrls) server.all_urls = [server.base_url, ...queryUrls.split(',')];
         } catch (e) {
           return jsonResponse({ error: `Invalid base_url format: ${e.message}` }, 400);
@@ -1700,9 +1762,12 @@ async function handleGetServerModels(request, env, serverId, user) {
     if (apiKey) {
       headers["Authorization"] = apiKey.includes("Bearer") ? apiKey : `Bearer ${apiKey}`;
     }
-    const response = await fetchModelEndpoint(env, `${server.base_url}/models`, headers);
+    const response = await fetchModelEndpoint(env, `${normalizeBaseUrl(server.base_url)}/models`, headers);
     if (response.ok) {
       const data = await response.json();
+      if (isPoeBaseUrl(server.base_url) && Array.isArray(data.data)) {
+        data.data = filterFreePoeModels(data.data);
+      }
       // Auto-update stored allowed_models when enabled (default)
       if (server.auto_update_models !== false && data.data && Array.isArray(data.data)) {
         const freshModels = data.data.map((m) => m.id).filter(Boolean);
@@ -1751,7 +1816,7 @@ async function handleModels(request, env, ctx, serverId, user, server, cacheKey,
     headers["g4f-api-key"] = env.PASS_API_KEY;
   }
   try {
-    let targetUrl = `${server.base_url}/models`;
+    let targetUrl = `${normalizeBaseUrl(server.base_url)}/models`;
     const mappedModelUrl = targetUrl in URL_MAP;
     if (mappedModelUrl) {
       targetUrl = URL_MAP[targetUrl];
@@ -1786,6 +1851,9 @@ async function handleModels(request, env, ctx, serverId, user, server, cacheKey,
         throw Error(`Error ${response.status}: ${await response.text()}`);
       }
       data = await response.json();
+      if (isPoeBaseUrl(server.base_url) && Array.isArray(data.data)) {
+        data.data = filterFreePoeModels(data.data);
+      }
     }
     if (server.allowed_models && server.allowed_models.length > 0) {
       data.data = data.data.filter((model) => server.allowed_models.includes(model.id));
@@ -3261,6 +3329,7 @@ async function fetchModelEndpoint(env, endpoint, headers, signal) {
   );
 }
 async function validateServerUncached(env, baseUrl, apiKeysStr) {
+  baseUrl = normalizeBaseUrl(baseUrl);
   if (baseUrl == "https://api.you.com/v1") {
     return {
       valid: true,
@@ -3299,15 +3368,20 @@ async function validateServerUncached(env, baseUrl, apiKeysStr) {
         if (contentType.includes("application/json")) {
           const data = await response.json();
           let models = [];
+          let rawModels = [];
+          const toId = (m) => typeof m === "string" ? m : m && (m.id || m.name);
           if (data.data && Array.isArray(data.data)) {
-            models = data.data.map((m) => m.id).filter(Boolean);
+            rawModels = data.data;
+            models = rawModels.map(toId).filter(Boolean);
           } else if (data.models && Array.isArray(data.models)) {
-            models = data.models.map((m) => typeof m === "string" ? m : m.id || m.name).filter(Boolean);
+            rawModels = data.models;
+            models = rawModels.map(toId).filter(Boolean);
           } else if (Array.isArray(data)) {
-            models = data.map((m) => typeof m === "string" ? m : m.id || m.name).filter(Boolean);
+            rawModels = data;
+            models = rawModels.map(toId).filter(Boolean);
           }
           if (models.length > 0) {
-            models = filterProviderAllowedModels({ base_url: baseUrl }, models);
+            models = filterProviderAllowedModels({ base_url: baseUrl }, models, rawModels);
             return {
               valid: true,
               is_loading: ["no-store", "no-cache"].includes(response.headers.get("Cache-Control")),

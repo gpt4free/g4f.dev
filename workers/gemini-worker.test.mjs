@@ -116,3 +116,21 @@ test("server allowed model lists exclude paid OpenRouter and Gemini models", () 
     ["models/gemini-flash-latest", "models/gemini-2.5-flash"]
   );
 });
+
+test("Poe allowlists only keep models with zero or missing pricing", () => {
+  const server = { base_url: "https://api.poe.com/v1/models" };
+  const models = [
+    { id: "assistant", pricing: null },
+    { id: "gemma-4-31b", pricing: { prompt: null, completion: null, request: "0.00" } },
+    { id: "grok-4.7", pricing: { prompt: "0.0000020202", completion: "0.0000060606" } },
+    { id: "paid-request", pricing: { request: "0.0039" } }
+  ];
+  assert.deepEqual(
+    filterProviderAllowedModels(server, models.map((m) => m.id), models),
+    ["assistant", "gemma-4-31b"]
+  );
+  assert.deepEqual(
+    filterProviderAllowedModels(server, models),
+    [models[0], models[1]]
+  );
+});
