@@ -3,13 +3,17 @@
 #
 # Setup:
 #   - Add an Actions secret G4F_API_KEY (API key for https://g4f.space/v1).
+#   - G4F_COPILOT_TOKEN must be a PAT owned by g4f-copilot (a collaborator,
+#     with Actions read / Contents write / Pull requests write permissions).
+#     The default GITHUB_TOKEN cannot open PRs as that user (HTTP 422).
 #   - Optional repository variables: G4F_API_URL, G4F_FIX_MODEL,
 #     G4F_FIX_FALLBACK_MODEL (defaults are in the script).
 # Keep .github/scripts/auto-fix.mjs in sync with xtekky/gpt4free.
 # CI logs and the failing commit diff are sent to g4f.space (GitHub masks
-# secrets in logs). The hook never opens a PR while another autofix/ PR is
-# open and refuses to edit .github/workflows/*, so it cannot easily loop or
-# override CI itself.
+# secrets in logs). The model may read repository files through read-only
+# tools. The hook never opens a PR while another autofix/ PR is open and
+# refuses to edit .github/workflows/*, so it cannot easily loop or override
+# CI itself.
 name: Auto-fix failed builds
 
 on:
@@ -41,6 +45,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          token: ${{ secrets.G4F_COPILOT_TOKEN }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

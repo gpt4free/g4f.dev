@@ -1,0 +1,51 @@
+# Hook: when an issue is assigned to g4f-copilot, ask g4f.space for a patch,
+# validate it locally and open a ready-for-review PR that references the issue.
+#
+# Uses the same G4F_COPILOT_TOKEN / G4F_API_KEY secrets as auto-fix.yml.
+# The model can read repository files through read-only tools, and the script
+# skips issues that are closed, assigned to someone else, already labelled
+# autofix/in-progress, or covered by an existing autofix/ PR.
+name: Auto-fix assigned issues
+
+on:
+  issues:
+    types:
+      - assigned
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: auto-fix-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  auto-fix-issue:
+    if: github.event.assignee.login == 'g4f-copilot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout default branch and full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.G4F_COPILOT_TOKEN }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Generate fix and open PR
+        env:
+          GITHUB_TOKEN: ${{ secrets.G4F_COPILOT_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          AUTOFIX_ACTOR: g4f-copilot
+          DEFAULT_BRANCH: main
+          G4F_API_KEY: ${{ secrets.G4F_API_KEY }}
+          G4F_API_URL: ${{ vars.G4F_API_URL || 'https://g4f.space/v1/chat/completions' }}
+          G4F_MODEL: ${{ vars.G4F_FIX_MODEL || 'deepseek/deepseek-v4.1-flash-1017' }}
+          G4F_FALLBACK_MODEL: ${{ vars.G4F_FIX_FALLBACK_MODEL || 'openai/gpt-oss-120b' }}
+        run: node .github/scripts/auto-fix.mjs
