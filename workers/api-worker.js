@@ -380,6 +380,20 @@ function sanitizeProviderServer(server) {
   }
   return server;
 }
+function isKiloGatewayServer(server) {
+  return String(server?.base_url || "").replace(/\/+$/, "") === "https://api.kilo.ai/api/gateway";
+}
+function isFreeKiloModel(model) {
+  if (!model) return false;
+  if (model.isFree === true) return true;
+  const id = String(model.id || "");
+  if (id === "kilo-auto/free" || id.endsWith(":free") || id.endsWith("-free")) return true;
+  const p = model.pricing;
+  if (p && p.prompt !== undefined && p.completion !== undefined) {
+    return Number(p.prompt) === 0 && Number(p.completion) === 0;
+  }
+  return false;
+}
 // Build the request handed to a bundled provider module. Provider workers may
 // rate-limit or geo-tag by client IP, so carry the Cloudflare request headers
 // over even though this call never leaves the isolate.
@@ -915,7 +929,7 @@ async function safe(request, env, ctx) {
       if (pathname.match(/^\/custom\/[^/]+\/models$/)) {
         const serverId = pathname.split("/")[2];
         const server = await getServerById(env, serverId, user);
-        return handleModels(request, env, ctx, serverId, user, server, cacheKey);
+        return handleModels(request, env, ctx, serverId, user, server, cacheKey, userProvidedKey);
       }
       if (pathname.match(/^\/api\/(?!https?:\/\/).+\/models$/) && pathname != "/api/groq/v1/models") {
         const label = pathname.split("/")[2];
@@ -931,7 +945,7 @@ async function safe(request, env, ctx) {
         if (!server) {
           return await proxyToPassG4f(request, env, pathname, url.search, user, cacheKey, ctx);
         }
-        return handleModels(request, env, ctx, server.id, user, server, cacheKey);
+        return handleModels(request, env, ctx, server.id, user, server, cacheKey, userProvidedKey);
       }
       if (false)
       if (!user || user.tier != "admin") {
@@ -946,7 +960,7 @@ async function safe(request, env, ctx) {
           }, 420, {"Retry-After": "10"});
         }
       }
-      if (userProvidedKey && (pathname.startsWith("/v1") || ["/", "/chat/completions", "/models"].includes(pathname))) {
+      if (userProvidedKey && (pathname.startsWith("/v1") || ["/", "/chat/completions", "/models", "/images/generations"].includes(pathname))) {
         return jsonResponse({
           error: {
             message: "User-provided API keys are not supported for v1 endpoints. Please authenticate with a g4f.dev session or API key (g4f_*) to use v1 endpoints, or use the /api/{provider}/chat/completions endpoint with your own key.",
@@ -956,6 +970,9 @@ async function safe(request, env, ctx) {
       }
       if (!userProvidedKey && ["/v1/chat/completions", "/chat/completions"].includes(pathname) || (["/", "/v1"].includes(pathname) && request.method == "POST")) {
         return handleV1ChatCompletions(request, env, ctx, pathname, user, cacheKey, rateCheck);
+      }
+      if (!userProvidedKey && ["/v1/images/generations", "/images/generations"].includes(pathname) && request.method === "POST") {
+        return handleV1ImagesGenerations(request, env, ctx, pathname, url.search, user, cacheKey, rateCheck);
       }
       if (pathname === "/backend-api/v2/conversation") {
         const server = await getServerByLabel(env, "backend", user);
@@ -1721,7 +1738,8 @@ async function handleModels(request, env, ctx, serverId, user, server, cacheKey,
     return jsonResponse({ error: "Server not found" }, 404);
   }
   sanitizeProviderServer(server);
-  const apiKey = userProvidedKey|| server.api_key || getRandomApiKey(server.api_keys);
+  const isKiloFreeOnly = !userProvidedKey && isKiloGatewayServer(server);
+  const apiKey = userProvidedKey || server.api_key || getRandomApiKey(server.api_keys);
   const headers = { "Content-Type": "application/json" };
   if (apiKey) {
     headers["Authorization"] = `Bearer ${apiKey}`;
@@ -1777,6 +1795,9 @@ async function handleModels(request, env, ctx, serverId, user, server, cacheKey,
         });
       }
     }
+    if (isKiloFreeOnly) {
+      data.data = (data.data || []).filter(isFreeKiloModel);
+    }
     const modelCount = await getModelsFromStats(env, server);
     data.data.forEach(m=>{
       m.requests = modelCount[m.id];
@@ -1789,7 +1810,9 @@ async function handleModels(request, env, ctx, serverId, user, server, cacheKey,
     newResponse.headers.set("X-Server", serverId);
     newResponse.headers.set("X-Provider", server.label);
     newResponse.headers.set("X-Url", targetUrl);
-    ctx.waitUntil(setCachedResponse(request, newResponse, CACHE_HEADERS.MEDIUM, cacheKey, ctx));
+    if (!userProvidedKey) {
+      ctx.waitUntil(setCachedResponse(request, newResponse, CACHE_HEADERS.MEDIUM, cacheKey, ctx));
+    }
     return newResponse;
   } catch (e) {
     if (server.allowed_models && server.allowed_models.length > 0) {
@@ -2216,6 +2239,25 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
         "X-Provider": server.label || server.id,
         "X-Url": user && user.tier == "admin" ? targetUrl : (new URL(targetUrl).pathname),
         ...getCorsHeaders(request)
+      });
+    }
+    if (response.status === 429) {
+      const retryAfter = response.headers.get("Retry-After");
+      return Response.json({
+        error: {
+          message: "Rate limit exceeded. Please retry later.",
+          type: "rate_limit_exceeded",
+          code: 429
+        }
+      }, {
+        status: 429,
+        headers: {
+          ...(retryAfter ? { "Retry-After": retryAfter } : {}),
+          "X-Server": server.id,
+          "X-Provider": server.label || server.id,
+          "X-Url": user && user.tier == "admin" ? targetUrl : (new URL(targetUrl).pathname),
+          ...getCorsHeaders(request)
+        }
       });
     }
     // Upstream failures returned verbatim are not run through jsonResponse,
@@ -2984,7 +3026,11 @@ async function getServerById(env, serverId, user = null) {
   if (env.MEMBERS_KV) {
     const cached = await getCachedKv(env, `server:${serverId}`);
     if (cached) {
-      return { ...JSON.parse(cached), api_key, default_model: server?.default_model || cached.default_model, allowed_models: JSON.parse(cached).allowed_models || server?.allowed_models || [] };
+      const parsed = JSON.parse(cached);
+      if (parsed.id === "srv_mr9dda21bf67b4c62086") {
+        server.base_url = `${server.base_url}/free`
+      }
+      return { ...parsed, api_key, default_model: server?.default_model || parsed.default_model, allowed_models: parsed.allowed_models || server?.allowed_models || [] };
     }
   }
   if (publicServers) {
@@ -4052,6 +4098,32 @@ async function handleV1ChatCompletions(request, env, ctx, pathname, user, cacheK
 
   return handleProxyToServer(request, env, ctx, selectedServer, "/chat/completions", cacheKey, user, pathname, null, rateCheck, requestBody);
 }
+async function handleV1ImagesGenerations(request, env, ctx, pathname, search, user, cacheKey, rateCheck) {
+  let requestBody;
+  try {
+    requestBody = await request.clone().json();
+  } catch (e) {
+    requestBody = {};
+  }
+  const model = requestBody.model || "";
+  const prefixMatch = /^(srv_[^:]+):(.+)$/.exec(model);
+  if (!prefixMatch) {
+    return await proxyToPassG4f(request, env, pathname, search, user, cacheKey, ctx);
+  }
+  const serverId = prefixMatch[1];
+  const modelName = prefixMatch[2];
+  const server = await getServerById(env, serverId, user);
+  if (!server) {
+    return jsonResponse({
+      error: {
+        message: `No server found that supports model '${model}'`,
+        type: "model_not_found"
+      }
+    }, 404);
+  }
+  requestBody.model = modelName;
+  return handleProxyToServer(request, env, ctx, server, "/images/generations", cacheKey, user, pathname, null, rateCheck, requestBody);
+}
 // helper that reads usage files and returns a map of models used on a given server
 // with the total request count for each model
 var STATS_CACHE_TTL = 5 * 60 * 1e3;
@@ -4504,6 +4576,22 @@ async function proxyToPassG4f(request, env, pathname, search, user, cacheKey, ct
     }, 502);
   } finally {
     releasePassSlot();
+  }
+  if (response.status === 429) {
+    const retryAfter = response.headers.get("Retry-After");
+    return Response.json({
+      error: {
+        message: "Rate limit exceeded. Please retry later.",
+        type: "rate_limit_exceeded",
+        code: 429
+      }
+    }, {
+      status: 429,
+      headers: {
+        ...(retryAfter ? { "Retry-After": retryAfter } : {}),
+        ...getCorsHeaders(request)
+      }
+    });
   }
   const newResponse = sanitizePassProxyResponse(response);
   if (request.method === "GET" && response.ok) {

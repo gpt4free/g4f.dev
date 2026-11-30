@@ -327,9 +327,9 @@
 
   function tick() {
     if (document.hidden) return;
-    api("/v1/browsing/triggers/run-due", { method: "POST", body: "{}" }).catch(() => {});
+    // api("/v1/browsing/triggers/run-due", { method: "POST", body: "{}" }).catch(() => {});
     refreshFeeds();
-    pollNotifications();
+    // pollNotifications();
   }
 
   function addonButton(item) {
@@ -364,14 +364,14 @@
       order: 10,
       onClick: addFeed,
     },
-    {
-      id: "g4f-trigger-btn",
-      label: "Trigger from Prompt",
-      title: "Create a notification trigger from a prompt",
-      icon: "fa-solid fa-bolt",
-      order: 20,
-      onClick: addTrigger,
-    },
+    // {
+    //   id: "g4f-trigger-btn",
+    //   label: "Trigger from Prompt",
+    //   title: "Create a notification trigger from a prompt",
+    //   icon: "fa-solid fa-bolt",
+    //   order: 20,
+    //   onClick: addTrigger,
+    // },
   ];
 
   function injectAddonButtons() {
