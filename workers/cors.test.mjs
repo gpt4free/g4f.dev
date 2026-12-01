@@ -1,0 +1,92 @@
+// CORS regression tests for the API worker and the g4f.space router.
+//
+// Run with: node workers/cors.test.mjs
+
+import assert from "node:assert/strict";
+
+import worker from "./api-worker.js";
+import router from "./g4f-space-router.js";
+
+globalThis.caches = {
+  default: {
+    async match() { return undefined; },
+    async put() {}
+  }
+};
+
+globalThis.fetch = async () =>
+  new Response(JSON.stringify({ ok: true }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" }
+  });
+
+const ctx = { waitUntil() {} };
+
+async function call(handler, url, init = {}, env = {}) {
+  return handler.fetch(new Request(url, init), env, ctx);
+}
+
+// 1. Credentialed requests from the g4f.dev front end get their origin echoed.
+// A wildcard plus Allow-Credentials would be rejected by every browser.
+let response = await call(worker, "https://g4f.space/api/audio/models", {
+  headers: { Origin: "https://g4f.dev" }
+});
+assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://g4f.dev");
+assert.equal(response.headers.get("Access-Control-Allow-Credentials"), "true");
+assert.equal(response.headers.get("Vary"), "Origin");
+console.log("PASS: API worker echoes allowed origin with credentials");
+
+// 2. g4f.space subdomains (provider workers, sandbox apps) are first-party.
+response = await call(worker, "https://g4f.space/api/audio/models", {
+  headers: { Origin: "https://pollinations.g4f.space" }
+});
+assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://pollinations.g4f.space");
+assert.equal(response.headers.get("Access-Control-Allow-Credentials"), "true");
+
+// Untrusted origins get a non-credentialed wildcard instead of a broken
+// wildcard + Allow-Credentials combination.
+response = await call(worker, "https://g4f.space/api/audio/models", {
+  headers: { Origin: "https://evil.example" }
+});
+assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
+assert.equal(response.headers.get("Access-Control-Allow-Credentials"), null);
+console.log("PASS: first-party origins are echoed, unknown origins get a wildcard");
+
+// 3. Requests without an Origin still receive a permissive wildcard.
+response = await call(worker, "https://g4f.space/api/audio/models");
+assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
+assert.equal(response.headers.get("Access-Control-Allow-Credentials"), null);
+console.log("PASS: no-Origin requests get a wildcard without credentials");
+
+// 4. Preflight requests from g4f.dev are answered with the echoed origin.
+response = await call(worker, "https://g4f.space/v1/models", {
+  method: "OPTIONS",
+  headers: {
+    Origin: "https://g4f.dev",
+    "Access-Control-Request-Method": "GET",
+    "Access-Control-Request-Headers": "authorization,content-type"
+  }
+});
+assert.equal(response.status, 200);
+assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://g4f.dev");
+assert.equal(response.headers.get("Access-Control-Allow-Credentials"), "true");
+assert.match(response.headers.get("Access-Control-Allow-Headers"), /Authorization/);
+console.log("PASS: preflight from g4f.dev echoes the origin");
+
+// 5. Responses produced by the router itself (redirects that never reach a
+// worker module) still carry CORS headers.
+response = await call(router, "https://g4f.space/not-an-api-path", {
+  headers: { Origin: "https://g4f.dev" }
+});
+assert.equal(response.status, 301);
+assert.equal(response.headers.get("Location"), "https://g4f.dev/not-an-api-path");
+assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://g4f.dev");
+console.log("PASS: router redirects carry CORS headers");
+
+// 6. Router 404s for forbidden API paths also carry CORS headers.
+response = await call(router, "https://g4f.space/v1/secret.py", {
+  headers: { Origin: "https://g4f.dev" }
+});
+assert.equal(response.status, 404);
+assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://g4f.dev");
+console.log("PASS: router 404s carry CORS headers");

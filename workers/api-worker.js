@@ -95,9 +95,11 @@ var CACHE_HEADERS = {
   // 5 minutes
   NO_CACHE: "no-cache, no-store, must-revalidate"
 };
+// CORS methods/headers are shared by every response. The origin itself is
+// resolved per request by getCorsHeaders() below: echoing "*" together with
+// "Access-Control-Allow-Credentials: true" makes browsers reject credentialed
+// requests, which is what broke fetch() from https://g4f.dev to the API.
 var CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Credentials": "true",
   "Access-Control-Allow-Methods": "GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-API-Key, x-user, x-user-id, x-workspace-secret, x-ignored, x-secret, x-recognition-language, if-none-match",
   "Access-Control-Expose-Headers": "Content-Type, X-User-Id, X-User-Tier, X-Provider, X-Model, X-Server, X-Url, X-Usage-Total-Tokens, X-Stream, X-Ratelimit-Model-Factor, X-Ratelimit-Remaining-Requests, X-Ratelimit-Remaining-Tokens, X-Ratelimit-Limit-Requests, X-Ratelimit-Limit-Tokens, X-Usage-Prompt-Tokens, X-Pollen-Cost, X-Cake-Cost, X-Cake-Cost-Cents"
@@ -246,15 +248,6 @@ async function validateIncomingRequest(request, env, pathname) {
   }
   const problem = validateChatCompletionBody(body);
   return problem ? invalidRequestBodyError(problem.message, problem.param, 400) : null;
-}
-const ALLOWED_REDIRECT_HOSTNAMES = ["localhost", "127.0.0.1", "g4f.dev", "gpt4free.github.io"];
-function isValidRedirect(url) {
-    try {
-        const parsed = new URL(url);
-        return ALLOWED_REDIRECT_HOSTNAMES.includes(parsed.hostname) || parsed.hostname.endsWith(".g4f.space");
-    } catch (e) {
-        return false;
-    }
 }
 // ---- CORS proxy (/proxy/<target-url>) -------------------------------------
 // Browser clients fall back to this route for providers that do not send CORS
@@ -423,10 +416,9 @@ async function handleCorsProxy(request, env, ctx, pathname, rateCheck) {
       responseHeaders.append(key, value);
     }
   }
-  responseHeaders.set("Access-Control-Allow-Origin", "*");
-  responseHeaders.set("Access-Control-Allow-Methods", CORS_HEADERS["Access-Control-Allow-Methods"]);
-  responseHeaders.set("Access-Control-Allow-Headers", CORS_HEADERS["Access-Control-Allow-Headers"]);
-  responseHeaders.set("Access-Control-Expose-Headers", CORS_HEADERS["Access-Control-Expose-Headers"]);
+  for (const [key, value] of Object.entries(getCorsHeaders(request))) {
+    responseHeaders.set(key, value);
+  }
   const proxied = new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -653,22 +645,56 @@ function makeProviderRequest(targetUrl, init, request) {
   }
   return new Request(targetUrl, { ...init, headers });
 }
+// Origins allowed to make credentialed cross-origin requests. g4f.dev (and its
+// subdomains) is the static front end; *.g4f.space covers the sandbox apps and
+// provider workers. Only these get an echoed origin + Allow-Credentials.
+function isAllowedCorsOrigin(origin) {
+  if (!origin) return false;
+  try {
+    const parsed = new URL(origin);
+    const host = parsed.hostname.toLowerCase();
+    const isLocal = host === "localhost" || host === "127.0.0.1"
+      || host === "0.0.0.0" || host === "::1" || host.endsWith(".g4f.local");
+    // Plain HTTP is only acceptable on loopback/sandbox hosts.
+    if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLocal)) {
+      return false;
+    }
+    return isLocal
+      || host === "g4f.dev" || host.endsWith(".g4f.dev")
+      || host === "g4f.space" || host.endsWith(".g4f.space")
+      || host === "gpt4free.github.io" || host.endsWith(".gpt4free.github.io");
+  } catch (e) {
+    return false;
+  }
+}
 function getCorsHeaders(request) {
-    if (!isValidRedirect(request.headers.get("Origin"))) {
-        return CORS_HEADERS;
-    }
+  const origin = request?.headers?.get("Origin");
+  if (origin && isAllowedCorsOrigin(origin)) {
     return {
-        ...CORS_HEADERS,
-        "Access-Control-Allow-Origin": request.headers.get("Origin")
-    }
+      ...CORS_HEADERS,
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Credentials": "true",
+      // Cached responses are keyed without the Origin; make sure shared
+      // caches do not serve a header echoed for a different origin.
+      "Vary": "Origin"
+    };
+  }
+  // Public, non-credentialed access. Do not pair "*" with
+  // Allow-Credentials: browsers reject that combination outright.
+  return {
+    ...CORS_HEADERS,
+    "Access-Control-Allow-Origin": "*"
+  };
+}
+function currentCorsHeaders() {
+  return currentRequestContext?.request
+    ? getCorsHeaders(currentRequestContext.request)
+    : { "Access-Control-Allow-Origin": "*" };
 }
 var EXTRA_HEADERS = {
   "HTTP-Referer": "https://g4f.dev",
   "X-OpenRouter-Title": "GPT4Free (g4f.dev)",
   "X-OpenRouter-Categories": "cli-agent,cloud-agent,roleplay,general-chat",
-};
-var ACCESS_CONTROL_ALLOW_ORIGIN = {
-  "Access-Control-Allow-Origin": "*"
 };
 // Concurrency queue for pass.g4f.space requests.
 // Limits simultaneous in-flight requests to PASS_MAX_CONCURRENT,
@@ -955,11 +981,11 @@ async function safe(request, env, ctx) {
     if (pathname == "/api/audio/models") {
       return Response.json({ data: [{ id: "gpt-audio", audio: true }, ...GPT_AUDIO_VOICES.map((voice) => {
         return { id: voice, audio: true };
-      })] }, { headers: ACCESS_CONTROL_ALLOW_ORIGIN });
+      })] }, { headers: getCorsHeaders(request) });
     }
     if (pathname == "/map") {
       waitForProviders ? await waitForProviders() : null;
-      return Response.json(URL_MAP, { headers: ACCESS_CONTROL_ALLOW_ORIGIN });
+      return Response.json(URL_MAP, { headers: getCorsHeaders(request) });
     }
     if (pathname.startsWith("/srv_")) {
       pathname = "/custom" + pathname;
@@ -1341,7 +1367,9 @@ var custom_worker_default = {
     try {
       const response = await safe(request, env, ctx);
       const newResponse = new Response(response.body, response);
-      for (const [key, value] of Object.entries(ACCESS_CONTROL_ALLOW_ORIGIN)) {
+      // Resolve CORS last so cached responses and handler-specific headers get
+      // the same per-origin treatment instead of a hard-coded "*".
+      for (const [key, value] of Object.entries(getCorsHeaders(request))) {
         newResponse.headers.set(key, value);
       }
       return newResponse;
@@ -1351,7 +1379,7 @@ var custom_worker_default = {
         status: 500,
         headers: {
           "Content-Type": "application/json",
-          ...ACCESS_CONTROL_ALLOW_ORIGIN
+          ...getCorsHeaders(request)
         }
       });
     }
@@ -2053,7 +2081,7 @@ async function handleModels(request, env, ctx, serverId, user, server, cacheKey,
     })
     data.data.sort((a, b) => (b.requests || 0) - (a.requests || 0));
     const newResponse = Response.json(data, response);
-    for (const [key, value] of Object.entries(ACCESS_CONTROL_ALLOW_ORIGIN)) {
+    for (const [key, value] of Object.entries(getCorsHeaders(request))) {
       newResponse.headers.set(key, value);
     }
     newResponse.headers.set("X-Server", serverId);
@@ -4540,7 +4568,7 @@ function jsonResponse(data, status = 200, headers = {}) {
     status,
     headers: {
       "Content-Type": "application/json",
-      ...ACCESS_CONTROL_ALLOW_ORIGIN,
+      ...currentCorsHeaders(),
       ...headers
     }
   });
@@ -4781,14 +4809,16 @@ function buildPassProxyHeaders(request, user, pathname, env) {
   }
   return headers;
 }
-function sanitizePassProxyResponse(response) {
+function sanitizePassProxyResponse(response, request) {
   // Keep the upstream status/headers, then drop the connection- and
   // encoding-specific ones that no longer describe the re-streamed body.
   // Building from `response` (instead of a copied Headers object) preserves
   // multi-value headers such as Set-Cookie.
   const newResponse = new Response(response.body, response);
   for (const name of PASS_PROXY_DROP_RESPONSE_HEADERS) newResponse.headers.delete(name);
-  newResponse.headers.set("Access-Control-Allow-Origin", "*");
+  for (const [key, value] of Object.entries(getCorsHeaders(request))) {
+    newResponse.headers.set(key, value);
+  }
   return newResponse;
 }
 async function proxyToPassG4f(request, env, pathname, search, user, cacheKey, ctx) {
@@ -4858,7 +4888,7 @@ async function proxyToPassG4f(request, env, pathname, search, user, cacheKey, ct
       }
     });
   }
-  const newResponse = sanitizePassProxyResponse(response);
+  const newResponse = sanitizePassProxyResponse(response, request);
   if (request.method === "GET" && response.ok) {
     ctx.waitUntil(setCachedResponse(request, newResponse.clone(), CACHE_HEADERS.SHORT, cacheKey, ctx));
   }
@@ -4866,5 +4896,6 @@ async function proxyToPassG4f(request, env, pathname, search, user, cacheKey, ct
 }
 export {
   custom_worker_default as default,
-  filterProviderAllowedModels
+  filterProviderAllowedModels,
+  getCorsHeaders
 };

@@ -23,9 +23,10 @@
  * - API_KEY_SALT: Salt for generating API keys
  */
 
+// The origin is resolved per request by getCorsHeaders(): echoing "*" together
+// with "Access-Control-Allow-Credentials: true" makes browsers reject
+// credentialed requests from g4f.dev and other first-party pages.
 const CORS_HEADERS = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Credentials": "true",
     "Access-Control-Allow-Methods": "GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization, X-User-Id, X-API-Key, x-workspace-secret, x-raw-blob",
     "Access-Control-Expose-Headers": "Content-Type, X-User-Id, Retry-After, X-User-Tier"
@@ -272,14 +273,40 @@ function REVOKE_BY_KEY_RESULT_HTML(status, message) {
 </html>`;
 }
 
+function isAllowedCorsOrigin(origin) {
+    if (!origin) return false;
+    try {
+        const parsed = new URL(origin);
+        const host = parsed.hostname.toLowerCase();
+        const isLocal = host === "localhost" || host === "127.0.0.1"
+            || host === "0.0.0.0" || host === "::1" || host.endsWith(".g4f.local");
+        // Plain HTTP is only acceptable on loopback/sandbox hosts.
+        if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLocal)) {
+            return false;
+        }
+        return isLocal
+            || host === "g4f.dev" || host.endsWith(".g4f.dev")
+            || host === "g4f.space" || host.endsWith(".g4f.space")
+            || host === "gpt4free.github.io" || host.endsWith(".gpt4free.github.io");
+    } catch (e) {
+        return false;
+    }
+}
+
 function getCorsHeaders(request) {
-    if (!isValidRedirect(request.headers.get("Origin"))) {
-        return CORS_HEADERS;
+    const origin = request?.headers?.get("Origin");
+    if (origin && isAllowedCorsOrigin(origin)) {
+        return {
+            ...CORS_HEADERS,
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Credentials": "true",
+            "Vary": "Origin"
+        };
     }
     return {
         ...CORS_HEADERS,
-        "Access-Control-Allow-Origin": request.headers.get("Origin")
-    }
+        "Access-Control-Allow-Origin": "*"
+    };
 }
 
 function isValidRedirect(url) {

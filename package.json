@@ -23,7 +23,7 @@
     "dist/js/model.js"
   ],
   "scripts": {
-    "test": "node --test scripts/build-locales.test.mjs scripts/chat-performance.test.mjs scripts/chat-tools.test.mjs workers/auth-lookup.test.mjs workers/auth-passkey.test.mjs workers/challenge-worker.test.mjs workers/gemini-worker.test.mjs workers/poe-free-models.test.mjs workers/airforce-free-models.test.mjs workers/cake-challenge-route.test.mjs workers/request-validation.test.mjs",
+    "test": "node --test scripts/build-locales.test.mjs scripts/chat-performance.test.mjs scripts/chat-tools.test.mjs workers/auth-lookup.test.mjs workers/auth-passkey.test.mjs workers/challenge-worker.test.mjs workers/gemini-worker.test.mjs workers/poe-free-models.test.mjs workers/airforce-free-models.test.mjs workers/cake-challenge-route.test.mjs workers/request-validation.test.mjs workers/cors.test.mjs",
     "restore:translations": "node scripts/restore-translations-blob.mjs",
     "test:locales": "node --test scripts/build-locales.test.mjs",
     "check:js": "node scripts/check-js.mjs",

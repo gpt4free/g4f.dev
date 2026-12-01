@@ -38,7 +38,7 @@
 // previously triggered the "Asset too large" error from Wrangler's automatic
 // static-site detection.
 
-import apiWorker from "./api-worker.js";
+import apiWorker, { getCorsHeaders } from "./api-worker.js";
 import authWorker from "./auth-worker.js";
 import puterWorker from "./puter-worker.js";
 import pollinationsWorker from "./pollinations.js";
@@ -123,7 +123,7 @@ function isForbiddenPath(pathname) {
     || ["/robots.txt", "/sitemap.xml"].includes(pathname)
 }
 
-function notFoundResponse() {
+function notFoundResponse(request) {
   return Response.json({
     error: {
       message: "Not Found",
@@ -131,7 +131,21 @@ function notFoundResponse() {
     }
   }, {
     status: 404,
-    headers: { "Cache-Control": "no-store" }
+    headers: {
+      "Cache-Control": "no-store",
+      ...getCorsHeaders(request)
+    }
+  });
+}
+
+function redirectResponse(request, location) {
+  return new Response(null, {
+    status: 301,
+    headers: {
+      "Location": location,
+      "Cache-Control": "no-store",
+      ...getCorsHeaders(request)
+    }
   });
 }
 
@@ -264,9 +278,14 @@ function versionResponse(env, version) {
   });
 }
 
-function withVersion(response, version) {
+function withVersion(request, response, version) {
   const wrapped = new Response(response.body, response);
   wrapped.headers.set("X-G4F-Worker", `router/${version}`);
+  // Apply CORS at the router boundary too: paths handled here (redirects,
+  // 404s, /country-ip, /api/headers) never reach a worker that would add it.
+  for (const [key, value] of Object.entries(getCorsHeaders(request))) {
+    wrapped.headers.set(key, value);
+  }
   return wrapped;
 }
 
@@ -280,16 +299,16 @@ export default {
         function plain(headers) {
           return Object.fromEntries(headers.entries ? headers.entries() : Object.entries(headers));
         }
-        return withVersion(Response.json({...plain(request.headers), cf: plain(request.cf)}, {headers: {"Cache-Control": "no-store"}}), version);
+        return withVersion(request, Response.json({...plain(request.headers), cf: plain(request.cf)}, {headers: {"Cache-Control": "no-store"}}), version);
     }
     if (pathname === "/country-ip") {
-        return withVersion(Response.json({country: request.cf.country, colo: request.cf.colo}, {headers: {"Cache-Control": "no-store"}}), version);
+        return withVersion(request, Response.json({country: request.cf.country, colo: request.cf.colo}, {headers: {"Cache-Control": "no-store"}}), version);
     }
     if ((host === "g4f.space" && !isG4fSpaceApiPath(pathname)) || isForbiddenPath(pathname)) {
       if (isApiPath(pathname)) {
-        return withVersion(notFoundResponse(), version);
+        return withVersion(request, notFoundResponse(request), version);
       }
-      return Response.redirect(`https://g4f.dev${pathname}`, 301);
+      return withVersion(request, redirectResponse(request, `https://g4f.dev${pathname}`), version);
     }
     if (url.pathname === "/api/version" || url.pathname === "/version") {
       return versionResponse(apiEnv(env), version);
@@ -299,24 +318,24 @@ export default {
       const provider = providerForUrl(url);
       const worker = provider && (PROVIDER_WORKERS[provider.name] || (provider.name === "community" ? pollinationsWorker : null));
       if (worker) {
-        return withVersion(await worker.fetch(directProviderRequest(request, provider), apiEnv(env), ctx), version);
+        return withVersion(request, await worker.fetch(directProviderRequest(request, provider), apiEnv(env), ctx), version);
       }
       return loopResponse();
     }
     if (isCakeRequest(url)) {
-      return withVersion(await cakeWorker.fetch(request, env, ctx), version);
+      return withVersion(request, await cakeWorker.fetch(request, env, ctx), version);
     }
     if (isChallengeRequest(url)) {
-      return withVersion(await challengeWorker.fetch(request, challengeEnv(env), ctx), version);
+      return withVersion(request, await challengeWorker.fetch(request, challengeEnv(env), ctx), version);
     }
     if (isAuthRequest(url)) {
-      return withVersion(await authWorker.fetch(authRequest(request), env, ctx), version);
+      return withVersion(request, await authWorker.fetch(authRequest(request), env, ctx), version);
     }
     const provider = PROVIDERS.find((entry) => entry.hosts.has(host));
     if (provider && !MAIN_HOSTS.has(host)) {
-      return withVersion(await apiWorker.fetch(rewriteSubdomain(request, provider), apiEnv(env), ctx), version);
+      return withVersion(request, await apiWorker.fetch(rewriteSubdomain(request, provider), apiEnv(env), ctx), version);
     }
-    return withVersion(await apiWorker.fetch(request, apiEnv(env), ctx), version);
+    return withVersion(request, await apiWorker.fetch(request, apiEnv(env), ctx), version);
   },
 
   async scheduled(event, env, ctx) {
