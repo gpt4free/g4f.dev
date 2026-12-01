@@ -78,6 +78,8 @@ database_id = "d48cfe96-5452-4995-aa2d-58c0ec60045f"
 # Environment variables (secrets should be set via wrangler secret put)
 [vars]
 API_KEY_SALT = ""  # Set via: wrangler secret put API_KEY_SALT
+# Max accepted request body in bytes for API-worker routes (10 MiB by default).
+MAX_BODY_SIZE = "10485760"
 # Canonical provider worker endpoints used for aggregated /v1 routing.
 # Override these only if you deploy the provider workers under different
 # hostnames. They must not point back at this worker to avoid recursion.

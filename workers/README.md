@@ -160,6 +160,22 @@ Airforce (`https://api.airforce/v1`) listings keep only `tier: "free"` models.
 A saved `base_url` ending in `/v1/models` is normalized to `/v1` for both so
 the worker does not request `/v1/models/models`.
 
+### Request validation
+
+All chat-completion routes (`/v1/chat/completions`, `/chat/completions`,
+`/api/<provider>/.../chat/completions`, `/custom/<id>/chat/completions`) are
+validated before authentication, caching or any upstream call. `messages` must
+be an array of objects with `role` and `content`; malformed shapes such as
+`{"0":"role","1":"content"}` are rejected with an OpenAI-style
+`invalid_request_error` (HTTP 400) naming the offending field instead of
+returning an opaque `Upstream 400: Bad Request`. `model`, `stream`,
+`temperature`, `top_p`, `max_tokens`, `n` and `tools` are type-checked too.
+
+Request bodies are capped at 10 MiB by default. Set the `MAX_BODY_SIZE` worker
+variable (bytes) to change the limit; bodies over the limit receive HTTP 413.
+The limit is checked via `Content-Length` and the actual body size. The
+`/proxy/*` route keeps its own separate 10 MiB JSON limit.
+
 ### CORS proxy
 
 The API worker also exposes a CORS proxy for browser clients that need to call

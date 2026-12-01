@@ -74,6 +74,9 @@ database_id = "d48cfe96-5452-4995-aa2d-58c0ec60045f"
 
 [vars]
 API_KEY_SALT = ""  # Set via: npx wrangler secret put API_KEY_SALT
+# Max accepted request body in bytes for API-worker routes (10 MiB by default).
+# Raising this only helps if the client/proxy also allows larger uploads.
+MAX_BODY_SIZE = "10485760"
 # Canonical provider worker endpoints used for aggregated /v1 routing. They
 # resolve back to this Worker's router on the provider subdomains.
 PUTER_WORKER_URL = "https://puter.g4f.space"

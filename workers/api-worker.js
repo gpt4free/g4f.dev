@@ -102,6 +102,151 @@ var CORS_HEADERS = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-API-Key, x-user, x-user-id, x-workspace-secret, x-ignored, x-secret, x-recognition-language, if-none-match",
   "Access-Control-Expose-Headers": "Content-Type, X-User-Id, X-User-Tier, X-Provider, X-Model, X-Server, X-Url, X-Usage-Total-Tokens, X-Stream, X-Ratelimit-Model-Factor, X-Ratelimit-Remaining-Requests, X-Ratelimit-Remaining-Tokens, X-Ratelimit-Limit-Requests, X-Ratelimit-Limit-Tokens, X-Usage-Prompt-Tokens, X-Pollen-Cost, X-Cake-Cost, X-Cake-Cost-Cents"
 };
+// ---- Incoming request validation ------------------------------------------
+// Malformed chat payloads (for example a message serialized as {"0":"role",
+// "1":"content"} instead of {"role":...,"content":...}) used to reach the
+// provider and come back as an opaque "Upstream 400: Bad Request". Validate
+// them here so callers get an OpenAI-style 400 with the offending field, and
+// cap request bodies before they are parsed or proxied.
+var API_MAX_BODY_SIZE = 10 * 1024 * 1024;
+function getMaxRequestBodySize(env) {
+  const configured = Number(env && (env.MAX_BODY_SIZE ?? env.API_MAX_BODY_SIZE));
+  return Number.isFinite(configured) && configured > 0 ? configured : API_MAX_BODY_SIZE;
+}
+function isChatCompletionsPath(pathname) {
+  return /\/chat\/completions\/?$/.test(String(pathname || ""));
+}
+function invalidRequestBodyError(message, param = "body", status = 400) {
+  return jsonResponse({
+    error: {
+      message,
+      type: "invalid_request_error",
+      param
+    }
+  }, status);
+}
+function isFiniteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value);
+}
+// Returns { message, param } for the first problem found, or null when valid.
+function validateChatCompletionBody(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { message: "Request body must be a JSON object.", param: "body" };
+  }
+  const messages = body.messages;
+  if (!Array.isArray(messages)) {
+    const numericKeys = messages && typeof messages === "object"
+      ? Object.keys(messages).filter((key) => /^\d+$/.test(key))
+      : [];
+    if (numericKeys.length) {
+      return {
+        message: "`messages` must be an array of message objects, not an object with numeric keys (got keys: " + numericKeys.join(", ") + ").",
+        param: "messages"
+      };
+    }
+    return { message: "`messages` must be an array of message objects.", param: "messages" };
+  }
+  if (!messages.length) {
+    return { message: "`messages` must contain at least one message.", param: "messages" };
+  }
+  for (let i = 0; i < messages.length; i++) {
+    const message = messages[i];
+    const field = `messages[${i}]`;
+    if (!message || typeof message !== "object" || Array.isArray(message)) {
+      return { message: `${field} must be an object with "role" and "content".`, param: field };
+    }
+    const numericKeys = Object.keys(message).filter((key) => /^\d+$/.test(key));
+    if (!("role" in message) && numericKeys.length) {
+      return {
+        message: `${field} uses numeric keys (${numericKeys.join(", ")}) instead of "role" and "content". Pass messages as an array of objects, e.g. [{"role":"user","content":"..."}].`,
+        param: field
+      };
+    }
+    if (typeof message.role !== "string" || !message.role.trim()) {
+      return { message: `${field}.role must be a non-empty string.`, param: `${field}.role` };
+    }
+    const hasContent = Object.prototype.hasOwnProperty.call(message, "content");
+    if (!hasContent && !("tool_calls" in message) && !("function_call" in message)) {
+      return { message: `${field}.content is required.`, param: `${field}.content` };
+    }
+    if (hasContent && message.content !== null && typeof message.content !== "string" && !Array.isArray(message.content)) {
+      return {
+        message: `${field}.content must be a string, an array of content parts, or null.`,
+        param: `${field}.content`
+      };
+    }
+    if (Array.isArray(message.content)) {
+      for (let j = 0; j < message.content.length; j++) {
+        const part = message.content[j];
+        if (!part || typeof part !== "object" || Array.isArray(part) || typeof part.type !== "string" || !part.type) {
+          return {
+            message: `${field}.content[${j}] must be an object with a string "type".`,
+            param: `${field}.content[${j}].type`
+          };
+        }
+      }
+    }
+    if ("tool_calls" in message && !Array.isArray(message.tool_calls)) {
+      return { message: `${field}.tool_calls must be an array.`, param: `${field}.tool_calls` };
+    }
+    if (message.role === "tool" && (typeof message.tool_call_id !== "string" || !message.tool_call_id)) {
+      return { message: `${field}.tool_call_id must be a non-empty string for tool messages.`, param: `${field}.tool_call_id` };
+    }
+  }
+  if ("model" in body && (typeof body.model !== "string" || !body.model.trim())) {
+    return { message: "`model` must be a non-empty string when provided.", param: "model" };
+  }
+  if ("stream" in body && body.stream !== null && typeof body.stream !== "boolean") {
+    return { message: "`stream` must be a boolean.", param: "stream" };
+  }
+  if ("temperature" in body && body.temperature !== null &&
+      (!isFiniteNumber(body.temperature) || body.temperature < 0 || body.temperature > 2)) {
+    return { message: "`temperature` must be a number between 0 and 2.", param: "temperature" };
+  }
+  if ("top_p" in body && body.top_p !== null &&
+      (!isFiniteNumber(body.top_p) || body.top_p < 0 || body.top_p > 1)) {
+    return { message: "`top_p` must be a number between 0 and 1.", param: "top_p" };
+  }
+  for (const key of ["max_tokens", "max_completion_tokens", "n"]) {
+    if (key in body && body[key] !== null && (!Number.isInteger(body[key]) || body[key] < 1)) {
+      return { message: `\`${key}\` must be a positive integer.`, param: key };
+    }
+  }
+  if ("tools" in body && body.tools !== null && !Array.isArray(body.tools)) {
+    return { message: "`tools` must be an array when provided.", param: "tools" };
+  }
+  return null;
+}
+// Checks body size for every request that carries a body, and parses/validates
+// chat-completion payloads. Uses a clone so the original stream is untouched.
+async function validateIncomingRequest(request, env, pathname) {
+  if (["GET", "HEAD", "OPTIONS"].includes(request.method) || isProxyPath(pathname)) {
+    return null; // /proxy has its own JSON-only 10 MiB check
+  }
+  const maxSize = getMaxRequestBodySize(env);
+  const tooLarge = () => invalidRequestBodyError(
+    `Request body too large (max ${maxSize} bytes).`, "body", 413
+  );
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > maxSize) return tooLarge();
+  let bytes;
+  try {
+    bytes = await request.clone().arrayBuffer();
+  } catch (e) {
+    return invalidRequestBodyError("Could not read request body.", "body", 400);
+  }
+  if (bytes.byteLength > maxSize) return tooLarge();
+  if (!isChatCompletionsPath(pathname)) return null;
+  if (!bytes.byteLength) return invalidRequestBodyError("Request body is required.", "body", 400);
+  let body;
+  try {
+    body = JSON.parse(new TextDecoder().decode(bytes));
+  } catch (e) {
+    return invalidRequestBodyError("Invalid JSON body.", "body", 400);
+  }
+  const problem = validateChatCompletionBody(body);
+  return problem ? invalidRequestBodyError(problem.message, problem.param, 400) : null;
+}
 const ALLOWED_REDIRECT_HOSTNAMES = ["localhost", "127.0.0.1", "g4f.dev", "gpt4free.github.io"];
 function isValidRedirect(url) {
     try {
@@ -803,6 +948,10 @@ async function safe(request, env, ctx) {
     if (request.method === "OPTIONS") {
       return new Response(null, { headers: getCorsHeaders(request) });
     }
+    // Reject oversized bodies and malformed chat payloads before auth, rate
+    // limits, caching, or any upstream provider call.
+    const validationResponse = await validateIncomingRequest(request, env, pathname);
+    if (validationResponse) return validationResponse;
     if (pathname == "/api/audio/models") {
       return Response.json({ data: [{ id: "gpt-audio", audio: true }, ...GPT_AUDIO_VOICES.map((voice) => {
         return { id: voice, audio: true };
@@ -1937,7 +2086,11 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
   let logs = {};
   if (request.method === "POST") {
     if (!requestBody) {
-      requestBody = await request.clone().json();
+      try {
+        requestBody = await request.clone().json();
+      } catch (e) {
+        return invalidRequestBodyError("Invalid JSON body.", "body", 400);
+      }
     }
     requestModel = requestBody.model;
     request._g4fModel = requestModel;
@@ -4060,7 +4213,7 @@ async function handleV1ChatCompletions(request, env, ctx, pathname, user, cacheK
   try {
     requestBody = await request.clone().json();
   } catch (e) {
-    requestBody = {}
+    return invalidRequestBodyError("Invalid JSON body.", "body", 400);
   }
 
   // Repeated requests for an unknown model are served from the error cache
@@ -4352,6 +4505,9 @@ var UNLOGGED_ERROR_TYPES = new Set([
   // v1 endpoints reject user-provided keys with a static 403; this fires on
   // every misconfigured client request and previously flooded /api/errors.
   "authentication_error",
+  // Schema-invalid chat bodies and oversized bodies are pure caller errors;
+  // logging them would let anyone flood /api/errors without hitting a provider.
+  "invalid_request_error",
   // Malformed / blocked /proxy targets are caller errors and would otherwise
   // let anyone flood the error log with requests.
   "proxy_error"
