@@ -278,7 +278,10 @@ export default {
     const pathname = url.pathname;
     const version = getWorkerVersion();
     if (pathname === "/headers") {
-        return withVersion(Response.json({...Object.fromEntries(request.headers.entries())}, {headers: {"Cache-Control": "no-store"}}), version);
+        function plain(headers) {
+          return {...Object.fromEntries(headers.entries())};
+        }
+        return withVersion(Response.json({...plain(request.headers), cf: plain(request.cf)}), version);
     }
     if (pathname === "/country-ip") {
         return withVersion(Response.json({country: request.cf.country, colo: request.cf.colo}, {headers: {"Cache-Control": "no-store"}}), version);
