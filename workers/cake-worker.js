@@ -1085,20 +1085,42 @@ async function handleUsers(request, env, ctx) {
 
     // The old cakes:today_ips index was a global hot key; list user_index
     // entries directly and overlay anything still waiting in the write buffer.
+    // Bound the scan to avoid Cloudflare subrequest/resource limits on large
+    // deployments. Entries beyond the cap are omitted rather than failing the
+    // whole request.
+    const MAX_USER_INDEX_KEYS = 2000;
+    const USER_INDEX_BATCH_SIZE = 25;
     let cursor;
-    do {
-        const listArgs = { prefix: "cakes:user_index:" };
-        if (cursor) listArgs.cursor = cursor;
-        const listed = await env.CAKE_KV.list(listArgs);
-        const pageEntries = await Promise.all(
-            listed.keys.map((key) => env.CAKE_KV.get(key.name).then((raw) => ({ raw })))
-        );
-        for (const { raw } of pageEntries) {
-            pushUserEntry(raw);
-        }
-        for (const key of listed.keys) seenKeys.add(key.name);
-        cursor = listed.list_complete ? null : listed.cursor;
-    } while (cursor);
+    let scannedKeys = 0;
+    let truncated = false;
+    try {
+        do {
+            const listArgs = { prefix: "cakes:user_index:", limit: 1000 };
+            if (cursor) listArgs.cursor = cursor;
+            const listed = await env.CAKE_KV.list(listArgs);
+            const keys = listed.keys || [];
+            for (let i = 0; i < keys.length; i += USER_INDEX_BATCH_SIZE) {
+                const batch = keys.slice(i, i + USER_INDEX_BATCH_SIZE);
+                const pageEntries = await Promise.all(
+                    batch.map((key) => env.CAKE_KV.get(key.name).then((raw) => ({ key: key.name, raw })).catch(() => ({ key: key.name, raw: null })))
+                );
+                for (const { key, raw } of pageEntries) {
+                    seenKeys.add(key);
+                    pushUserEntry(raw);
+                }
+                scannedKeys += batch.length;
+                if (scannedKeys >= MAX_USER_INDEX_KEYS) {
+                    truncated = true;
+                    break;
+                }
+            }
+            if (truncated) break;
+            cursor = listed.list_complete ? null : listed.cursor;
+        } while (cursor);
+    } catch (err) {
+        console.error("cake/users: KV scan failed", err);
+        truncated = true;
+    }
 
     for (const [key, entry] of kvBufferState(env).buffer) {
         if (!key.startsWith("cakes:user_index:") || seenKeys.has(key)) continue;
@@ -1112,6 +1134,7 @@ async function handleUsers(request, env, ctx) {
         day: today,
         count: users.length,
         users,
+        ...(truncated ? { truncated: true, scanned_keys: scannedKeys } : {}),
     };
     usersCache = { payload, day: today, expires: Date.now() + USERS_CACHE_TTL_MS };
     const response = json(payload, 200, USERS_CACHE_HEADERS, request);
