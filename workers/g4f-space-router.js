@@ -90,7 +90,6 @@ const G4F_SPACE_API_PATHS = [
   "/files",
   "/pa",
   "/proxy",
-  "/headers",
   "/cake",
   "/challenge",
   "/openapi.json"
@@ -277,9 +276,9 @@ export default {
     const host = url.hostname.toLowerCase();
     const pathname = url.pathname;
     const version = getWorkerVersion();
-    if (pathname === "/headers") {
+    if (pathname === "/api/headers") {
         function plain(headers) {
-          return {...Object.fromEntries(headers.entries())};
+          return Object.fromEntries(headers.entries ? headers.entries() : Object.entries(headers));
         }
         return withVersion(Response.json({...plain(request.headers), cf: plain(request.cf)}), version);
     }
