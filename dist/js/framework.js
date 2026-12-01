@@ -362,6 +362,9 @@ framework.translateElements = function (elements = null) {
         if (element.placeholder) {
             element.placeholder = framework.translate(element.placeholder, false);
         }
+        if (element.dataset && element.dataset.prompt) {
+            element.dataset.prompt = framework.translate(element.dataset.prompt, false);
+        }
         // Accessibility and tooltip attributes use getAttribute because they
         // have no matching DOM property.
         for (const attribute of ["aria-label", "aria-description", "aria-placeholder", "data-tooltip", "data-title"]) {
