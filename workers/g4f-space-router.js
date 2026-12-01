@@ -280,7 +280,7 @@ export default {
         function plain(headers) {
           return Object.fromEntries(headers.entries ? headers.entries() : Object.entries(headers));
         }
-        return withVersion(Response.json({...plain(request.headers), cf: plain(request.cf)}), version);
+        return withVersion(Response.json({...plain(request.headers), cf: plain(request.cf)}, {headers: {"Cache-Control": "no-store"}}), version);
     }
     if (pathname === "/country-ip") {
         return withVersion(Response.json({country: request.cf.country, colo: request.cf.colo}, {headers: {"Cache-Control": "no-store"}}), version);
