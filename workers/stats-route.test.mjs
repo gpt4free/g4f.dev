@@ -112,6 +112,14 @@ assert.equal(body.totals.error_count, 10);
 assert.equal(body.totals.success_rate, 0.9091);
 assert.equal(body.partial, false);
 
+// The short route is an alias for the existing API endpoint.
+response = await getStats("/stats?hours=3", env);
+assert.equal(response.status, 200);
+const aliasBody = await response.json();
+assert.equal(aliasBody.totals.requests, 100);
+assert.equal(aliasBody.totals.errors, 10);
+console.log("PASS: /stats aliases /api/stats");
+
 const serverA = body.servers.find((row) => row.server === "custom:srv_a");
 assert.deepEqual(
   { requests: serverA.requests, errors: serverA.errors, success_rate: serverA.success_rate },

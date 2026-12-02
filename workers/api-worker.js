@@ -1034,7 +1034,7 @@ async function safe(request, env, ctx) {
       // handled after authentication so the auth gate below applies
       return handleApiErrors(request, env, user);
     }
-    if (pathname === "/api/stats" && request.method === "GET") {
+    if ((pathname === "/api/stats" || pathname === "/stats") && request.method === "GET") {
       return handleApiStats(request, env, user, ctx);
     }
     if ((userProvidedKey || (user && user.pollinations?.api_key)) && pathname == "/api/pollinations/models") {

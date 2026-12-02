@@ -22,6 +22,10 @@ globalThis.caches = {
 };
 
 const ctx = { waitUntil() {} };
+const stats = await router.fetch(new Request("https://g4f.space/stats"), {}, ctx);
+assert.equal(stats.status, 503, "/stats should reach the API worker");
+console.log("Router mounts /stats on the API worker.");
+
 for (const path of ["/", "/version", "/apix", "/unknown/path"]) {
   const response = await router.fetch(new Request(`https://g4f.space${path}`), {}, ctx);
   assert.equal(response.status, 404, `${path} should not be routed to a worker`);

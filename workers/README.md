@@ -200,7 +200,7 @@ The JS client in `dist/js/` uses these paths through
 
 ### Success-rate statistics
 
-`GET /api/stats` (signed-in callers) aggregates `USAGE_DB.usage_logs` and
+`GET /api/stats` (also available as `GET /stats`; signed-in callers) aggregates `USAGE_DB.usage_logs` and
 `ERRORS_DB.error_logs` into per-server and per-model request counts, error
 counts, and success rates:
 

@@ -80,6 +80,7 @@ const CHALLENGE_HOSTS = new Set(["challenge.g4f.space"]);
 const G4F_SPACE_API_PATHS = [
   "/v1",
   "/api",
+  "/stats",
   "/custom",
   "/members",
   "/backend-api",
@@ -97,6 +98,7 @@ const G4F_SPACE_API_PATHS = [
 const G4F_API_PATHS = [
   "/v1",
   "/api",
+  "/stats",
   "/custom",
   "/backend-api",
   "/openapi.json"
