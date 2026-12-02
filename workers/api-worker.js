@@ -918,7 +918,16 @@ function getDefaultModel(s, messages = []) {
   if (defaultModel) {
     return defaultModel;
   }
-  if (s.allowed_models.length > 0 && !s.allowed_models[0].startsWith("bigcode/")) {
+  let lastNvidia = null;
+  for (const m of s.allowed_models) {
+    if (m.startsWith("nvidia/nemotron-")) {
+      lastNvidia = m;
+    }
+  }
+  if (lastNvidia) {
+    return lastNvidia;
+  }
+  if (s.allowed_models.length > 0) {
     return s.allowed_models[0];
   }
   return null;
@@ -983,7 +992,7 @@ async function safe(request, env, ctx) {
         return { id: voice, audio: true };
       })] }, { headers: getCorsHeaders(request) });
     }
-    if (pathname == "/map") {
+    if (pathname == "/api/map") {
       waitForProviders ? await waitForProviders() : null;
       return Response.json(URL_MAP, { headers: getCorsHeaders(request) });
     }
