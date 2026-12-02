@@ -283,8 +283,40 @@ function withVersion(request, response, version) {
   wrapped.headers.set("X-G4F-Worker", `router/${version}`);
   // Apply CORS at the router boundary too: paths handled here (redirects,
   // 404s, /country-ip, /api/headers) never reach a worker that would add it.
-  for (const [key, value] of Object.entries(getCorsHeaders(request))) {
+  const corsHeaders = getCorsHeaders(request);
+  for (const [key, value] of Object.entries(corsHeaders)) {
+    if (key === "Access-Control-Allow-Headers" || key === "Access-Control-Expose-Headers" || key === "Vary") {
+      // The auth worker allows headers (notably x-raw-blob) that the API
+      // worker's list did not always include. Merge instead of overwriting so
+      // the boundary can never narrow what an inner worker already allowed.
+      const existing = wrapped.headers.get(key);
+      if (existing) {
+        const merged = [
+          ...new Set(
+            `${existing},${value}`
+              .split(",")
+              .map((item) => item.trim())
+              .filter(Boolean)
+          )
+        ];
+        wrapped.headers.set(key, merged.join(", "));
+        continue;
+      }
+    }
     wrapped.headers.set(key, value);
+  }
+  // A browser request carries an Origin, so its response gets an
+  // origin-specific CORS header. Never let Cloudflare's edge cache reuse that
+  // response (or a wildcard one cached earlier) for a different Origin: the
+  // cached CORS headers would not match the caller and fetch() would fail.
+  // Internal cache writes happen before this wrapper and are unaffected.
+  const origin = request.headers.get("Origin");
+  const url = new URL(request.url);
+  if (origin && isG4fSpaceApiPath(url.pathname)) {
+    const cacheControl = wrapped.headers.get("Cache-Control") || "";
+    if (!/no-store|no-cache/i.test(cacheControl)) {
+      wrapped.headers.set("Cache-Control", "private, max-age=0, must-revalidate");
+    }
   }
   return wrapped;
 }

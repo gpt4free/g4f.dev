@@ -101,8 +101,12 @@ var CACHE_HEADERS = {
 // requests, which is what broke fetch() from https://g4f.dev to the API.
 var CORS_HEADERS = {
   "Access-Control-Allow-Methods": "GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-API-Key, x-user, x-user-id, x-workspace-secret, x-ignored, x-secret, x-recognition-language, if-none-match",
-  "Access-Control-Expose-Headers": "Content-Type, X-User-Id, X-User-Tier, X-Provider, X-Model, X-Server, X-Url, X-Usage-Total-Tokens, X-Stream, X-Ratelimit-Model-Factor, X-Ratelimit-Remaining-Requests, X-Ratelimit-Remaining-Tokens, X-Ratelimit-Limit-Requests, X-Ratelimit-Limit-Tokens, X-Usage-Prompt-Tokens, X-Pollen-Cost, X-Cake-Cost, X-Cake-Cost-Cents"
+  // x-raw-blob is used by the client-side encrypted secret store (auth worker)
+  // and is also sent to API routes. Keep this list a superset of the auth
+  // worker's headers: the router applies these at the boundary and would
+  // otherwise strip a header the inner worker had allowed.
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-User-Id, X-API-Key, x-user, x-user-id, x-workspace-secret, x-raw-blob, x-ignored, x-secret, x-recognition-language, x-session-id, x-request-id, if-none-match",
+  "Access-Control-Expose-Headers": "Content-Type, X-User-Id, X-User-Tier, X-Provider, X-Model, X-Server, X-Url, X-Usage-Total-Tokens, X-Stream, X-Ratelimit-Model-Factor, X-Ratelimit-Remaining-Requests, X-Ratelimit-Remaining-Tokens, X-Ratelimit-Limit-Requests, X-Ratelimit-Limit-Tokens, X-Usage-Prompt-Tokens, X-Pollen-Cost, X-Cake-Cost, X-Cake-Cost-Cents, X-Request-ID, Retry-After"
 };
 // ---- Incoming request validation ------------------------------------------
 // Malformed chat payloads (for example a message serialized as {"0":"role",
@@ -680,10 +684,13 @@ function getCorsHeaders(request) {
     };
   }
   // Public, non-credentialed access. Do not pair "*" with
-  // Allow-Credentials: browsers reject that combination outright.
+  // Allow-Credentials: browsers reject that combination outright. Vary is set
+  // on both branches so caches that honor it keep origin-specific variants
+  // separate from the wildcard response.
   return {
     ...CORS_HEADERS,
-    "Access-Control-Allow-Origin": "*"
+    "Access-Control-Allow-Origin": "*",
+    "Vary": "Origin"
   };
 }
 function currentCorsHeaders() {
@@ -1383,7 +1390,33 @@ var custom_worker_default = {
       // Resolve CORS last so cached responses and handler-specific headers get
       // the same per-origin treatment instead of a hard-coded "*".
       for (const [key, value] of Object.entries(getCorsHeaders(request))) {
+        if (key === "Vary") {
+          const existing = newResponse.headers.get("Vary");
+          if (existing) {
+            const merged = [
+              ...new Set(
+                `${existing},${value}`
+                  .split(",")
+                  .map((item) => item.trim())
+                  .filter(Boolean)
+              )
+            ];
+            newResponse.headers.set(key, merged.join(", "));
+            continue;
+          }
+        }
         newResponse.headers.set(key, value);
+      }
+      // Origin-specific CORS headers must not be reused from a shared edge
+      // cache for a different origin. Internal cache writes already happened
+      // before this wrapper, so marking the outgoing response private only
+      // disables CDN/browser caching, not the worker's own cache. Existing
+      // no-store/no-cache directives stay untouched.
+      if (request.headers.get("Origin")) {
+        const cacheControl = newResponse.headers.get("Cache-Control") || "";
+        if (!/no-store|no-cache/i.test(cacheControl)) {
+          newResponse.headers.set("Cache-Control", "private, max-age=0, must-revalidate");
+        }
       }
       return newResponse;
     } catch (error) {
@@ -4486,7 +4519,9 @@ async function handleV1Models(request, env, user) {
   // one account never leak into another account's /v1/models response
   if (modelsCache && modelsCache.userId === cacheUserId && now - modelsCacheTime < 60_000 * 60) {
     modelToServerCache = modelsCache.modelToServer || modelToServerCache;
-    return jsonResponse(modelsCache.payload);
+    // The model list can include private servers for the authenticated user,
+    // so it must never be stored by a shared/CDN cache.
+    return jsonResponse(modelsCache.payload, 200, { "Cache-Control": "no-store" });
   }
 
   let privateServers = [];
@@ -4528,7 +4563,7 @@ async function handleV1Models(request, env, user) {
   const payload = { data: result };
   modelsCache = { userId: cacheUserId, payload, modelToServer: { ...modelToServerCache } };
   modelsCacheTime = now;
-  return jsonResponse(payload);
+  return jsonResponse(payload, 200, { "Cache-Control": "no-store" });
 }
 // Module-level request context set at the start of each fetch. jsonResponse
 // reads this to persist any error response (status >= 400) to the KV error index.

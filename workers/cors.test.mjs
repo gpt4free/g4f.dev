@@ -15,7 +15,14 @@ globalThis.caches = {
 };
 
 globalThis.fetch = async () =>
-  new Response(JSON.stringify({ ok: true }), {
+  new Response(JSON.stringify({
+    ok: true,
+    providers: {},
+    autoProviders: {},
+    serverDefaultModels: {},
+    hiddenServers: {},
+    checkUrls: {}
+  }), {
     status: 200,
     headers: { "Content-Type": "application/json" }
   });
@@ -72,6 +79,47 @@ assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://g4f.d
 assert.equal(response.headers.get("Access-Control-Allow-Credentials"), "true");
 assert.match(response.headers.get("Access-Control-Allow-Headers"), /Authorization/);
 console.log("PASS: preflight from g4f.dev echoes the origin");
+
+// 4b. x-raw-blob is used by the encrypted secret store. The router applies
+// the API worker's CORS headers at its boundary, so both lists must allow it.
+response = await call(worker, "https://g4f.space/v1/models", {
+  method: "OPTIONS",
+  headers: {
+    Origin: "https://g4f.dev",
+    "Access-Control-Request-Method": "GET",
+    "Access-Control-Request-Headers": "x-raw-blob"
+  }
+});
+assert.match(response.headers.get("Access-Control-Allow-Headers"), /x-raw-blob/i);
+
+response = await call(router, "https://auth.g4f.space/v1/secret/conversations", {
+  method: "OPTIONS",
+  headers: {
+    Origin: "https://g4f.dev",
+    "Access-Control-Request-Method": "GET",
+    "Access-Control-Request-Headers": "x-raw-blob,x-workspace-secret,authorization"
+  }
+});
+assert.equal(response.status, 200);
+assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://g4f.dev");
+assert.match(response.headers.get("Access-Control-Allow-Headers"), /x-raw-blob/i);
+assert.match(response.headers.get("Access-Control-Allow-Headers"), /x-workspace-secret/i);
+console.log("PASS: secret-store preflight allows x-raw-blob through the router");
+
+// 4c. Responses that are not origin-specific still carry Vary: Origin so
+// caches keep the wildcard and echoed-origin variants apart.
+response = await call(worker, "https://g4f.space/api/audio/models");
+assert.equal(response.headers.get("Vary"), "Origin");
+console.log("PASS: wildcard responses include Vary: Origin");
+
+// 4d. The aggregated model list is user-specific and must not be cached by
+// a shared edge cache (a stale wildcard CORS response broke fetch()).
+response = await call(router, "https://g4f.space/v1/models", {
+  headers: { Origin: "https://g4f.dev" }
+});
+assert.equal(response.status, 200);
+assert.match(response.headers.get("Cache-Control") || "", /no-store|private/);
+console.log("PASS: /v1/models is not shared-cacheable");
 
 // 5. Responses produced by the router itself (redirects that never reach a
 // worker module) still carry CORS headers.

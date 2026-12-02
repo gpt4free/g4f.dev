@@ -305,7 +305,8 @@ function getCorsHeaders(request) {
     }
     return {
         ...CORS_HEADERS,
-        "Access-Control-Allow-Origin": "*"
+        "Access-Control-Allow-Origin": "*",
+        "Vary": "Origin"
     };
 }
 
@@ -6810,6 +6811,7 @@ const body = await request.json().catch(() => ({}));
         status: 200,
         headers: {
           "Content-Type": "application/octet-stream",
+          "Cache-Control": "no-store",
           ...getCorsHeaders(request),
         },
       });
