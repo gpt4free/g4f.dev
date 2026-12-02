@@ -887,6 +887,10 @@ const BLOCKED_USERS = [
   "11451499A", "xs886_", "XSis666",
 ];
 const GPT_AUDIO_VOICES = ["alloy", "echo", "fable", "onyx", "nova", "shimmer", "coral", "verse", "ballad", "ash", "sage", "marin", "cedar", "amuch", "dan", "elan", "breeze", "cove", "ember", "fathom", "glimmer", "harp", "juniper", "maple", "orbit", "vale"];
+function isG4FPass(baseUrl) {
+  const g4fRegex = /^https:\/\/[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.g4f\.space(?:\/.*)?$/;
+  return g4fRegex.test(baseUrl)
+}
 function getDefaultModel(s, messages = []) {
   if (s.default_model) {
     return s.default_model;
@@ -2030,7 +2034,7 @@ async function handleModels(request, env, ctx, serverId, user, server, cacheKey,
   if (apiKey && !userProvidedKey) {
     headers["X-G4F-Server-Key"] = "1";
   }
-  if (server.base_url.startsWith("https://pass.g4f.space/")) {
+  if (isG4FPass(server.base_url)) {
     headers["g4f-api-key"] = env.PASS_API_KEY;
   }
   try {
@@ -2444,7 +2448,7 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
   // No /chat/completions fallback for /quota or /health: a health check must
   // never consume a completion. Unmapped paths are proxied as-is and the
   // upstream 404 is returned to the caller.
-  if (targetUrl.startsWith("https://pass.g4f.space/") && !targetUrl.includes("/logs")) {
+  if (isG4FPass(targetUrl) && !targetUrl.includes("/logs")) {
     proxyHeaders["g4f-api-key"] = env.PASS_API_KEY;
   }
   const clientIP = getClientIP(request);
@@ -2489,7 +2493,7 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
         }
     }
     const firstMessage = requestBody ? requestBody.prompt || getFirstMessage(requestBody.messages) : null;
-    const isPassG4f = targetUrl.startsWith("https://pass.g4f.space/");
+    const isPassG4f = isG4FPass(targetUrl);
     if (isPassG4f) await acquirePassSlot();
     let response;
     try {
@@ -3415,7 +3419,7 @@ async function getServerByLabel(env, label, user = null) {
       }
       return server;
     } else {
-      return null; // { id: "core", base_url: `https://pass.g4f.space/api/${label}`, allowed_models: []};
+      return null;
     }
   }
   return null;
@@ -3487,7 +3491,7 @@ async function isOnline(env, baseUrl, apiKeysStr, model) {
           "Content-Type": "application/json",
           "Accept": "application/json",
           ...apiKey ? {"Authorization": `Bearer ${apiKey}`} : {},
-          ...baseUrl.startsWith("https://pass.g4f.space/") ? {"g4f-api-key": env.PASS_API_KEY} : {}
+          ...isG4FPass(baseUrl) ? {"g4f-api-key": env.PASS_API_KEY} : {}
         }
       });
       clearTimeout(timeout);
@@ -3569,7 +3573,7 @@ async function validateServerUncached(env, baseUrl, apiKeysStr) {
   if (apiKey) {
     headers["Authorization"] = `Bearer ${apiKey}`;
   }
-  if (baseUrl.startsWith("https://pass.g4f.space/")) {
+  if (isG4FPass(baseUrl)) {
     headers["g4f-api-key"] = env.PASS_API_KEY;
   }
   const modelsEndpoints = [
