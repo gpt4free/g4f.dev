@@ -428,6 +428,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                     : undefined;
 
                 // Handle chat completion (existing logic)
+                const reasoningEffort = window.getReasoningEffort?.() || "";
                 const body = {
                     model: selectedModel,
                     messages,
@@ -436,7 +437,10 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                     ...(searchButton?.classList.contains("active") ? { web_search: true } : {}),
                     ...(mcpTools && mcpTools.length > 0 ? { tools: mcpTools, tool_choice: "auto" } : {}),
                     ...(conversation.data ? { conversation: conversation.data[provider] } : {}),
-                    ...getExtraBody(provider)
+                    ...getExtraBody(provider),
+                    // The chat-tools choice is the current turn's explicit
+                    // setting, so it overrides a saved provider-form value.
+                    ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {})
                 };
                 const response = await window.client.chat.completions.create(body);
 
@@ -619,6 +623,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
         const mcpTools = mcpClient && mcpClient.selectedTools.length > 0 
             ? mcpClient.getSelectedToolsForAPI() 
             : undefined;
+        const reasoningEffort = window.getReasoningEffort?.() || "";
         const result = await api("conversation", {
             id: message_id,
             conversation_id: window.conversation_id,
@@ -636,7 +641,10 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
             ignored: ignored,
             aspect_ratio: aspectRatio,
             ...(mcpTools && mcpTools.length > 0 ? { tools: mcpTools, tool_choice: "auto" } : {}),
-            ...extraBody
+            ...extraBody,
+            // The chat-tools choice is the current turn's explicit setting,
+            // so it overrides a saved provider-form value.
+            ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {})
         }, Object.values(image_storage), message_id, finish_message);
         if (result && result.ok === false
             && [429, 500, 502, 503, 504].includes(result.status)

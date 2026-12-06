@@ -254,6 +254,20 @@ console.log("PASS: auth host serves the members page first-party");
 
   const keyCache = await env.MEMBERS_KV.get("api_key:hash-key-1", { type: "json" });
   assert.equal(keyCache.tier, "pro");
+
+  // The public tier-upgrade feed exposes the upgrade for the Discord bot.
+  const upgradesResp = await authWorker.fetch(
+    new Request("https://auth.g4f.space/members/api/recent-upgrades"),
+    env,
+    ctx
+  );
+  assert.equal(upgradesResp.status, 200);
+  const upgradesJson = await upgradesResp.json();
+  assert.equal(upgradesJson.upgrades.length, 1);
+  assert.equal(upgradesJson.upgrades[0].user_id, created.id);
+  assert.equal(upgradesJson.upgrades[0].previous_tier, "free");
+  assert.equal(upgradesJson.upgrades[0].tier, "pro");
+  assert.equal(upgradesJson.upgrades[0].source, "pro");
 }
 console.log("PASS: pro upgrade webhook upgrades user, updates API key cache, and survives cron");
 
@@ -401,6 +415,13 @@ console.log("PASS: pro status and verify fallback upgrade user from approved Git
       const saved = await (await baseEnv.MEMBERS_BUCKET.get(`users/${id}.json`)).json();
       assert.equal(saved.tier, "free", `User ${id} should be upgraded to free across paginated runs`);
     }
+
+    const upgradeIndex = JSON.parse(await baseEnv.MEMBERS_KV.get("recent_tier_upgrades_index"));
+    assert.equal(upgradeIndex.upgrades.length, 12, "every scheduled upgrade should be recorded");
+    assert.ok(
+      upgradeIndex.upgrades.every((u) => u.previous_tier === "new" && u.tier === "free"),
+      "scheduled upgrades should expose the old and new tier"
+    );
   } finally {
     globalThis.fetch = prevFetch;
   }

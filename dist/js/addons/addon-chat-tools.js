@@ -28,6 +28,15 @@
 
 const SEARCH_STORAGE_KEY = "webSearch";
 const CODING_STORAGE_KEY = "codingMode";
+const REASONING_STORAGE_KEY = "reasoningEffort";
+const REASONING_VALUES = new Set(["", "none", "low", "medium", "high", "x-high"]);
+const REASONING_LABELS = {
+    none: "None",
+    low: "Low",
+    medium: "Medium",
+    high: "High",
+    "x-high": "Extra high",
+};
 
 function storage() {
     return window.appStorage || window.localStorage;
@@ -48,6 +57,49 @@ function writeFlag(key, enabled) {
         // Storage can be unavailable in private browsing; the in-memory
         // class state still works for the current session.
     }
+}
+
+function readValue(key) {
+    try {
+        return storage().getItem(key);
+    } catch (e) {
+        return null;
+    }
+}
+
+function writeValue(key, value) {
+    try {
+        if (value) {
+            storage().setItem(key, value);
+        } else {
+            storage().removeItem(key);
+        }
+    } catch (e) {
+        // Storage can be unavailable in private browsing.
+    }
+}
+
+function normalizeReasoningEffort(value) {
+    const normalized = String(value || "").trim().toLowerCase();
+    return REASONING_VALUES.has(normalized) ? normalized : "";
+}
+
+function readReasoningEffort() {
+    return normalizeReasoningEffort(readValue(REASONING_STORAGE_KEY));
+}
+
+function writeReasoningEffort(value) {
+    writeValue(REASONING_STORAGE_KEY, normalizeReasoningEffort(value));
+}
+
+function currentReasoningEffort() {
+    const select = document.getElementById("chat-tools-reasoning-effort")
+        || document.getElementById("reasoningEffort");
+    return select ? normalizeReasoningEffort(select.value) : readReasoningEffort();
+}
+
+function reasoningEffortLabel(value) {
+    return translate(REASONING_LABELS[value] || "Default");
 }
 
 function translate(text) {
@@ -85,13 +137,20 @@ function refreshToolsUI() {
     const badge = document.getElementById("chat-tools-badge");
     const searchOn = !!document.getElementById("search")?.classList.contains("active");
     const codingOn = !!document.getElementById("coding-mode")?.classList.contains("active");
-    const count = (searchOn ? 1 : 0) + (codingOn ? 1 : 0);
+    const reasoningEffort = currentReasoningEffort();
+    const count = (searchOn ? 1 : 0) + (codingOn ? 1 : 0) + (reasoningEffort ? 1 : 0);
 
     if (trigger) {
+        const parts = [];
+        if (searchOn) parts.push(translate("web search"));
+        if (codingOn) parts.push(translate("coding mode"));
+        if (reasoningEffort) {
+            parts.push(`${reasoningEffortLabel(reasoningEffort)} ${translate("reasoning effort")}`);
+        }
         trigger.classList.toggle("active", count > 0);
         trigger.title = count > 0
-            ? `Chat tools: ${searchOn ? "web search" : ""}${searchOn && codingOn ? ", " : ""}${codingOn ? "coding mode" : ""}`
-            : "Chat tools";
+            ? `${translate("Chat tools")}: ${parts.join(", ")}`
+            : translate("Chat tools");
     }
     if (badge) {
         badge.textContent = String(count);
@@ -99,7 +158,7 @@ function refreshToolsUI() {
     }
     document.body.classList.toggle("coding-mode", codingOn);
     window.dispatchEvent(new CustomEvent("chat-tools-change", {
-        detail: { webSearch: searchOn, codingMode: codingOn }
+        detail: { webSearch: searchOn, codingMode: codingOn, reasoningEffort }
     }));
 }
 
@@ -117,6 +176,16 @@ function applyCoding(enabled, persist = true) {
     refreshToolsUI();
 }
 
+function applyReasoningEffort(value, persist = true) {
+    const normalized = normalizeReasoningEffort(value);
+    for (const id of ["chat-tools-reasoning-effort", "reasoningEffort"]) {
+        const select = document.getElementById(id);
+        if (select) select.value = normalized;
+    }
+    if (persist) writeReasoningEffort(normalized);
+    refreshToolsUI();
+}
+
 function refreshMcpSummary() {
     const state = document.getElementById("chat-tools-mcp-state");
     if (!state) return;
@@ -131,19 +200,24 @@ function initChatTools() {
     const menu = document.getElementById("chat-tools-menu");
     const searchToggle = document.getElementById("search");
     const codingToggle = document.getElementById("coding-mode");
+    const reasoningSelect = document.getElementById("chat-tools-reasoning-effort");
+    const settingsReasoningSelect = document.getElementById("reasoningEffort");
     const field = trigger?.closest(".chat-tools-field") || menu?.parentElement || null;
 
-    if (!searchToggle && !codingToggle) {
+    if (!searchToggle && !codingToggle && !reasoningSelect && !settingsReasoningSelect) {
         return;
     }
     if (searchToggle?.dataset.chatToolsBound === "true") {
         return;
     }
     if (searchToggle) searchToggle.dataset.chatToolsBound = "true";
+    if (reasoningSelect) reasoningSelect.dataset.chatToolsBound = "true";
 
-    // Restore the previous session. Both tools default to off.
+    // Restore the previous session. Both tools default to off and the
+    // reasoning effort defaults to the provider's own default.
     applySearch(readFlag(SEARCH_STORAGE_KEY), false);
     applyCoding(readFlag(CODING_STORAGE_KEY), false);
+    applyReasoningEffort(readReasoningEffort(), false);
     refreshMcpSummary();
 
     searchToggle?.addEventListener("click", (event) => {
@@ -155,6 +229,10 @@ function initChatTools() {
         event.preventDefault();
         applyCoding(!codingToggle.classList.contains("active"));
     });
+
+    for (const select of [reasoningSelect, settingsReasoningSelect]) {
+        select?.addEventListener("change", () => applyReasoningEffort(select.value));
+    }
 
     if (trigger && menu) {
         const menuItems = () => Array.from(
@@ -228,6 +306,8 @@ function initChatTools() {
 
 window.setWebSearchEnabled = (enabled) => applySearch(!!enabled);
 window.setCodingModeEnabled = (enabled) => applyCoding(!!enabled);
+window.setReasoningEffort = (value) => applyReasoningEffort(value);
+window.getReasoningEffort = () => currentReasoningEffort();
 window.isCodingMode = () => {
     const toggle = document.getElementById("coding-mode");
     return toggle ? toggle.classList.contains("active") : readFlag(CODING_STORAGE_KEY);
@@ -235,6 +315,7 @@ window.isCodingMode = () => {
 window.getChatToolsState = () => ({
     webSearch: !!document.getElementById("search")?.classList.contains("active"),
     codingMode: window.isCodingMode(),
+    reasoningEffort: currentReasoningEffort(),
 });
 window.initChatTools = initChatTools;
 
@@ -248,6 +329,8 @@ export default {
     initChatTools,
     setWebSearchEnabled: window.setWebSearchEnabled,
     setCodingModeEnabled: window.setCodingModeEnabled,
+    setReasoningEffort: window.setReasoningEffort,
+    getReasoningEffort: window.getReasoningEffort,
     isCodingMode: window.isCodingMode,
     getChatToolsState: window.getChatToolsState,
 };

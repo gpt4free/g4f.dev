@@ -416,6 +416,17 @@
                       <input type="checkbox" id="aiFeatures" />
                       <label for="aiFeatures" class="toogle" title="Enable providing Follow Ups and Title Generation"></label>
                   </div>
+                  <div class="field row box">
+                      <label for="reasoningEffort" class="label">Reasoning Effort</label>
+                      <select id="reasoningEffort" data-storage-key="reasoningEffort" title="How much the model reasons before answering">
+                          <option value="">Default</option>
+                          <option value="none">None</option>
+                          <option value="low">Low</option>
+                          <option value="medium">Medium</option>
+                          <option value="high">High</option>
+                          <option value="x-high">Extra high</option>
+                      </select>
+                  </div>
                   <div class="field">
                       <span class="label">Disable Conversation History</span>
                       <input type="checkbox" id="history" />
@@ -858,6 +869,21 @@ Render audio URLs as HTML: &lt;audio controls src=&quot;http://example/audio.mp3
                                 </span>
                                 <span class="chat-tools-item-state">Off</span>
                             </button>
+                            <div class="chat-tools-row">
+                                <i class="fa-solid fa-brain" aria-hidden="true"></i>
+                                <span class="chat-tools-item-body">
+                                    <label class="chat-tools-item-label" for="chat-tools-reasoning-effort" data-translate="true">Reasoning effort</label>
+                                    <small class="chat-tools-item-desc" data-translate="true">How hard the model thinks</small>
+                                </span>
+                                <select id="chat-tools-reasoning-effort" class="chat-tools-select" aria-label="Reasoning effort" title="How much the model reasons before answering">
+                                    <option value="" data-translate="true">Default</option>
+                                    <option value="none" data-translate="true">None</option>
+                                    <option value="low" data-translate="true">Low</option>
+                                    <option value="medium" data-translate="true">Medium</option>
+                                    <option value="high" data-translate="true">High</option>
+                                    <option value="x-high" data-translate="true">Extra high</option>
+                                </select>
+                            </div>
                             <button id="chat-tools-manage" class="chat-tools-item" type="button" role="menuitem"
                                 title="Choose the MCP tools the model may call">
                                 <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i>

@@ -259,9 +259,17 @@ class Client {
           if (this._models && this._models.length > 0) {
             return this._models.map((model) => convertModel(model, { defaultModel: this.defaultModel, useModelName: this.useModelName }));
           }
+          // A GET does not need Content-Type. Sending it forces a CORS
+          // preflight for every model list request; dropping it lets anonymous
+          // requests stay "simple" and avoids the extra OPTIONS round trip
+          // (Cloudflare's rate limiter counts preflights too).
+          const listHeaders = { ...this.extraHeaders };
+          for (const key of Object.keys(listHeaders)) {
+            if (key.toLowerCase() === 'content-type') delete listHeaders[key];
+          }
           const response = await this._fetchWithFallback(this._route(this.modelsEndpoint.replace('{model}', 'auto')), {
             method: 'GET',
-            headers: this.extraHeaders,
+            headers: listHeaders,
             signal: this.modelsSignal?.signal
           });
           delete this.modelsSignal;

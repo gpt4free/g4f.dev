@@ -747,6 +747,13 @@ var USER_TIER_LIMITS = {
             } else if (pathname === "/members/api/recent-users") {
                 const gated = await gateUnauthenticatedRequest(request, env, "recent_users", 30, 60 * 1000);
                 if (gated) return gated;
+            } else if (
+                pathname === "/members/api/recent-upgrades" ||
+                pathname === "/members/api/recent-tier-upgrades" ||
+                pathname === "/members/api/tier-upgrades"
+            ) {
+                const gated = await gateUnauthenticatedRequest(request, env, "recent_upgrades", 30, 60 * 1000);
+                if (gated) return gated;
             } else if (pathname.startsWith("/members/api/auth/passkey/")) {
                 // Passkey login has no session, so apply the same per-IP gate
                 // used by other unauthenticated endpoints.
@@ -893,6 +900,16 @@ var USER_TIER_LIMITS = {
             // only public fields: username, provider, tier, created_at, avatar).
             if (pathname === "/members/api/recent-users") {
                 return handleGetRecentUsers(request, env);
+            }
+
+            // Public recent tier-upgrade feed (used by the Discord live feed
+            // bot). Returns tier increases recorded by the worker, newest first.
+            if (
+                pathname === "/members/api/recent-upgrades" ||
+                pathname === "/members/api/recent-tier-upgrades" ||
+                pathname === "/members/api/tier-upgrades"
+            ) {
+                return handleGetRecentTierUpgrades(request, env);
             }
   
             // Usage statistics endpoints
@@ -1045,6 +1062,7 @@ var USER_TIER_LIMITS = {
             let errorCount = 0;
             let deletedCount = 0;
             let unusedCount = 0;
+            const tierUpgrades = [];
             
             if (listResult && Array.isArray(listResult.objects)) {
                 for (const object of listResult.objects) {
@@ -1111,12 +1129,26 @@ var USER_TIER_LIMITS = {
                             
                             console.log(`Updated user ${user.username} (${user.provider}): ${oldTier} -> ${newTier}`);
                             updatedCount++;
+
+                            if (isTierUpgrade(oldTier, newTier)) {
+                                tierUpgrades.push({
+                                    user,
+                                    previousTier: oldTier,
+                                    tier: newTier,
+                                    upgraded_at: user.updated_at,
+                                    source: "scheduled"
+                                });
+                            }
                         }
                     } catch (userError) {
                         console.error(`Error processing user ${object.key}:`, userError);
                         errorCount++;
                     }
                 }
+            }
+
+            if (tierUpgrades.length) {
+                await recordTierUpgrades(env, tierUpgrades);
             }
 
             if (env.MEMBERS_KV) {
@@ -3119,6 +3151,13 @@ ${buttonsHtml}
     user.updated_at = user.discord_joined_at;
     await saveUser(env, user);
 
+    if (upgraded) {
+      await recordTierUpgrade(env, user, previousTier, user.tier, {
+        upgraded_at: user.discord_joined_at,
+        source: "discord"
+      });
+    }
+
     return jsonResponse({
       verified: true,
       joined: true,
@@ -3256,6 +3295,14 @@ ${buttonsHtml}
     user.updated_at = now;
 
     await saveUser(env, user);
+
+    if (upgraded) {
+      await recordTierUpgrade(env, user, previousTier, user.tier, {
+        upgraded_at: now,
+        source: "pro"
+      });
+    }
+
     return { upgraded, previousTier, user };
   }
 
@@ -3419,8 +3466,18 @@ ${buttonsHtml}
     try {
       const resp = await fetch(issuesUrl, { headers });
       if (!resp.ok) {
+        let detail = "";
+        try {
+          const errBody = await resp.json();
+          if (errBody && typeof errBody.message === "string") {
+            detail = errBody.message;
+          }
+        } catch {
+          // Ignore parse errors from non-JSON GitHub error responses.
+        }
         return jsonResponse({
           error: `GitHub API returned ${resp.status}`,
+          ...(detail ? { detail } : {}),
           github_connected: true,
           github_username: githubUsername
         }, 502, getCorsHeaders(request));
@@ -3958,6 +4015,27 @@ ${buttonsHtml}
   const RECENT_USERS_INDEX_KEY = "recent_users_index";
   const RECENT_USERS_INDEX_MAX = 100;
 
+  // Newest-first index of tier upgrades, maintained whenever a member moves
+  // to a higher tier (scheduled age upgrade, Discord verification, Pro grant).
+  const RECENT_UPGRADES_INDEX_KEY = "recent_tier_upgrades_index";
+  const RECENT_UPGRADES_INDEX_MAX = 100;
+  const TIER_RANK = {
+    anonymous: 0,
+    new: 1,
+    free: 2,
+    sponsor: 3,
+    pro: 4,
+    admin: 5
+  };
+
+  function isTierUpgrade(previousTier, tier) {
+    if (!tier || previousTier === tier) return false;
+    const previousRank = TIER_RANK[previousTier];
+    const nextRank = TIER_RANK[tier];
+    if (previousRank === undefined || nextRank === undefined) return false;
+    return nextRank > previousRank;
+  }
+
   async function readRecentUserIndex(env) {
     try {
       const cached = await env.MEMBERS_KV.get(RECENT_USERS_INDEX_KEY, { type: "json" });
@@ -3981,6 +4059,76 @@ ${buttonsHtml}
     await env.MEMBERS_KV.put(RECENT_USERS_INDEX_KEY, JSON.stringify({ users: merged }), {
       expirationTtl: 30 * 24 * 60 * 60
     });
+  }
+
+  async function readRecentUpgradeIndex(env) {
+    try {
+      const cached = await env.MEMBERS_KV.get(RECENT_UPGRADES_INDEX_KEY, { type: "json" });
+      if (cached && Array.isArray(cached.upgrades)) return cached.upgrades;
+    } catch (e) { /* no index yet */ }
+    return [];
+  }
+
+  /**
+   * Record one or more tier upgrades in the public recent-upgrades feed.
+   *
+   * The index is read and written once per batch so scheduled tier updates
+   * stay within Cloudflare's per-invocation request budget.
+   */
+  async function recordTierUpgrades(env, upgrades) {
+    if (!env.MEMBERS_KV || !Array.isArray(upgrades) || !upgrades.length) return;
+    const entries = [];
+    for (const upgrade of upgrades) {
+      if (!upgrade || !upgrade.user || !isTierUpgrade(upgrade.previousTier, upgrade.tier)) {
+        continue;
+      }
+      const user = upgrade.user;
+      const upgradedAt = upgrade.upgraded_at || new Date().toISOString();
+      const entry = {
+        event_id: `${user.id}:${upgradedAt}`,
+        user_id: user.id,
+        username: user.username || null,
+        provider: user.provider || null,
+        previous_tier: upgrade.previousTier || null,
+        tier: upgrade.tier,
+        upgraded_at: upgradedAt,
+        avatar: user.avatar || null
+      };
+      if (upgrade.source) entry.source = upgrade.source;
+      entries.push(entry);
+    }
+    if (!entries.length) return;
+
+    try {
+      const existing = await readRecentUpgradeIndex(env);
+      const eventIds = new Set(entries.map((entry) => entry.event_id));
+      const merged = [
+        ...entries,
+        ...existing.filter((entry) => entry && !eventIds.has(entry.event_id))
+      ].slice(0, RECENT_UPGRADES_INDEX_MAX);
+      merged.sort((a, b) => {
+        const ta = a && a.upgraded_at ? new Date(a.upgraded_at).getTime() : 0;
+        const tb = b && b.upgraded_at ? new Date(b.upgraded_at).getTime() : 0;
+        return tb - ta;
+      });
+      await env.MEMBERS_KV.put(
+        RECENT_UPGRADES_INDEX_KEY,
+        JSON.stringify({ upgrades: merged }),
+        { expirationTtl: 30 * 24 * 60 * 60 }
+      );
+    } catch (e) {
+      console.error("Failed to record tier upgrade:", e);
+    }
+  }
+
+  async function recordTierUpgrade(env, user, previousTier, tier, metadata = {}) {
+    await recordTierUpgrades(env, [{
+      user,
+      previousTier,
+      tier,
+      upgraded_at: metadata.upgraded_at,
+      source: metadata.source
+    }]);
   }
 
   async function refreshRecentUsersCache(env, limit) {
@@ -4073,6 +4221,21 @@ ${buttonsHtml}
 
     return jsonResponse(payload, 200, {
       "Cache-Control": "public, max-age=60",
+      ...getCorsHeaders(request)
+    });
+  }
+
+  async function handleGetRecentTierUpgrades(request, env) {
+    const url = new URL(request.url);
+    const limit = Math.min(parseInt(url.searchParams.get("limit") || "20", 10) || 20, 100);
+
+    if (!env.MEMBERS_KV) {
+      return jsonResponse({ upgrades: [] }, 200, getCorsHeaders(request));
+    }
+
+    const upgrades = await readRecentUpgradeIndex(env);
+    return jsonResponse({ upgrades: upgrades.slice(0, limit) }, 200, {
+      "Cache-Control": "public, max-age=30",
       ...getCorsHeaders(request)
     });
   }

@@ -1604,6 +1604,31 @@ form input:checked+label:after {
     opacity: 0.75;
 }
 
+.chat-tools-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 10px;
+    border-radius: 8px;
+    color: var(--colour-3);
+}
+
+.chat-tools-row > i {
+    width: 18px;
+    text-align: center;
+    color: var(--colour-2);
+}
+
+.chat-tools-row .chat-tools-select {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 92px;
+    margin: 0;
+    padding: 5px 8px;
+    font-size: 12px;
+}
+
 .chat-buttons .chat-tools-item {
     display: flex;
     align-items: center;

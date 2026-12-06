@@ -128,6 +128,21 @@ npx wrangler secret put WEBAUTHN_ORIGINS    # default: https://auth.g4f.space,ht
 The RP ID must be a registrable suffix of every allowed origin. For local
 development use `WEBAUTHN_RP_ID=localhost` and an `http://localhost` origin.
 
+### Public feeds
+
+The auth worker exposes two unauthenticated, per-IP-gated feeds used by the
+g4f Discord live feed:
+
+| Endpoint | Auth | Purpose |
+| --- | --- | --- |
+| `GET /members/api/recent-users` | none | Most recently created members (username, provider, tier, avatar) |
+| `GET /members/api/recent-upgrades` | none | Newest-first member tier upgrades (old tier → new tier, trigger) |
+
+`recent-upgrades` is backed by the `recent_tier_upgrades_index` KV entry. The
+worker appends to it when the scheduled tier update promotes an account, when
+Discord verification unlocks the Free tier, and when an approved Pro request
+is applied. `recent-tier-upgrades` and `tier-upgrades` are accepted aliases.
+
 ```bash
 curl https://g4f.space/api/ollama/models
 curl https://g4f.space/api/puter/models

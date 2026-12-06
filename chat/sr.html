@@ -197,6 +197,17 @@
                       <input type="checkbox" id="countTokens" checked aria-checked="true" />
                       <label for="countTokens" class="toogle" title="Enable word and estimated token counting"></label>
                   </div>
+                  <div class="field box">
+                      <label for="reasoningEffort" class="label">Reasoning Effort</label>
+                      <select id="reasoningEffort" data-storage-key="reasoningEffort" title="How much the model reasons before answering">
+                          <option value="">Default</option>
+                          <option value="none">None</option>
+                          <option value="low">Low</option>
+                          <option value="medium">Medium</option>
+                          <option value="high">High</option>
+                          <option value="x-high">Extra high</option>
+                      </select>
+                  </div>
                   <div class="field">
                       <span class="label">Automatic Orientation (16:9 or 9:16)</span>
                       <input type="checkbox" id="automaticOrientation" checked aria-checked="true" />

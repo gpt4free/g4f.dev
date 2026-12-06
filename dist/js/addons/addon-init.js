@@ -1863,6 +1863,10 @@ async function handleToolCalls(toolCalls, messages, model, provider, message_id,
         const toolRequest = selectedTools.length
             ? { tools: selectedTools, tool_choice: "auto" }
             : {};
+        const reasoningEffort = window.getReasoningEffort?.() || "";
+        if (reasoningEffort) {
+            toolRequest.reasoning_effort = reasoningEffort;
+        }
 
         // Make another API call with tool results
         controller_storage[message_id] = new AbortController();

@@ -29,6 +29,20 @@ test("chat exposes a tools menu with web search and coding mode", () => {
     assert.match(screenReaderChat, /id="coding-mode"/);
 });
 
+test("chat exposes a reasoning effort control in tools and settings", () => {
+    assert.match(chat, /id="chat-tools-reasoning-effort"/);
+    assert.match(chat, /id="reasoningEffort"/);
+    assert.match(screenReaderChat, /id="reasoningEffort"/);
+    assert.match(toolsAddon, /REASONING_STORAGE_KEY\s*=\s*"reasoningEffort"/);
+    assert.match(toolsAddon, /window\.getReasoningEffort/);
+    assert.match(toolsAddon, /chat-tools-reasoning-effort/);
+});
+
+test("reasoning effort is sent with chat and tool requests", () => {
+    assert.match(askGpt, /reasoning_effort:\s*reasoningEffort/);
+    assert.match(initAddon, /toolRequest\.reasoning_effort\s*=\s*reasoningEffort/);
+});
+
 test("the MCP tools entry opens Advanced settings", () => {
     assert.match(toolsAddon, /chat-tools-manage/);
     assert.match(toolsAddon, /data-tab="advanced"/);
@@ -80,6 +94,8 @@ test("tool continuations can request and run another tool", () => {
 test("chat tools menu has base and modern styles", () => {
     assert.match(style, /\.chat-tools-menu\s*\{/);
     assert.match(style, /\.chat-tools-item\s*\{/);
+    assert.match(style, /\.chat-tools-row\s*\{/);
+    assert.match(style, /\.chat-tools-select\s*\{/);
     assert.match(modernStyle, /\.chat-tools-menu\s*\{/);
     assert.match(modernStyle, /body\.coding-mode \.input-area/);
 });

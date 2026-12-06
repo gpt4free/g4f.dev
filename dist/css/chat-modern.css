@@ -1346,6 +1346,20 @@ body.white .chat-buttons #model-search {
     color: var(--text-3);
 }
 
+.chat-tools-row {
+    color: var(--text-2);
+}
+
+.chat-tools-row > i {
+    color: var(--text-3);
+}
+
+.chat-tools-row .chat-tools-select {
+    background-color: var(--surface-2);
+    border-color: var(--border-strong);
+    color: var(--text-1);
+}
+
 .chat-tools-item.active > i {
     color: var(--accent);
 }
