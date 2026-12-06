@@ -155,6 +155,7 @@ function validateChatCompletionBody(body) {
   if (!messages.length) {
     return { message: "`messages` must contain at least one message.", param: "messages" };
   }
+  let pendingToolCallIds = null;
   for (let i = 0; i < messages.length; i++) {
     const message = messages[i];
     const field = `messages[${i}]`;
@@ -197,6 +198,30 @@ function validateChatCompletionBody(body) {
     }
     if (message.role === "tool" && (typeof message.tool_call_id !== "string" || !message.tool_call_id)) {
       return { message: `${field}.tool_call_id must be a non-empty string for tool messages.`, param: `${field}.tool_call_id` };
+    }
+    if (message.role === "assistant" && Array.isArray(message.tool_calls) && message.tool_calls.length) {
+      pendingToolCallIds = new Set();
+      for (let j = 0; j < message.tool_calls.length; j++) {
+        const toolCall = message.tool_calls[j];
+        if (!toolCall || typeof toolCall !== "object" || Array.isArray(toolCall) ||
+            typeof toolCall.id !== "string" || !toolCall.id) {
+          return {
+            message: `${field}.tool_calls[${j}].id must be a non-empty string.`,
+            param: `${field}.tool_calls[${j}].id`
+          };
+        }
+        pendingToolCallIds.add(toolCall.id);
+      }
+    } else if (message.role === "tool") {
+      if (!pendingToolCallIds || !pendingToolCallIds.has(message.tool_call_id)) {
+        return {
+          message: `${field} must respond to a tool call from the immediately preceding assistant tool_calls message.`,
+          param: `${field}.tool_call_id`
+        };
+      }
+      pendingToolCallIds.delete(message.tool_call_id);
+    } else {
+      pendingToolCallIds = null;
     }
   }
   if ("model" in body && (typeof body.model !== "string" || !body.model.trim())) {
@@ -533,6 +558,24 @@ function inferProviderWorkerName(server) {
 function getProviderWorker(env, server) {
   const name = inferProviderWorkerName(server);
   return name && env.PROVIDER_WORKERS ? env.PROVIDER_WORKERS[name] : null;
+}
+function isPromptCacheUnsupportedProvider(server, targetUrl) {
+  const provider = [
+    server?.label,
+    server?.id,
+    server?.provider_worker,
+    inferProviderWorkerName(server)
+  ].filter(Boolean).join(" ").toLowerCase();
+  if (provider.includes("gemini") || provider.includes("groq")) return true;
+  try {
+    const url = new URL(targetUrl);
+    const hostname = url.hostname.toLowerCase();
+    return GEMINI_HOSTS.has(hostname) ||
+      hostname === "api.groq.com" ||
+      url.pathname.toLowerCase().includes("/api/groq/");
+  } catch {
+    return false;
+  }
 }
 function filterProviderAllowedModels(server, models, rawModels) {
   if (!Array.isArray(models) || models.length === 0) return models || [];
@@ -2493,6 +2536,9 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
     if (chatUrls.includes(subPath)) {
       fetchOptions.method = "POST";
       const testBody = {...requestBody};
+      if (isPromptCacheUnsupportedProvider(server, targetUrl)) {
+        delete testBody.prompt_cache_key;
+      }
       if (!testBody.messages) {
         testBody.messages = [{ "role": "user", "content": "Hi" }];
         testBody.max_tokens = 1;
@@ -2510,7 +2556,12 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
       }
       fetchOptions.body = JSON.stringify(testBody);
     } else if (request.method === "POST") {
-      fetchOptions.body = requestBody ? JSON.stringify(requestBody) : await request.text();
+      let outboundBody = requestBody;
+      if (outboundBody && isPromptCacheUnsupportedProvider(server, targetUrl)) {
+        outboundBody = { ...outboundBody };
+        delete outboundBody.prompt_cache_key;
+      }
+      fetchOptions.body = outboundBody ? JSON.stringify(outboundBody) : await request.text();
     }
     if (// !(request.headers.get("cache-control") || "").includes("no-cache") &&
           !userProvidedKey
@@ -2607,14 +2658,32 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
         colo: request.cf?.colo
       };
       ctx.waitUntil(response.clone().text().then((body) => {
-        let upstreamMessage = body.trim().substring(0, 900);
+        let upstreamMessage = body.trim();
+        let errorCode = null;
+        let errorMessage = null;
+        try {
+          let parsedMessage = JSON.parse(upstreamMessage);
+          parsedMessage = Array.isArray(parsedMessage) ? parsedMessage.pop() : parsedMessage;
+          const upstreamError = parsedMessage.error || {};
+          upstreamMessage = upstreamError.message || upstreamMessage;
+          errorCode = upstreamError.type || upstreamError.status || upstreamError.code || null;
+          errorMessage = upstreamError.message || null;
+        } catch (e) {
+          console.error("Failed to truncate upstream message:", e);
+        }
         if (response.status === 400 && firstMessage) {
           const requestBodyCopy = {...requestBody}
-          requestBodyCopy.messages = requestBodyCopy.messages?.map(m => ({ ...Object.keys(m) }));
+          if (requestBodyCopy.messages) {
+            requestBodyCopy.messages = requestBodyCopy.messages.map(m => ({...m, content: m.content && Array.isArray(m.content) ? m.content.map(c => JSON.stringify(c).substring(0, 100)) : m.content?.substring(0, 100)}));
+          }
           upstreamMessage = `Bad Request: ${upstreamMessage} with ${JSON.stringify(requestBodyCopy)}`;
         }
         const message = `Upstream ${response.status}${upstreamMessage ? `: ${upstreamMessage}` : ""}`;
-        return persistErrorToKv(env, new Error(message), errorContext);
+        const enrichedContext = {
+          ...errorContext,
+          context: { ...errorContext.context, error_code: errorCode, error_message: errorMessage }
+        };
+        return persistErrorToKv(env, new Error(message), enrichedContext);
       }).catch((error) => {
         console.error("Failed to read upstream error body:", error);
         return persistErrorToKv(env, new Error(`Upstream ${response.status}`), errorContext);
@@ -2871,8 +2940,39 @@ var ERROR_LOGS_KV_KEY = "error_logs_index";
 var ERROR_LOGS_MAX = 200;
 var errorLogWriteChain = Promise.resolve();
 
+function getErrorLogSignature(entry) {
+  const context = entry?.context && typeof entry.context === "object" ? entry.context : {};
+  return JSON.stringify([
+    entry?.pathname || null,
+    context.error_code || null,
+    context.error_message || entry?.message || null
+  ]);
+}
+
+function deduplicateErrorEntries(entries) {
+  const unique = new Map();
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object") continue;
+    const signature = getErrorLogSignature(entry);
+    const previous = unique.get(signature);
+    if (!previous) {
+      unique.set(signature, {
+        ...entry,
+        count: Math.max(1, Number(entry.count) || 1),
+        first_timestamp: entry.first_timestamp || entry.timestamp || null
+      });
+      continue;
+    }
+    previous.count = (Number(previous.count) || 1) + (Number(entry.count) || 1);
+    if (!previous.first_timestamp || (entry.timestamp && entry.timestamp < previous.first_timestamp)) {
+      previous.first_timestamp = entry.timestamp || previous.first_timestamp;
+    }
+  }
+  return Array.from(unique.values());
+}
+
 // Persist an error event to the MEMBERS_KV error index (retaining only the
-// last ERROR_LOGS_MAX entries) so it can be inspected via /api/errors and
+// last ERROR_LOGS_MAX unique entries) so it can be inspected via /api/errors and
 // aggregated by /api/stats. Best-effort: never throws to the caller.
 async function persistErrorToKv(env, error, context = {}) {
   if (!env.MEMBERS_KV) return;
@@ -2900,17 +3000,26 @@ async function persistErrorToKv(env, error, context = {}) {
       user_tier: context.userTier || null,
       user_agent: context.userAgent ? String(context.userAgent).substring(0, 500) : null,
       request_id: context.requestId || null,
-      context: Object.keys(meta).length ? meta : null
+      context: Object.keys(meta).length ? meta : null,
+      count: 1,
+      first_timestamp: ts
     };
     let entries = [];
     try {
       const raw = await getMembersKv(env, ERROR_LOGS_KV_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) entries = parsed;
+        if (Array.isArray(parsed)) entries = deduplicateErrorEntries(parsed);
       }
     } catch (e) {
       entries = [];
+    }
+    const signature = getErrorLogSignature(entry);
+    const existingIndex = entries.findIndex((existing) => getErrorLogSignature(existing) === signature);
+    if (existingIndex >= 0) {
+      const existing = entries.splice(existingIndex, 1)[0];
+      entry.count = (Number(existing.count) || 1) + 1;
+      entry.first_timestamp = existing.first_timestamp || existing.timestamp || ts;
     }
     entries.unshift(entry);
     if (entries.length > ERROR_LOGS_MAX) {
@@ -2944,6 +3053,7 @@ async function handleApiErrors(request, env, user) {
     const raw = await getMembersKv(env, ERROR_LOGS_KV_KEY);
     let entries = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(entries)) entries = [];
+    entries = deduplicateErrorEntries(entries);
     if (source) entries = entries.filter((e) => e && e.source === source);
     if (statusParam) entries = entries.filter((e) => e && e.status === statusFilter);
     if (since) entries = entries.filter((e) => e && e.timestamp > since);
@@ -2953,6 +3063,10 @@ async function handleApiErrors(request, env, user) {
       source: e.source,
       status: e.status,
       message: e.message,
+      error_code: e.context && typeof e.context === "object" ? (e.context.error_code ?? null) : null,
+      error_message: e.context && typeof e.context === "object" ? (e.context.error_message ?? e.message) : e.message,
+      count: Math.max(1, Number(e.count) || 1),
+      first_timestamp: e.first_timestamp || e.timestamp,
       pathname: e.pathname,
       method: e.method,
       user_id: e.user_id,
@@ -3059,7 +3173,7 @@ async function handleApiStats(request, env, user, ctx) {
           row = { server, model, errors: 0 };
           counts.set(key, row);
         }
-        row.errors += 1;
+        row.errors += Math.max(1, Number(entry.count) || 1);
       }
       return Array.from(counts.values());
     }).catch((e) => {

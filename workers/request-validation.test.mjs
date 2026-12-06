@@ -182,6 +182,66 @@ test("accepts assistant tool calls with null content", async () => {
   assert.equal(upstreamChatCalls().length, 1);
 });
 
+test("accepts tool results paired with the preceding assistant tool calls", async () => {
+  upstreamCalls = [];
+  const payload = {
+    model: "gpt-test",
+    messages: [
+      { role: "user", content: "Read two files." },
+      {
+        role: "assistant",
+        content: null,
+        tool_calls: [
+          { type: "function", id: "call-1", function: { name: "read_file", arguments: "{\"path\":\"a\"}" } },
+          { type: "function", id: "call-2", function: { name: "read_file", arguments: "{\"path\":\"b\"}" } }
+        ]
+      },
+      { role: "tool", tool_call_id: "call-1", content: "A" },
+      { role: "tool", tool_call_id: "call-2", content: "B" }
+    ]
+  };
+  const response = await json(payload);
+  assert.equal(response.status, 200);
+  assert.deepEqual(JSON.parse(upstreamChatCalls()[0].body).messages, payload.messages);
+});
+
+test("rejects tool results without a preceding assistant tool call", async () => {
+  upstreamCalls = [];
+  const response = await json({
+    model: "gpt-test",
+    messages: [
+      { role: "user", content: "Continue from the tool result." },
+      { role: "tool", tool_call_id: "call-1", content: "result" }
+    ]
+  });
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.equal(body.error.type, "invalid_request_error");
+  assert.equal(body.error.param, "messages[1].tool_call_id");
+  assert.match(body.error.message, /immediately preceding assistant tool_calls/);
+  assert.equal(upstreamChatCalls().length, 0);
+});
+
+test("rejects a tool result that does not match the preceding tool calls", async () => {
+  upstreamCalls = [];
+  const response = await json({
+    model: "gpt-test",
+    messages: [
+      {
+        role: "assistant",
+        content: null,
+        tool_calls: [
+          { type: "function", id: "call-1", function: { name: "read_file", arguments: "{}" } }
+        ]
+      },
+      { role: "tool", tool_call_id: "call-other", content: "result" }
+    ]
+  });
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error.param, "messages[1].tool_call_id");
+  assert.equal(upstreamChatCalls().length, 0);
+});
+
 test("enforces the body-size limit from Content-Length and the actual body", async () => {
   upstreamCalls = [];
   const smallEnv = makeEnv(64);
