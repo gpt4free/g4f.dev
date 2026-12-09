@@ -183,9 +183,9 @@ test("the generated metadata catalog covers the landing pages", () => {
     readFileSync(new URL("../dist/js/snippets/meta.json", import.meta.url), "utf8"),
   );
   assert.ok(Array.isArray(catalog.Metadata));
-  assert.ok(catalog.Metadata.includes("GPT4Free - Next Gen AI Access"));
-  assert.ok(catalog.Metadata.some((text) => text.startsWith("G4F Chat - Conversational")));
-  assert.ok(catalog.Metadata.some((text) => text.startsWith("GPT4Free offers free, fast")));
+  assert.ok(catalog.Metadata.includes("GPT4Free — the open gateway to frontier AI"));
+  assert.ok(catalog.Metadata.includes("Chat · GPT4Free"));
+  assert.ok(catalog.Metadata.some((text) => text.startsWith("GPT4Free routes requests across dozens")));
 });
 
 test("restored translation stores are available as a build fallback", () => {
