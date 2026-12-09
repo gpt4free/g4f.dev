@@ -33,17 +33,17 @@
     <link rel="stylesheet" href="/dist/css/dracula.min.css" />
     <style>
         :root {
-            --bg: #0f1724;
-            --card: #0b1220;
-            --muted: #9aa4b2;
+            --bg: #0a0a0b;
+            --card: #131315;
+            --muted: #a1a1aa;
         }
         body {
             margin: 0;
             min-height: 100vh;
-            background: linear-gradient(180deg, #061021 0%, #07112a 60%);
+            background: linear-gradient(180deg, #0a0a0b 0%, #0a0a0b 60%);
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
-            color: #e6eef8;
-            padding: 20px;
+            color: #ededef;
+            padding: 0 20px 20px;
         }
         h1, h2 {
             margin: 0 0 10px;
@@ -75,7 +75,7 @@
         .logo {
             width: 40px;
             height: 40px;
-            background: linear-gradient(#0ea5e9, #60a5fa);
+            background: linear-gradient(#ff5a1f, #ff7340);
             border-radius: 8px;
             display: flex;
             align-items: center;
@@ -111,7 +111,7 @@
             display: flex;
         }
         .button {
-            background: #0ea5e9;
+            background: #ff5a1f;
             border: none;
             border-radius: 5px;
             padding: 5px 8px;
@@ -123,8 +123,8 @@
         }
         /* Provider/Model Selector */
         .selector-container {
-            background: linear-gradient(135deg, #0b1220 0%, #0f1a2e 100%);
-            border: 1px solid rgba(14, 165, 233, 0.3);
+            background: linear-gradient(135deg, #131315 0%, #131315 100%);
+            border: 1px solid rgba(255, 90, 31, 0.3);
             border-radius: 12px;
             padding: 20px;
             margin-bottom: 30px;
@@ -140,7 +140,7 @@
         }
         .selector-header h2 {
             margin: 0;
-            color: #38bdf8;
+            color: #ff5a1f;
         }
         .selector-grid {
             display: grid;
@@ -160,28 +160,28 @@
         }
         .form-group label {
             font-weight: 500;
-            color: #9aa4b2;
+            color: #a1a1aa;
             font-size: 14px;
         }
         .form-select {
-            background: #0f1724;
+            background: #0a0a0b;
             border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 8px;
             padding: 12px;
-            color: #e6eef8;
+            color: #ededef;
             font-size: 14px;
             cursor: pointer;
             transition: border-color 0.2s;
         }
         .form-select:hover {
-            border-color: rgba(14, 165, 233, 0.5);
+            border-color: rgba(255, 90, 31, 0.5);
         }
         .form-select:focus {
             outline: none;
-            border-color: #0ea5e9;
+            border-color: #ff5a1f;
         }
         .code-output {
-            background: #0a0f18;
+            background: #0a0a0b;
             border-radius: 8px;
             padding: 15px;
             margin-top: 10px;
@@ -197,18 +197,18 @@
             border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 6px;
             padding: 8px 16px;
-            color: #9aa4b2;
+            color: #a1a1aa;
             cursor: pointer;
             transition: all 0.2s;
             font-size: 13px;
         }
         .code-tab:hover {
-            border-color: rgba(14, 165, 233, 0.5);
-            color: #e6eef8;
+            border-color: rgba(255, 90, 31, 0.5);
+            color: #ededef;
         }
         .code-tab.active {
-            background: #0ea5e9;
-            border-color: #0ea5e9;
+            background: #ff5a1f;
+            border-color: #ff5a1f;
             color: white;
         }
         .code-content {
@@ -219,16 +219,16 @@
         }
         .copy-btn {
             float: right;
-            background: rgba(14, 165, 233, 0.2);
+            background: rgba(255, 90, 31, 0.2);
             border: none;
             border-radius: 4px;
             padding: 4px 10px;
-            color: #38bdf8;
+            color: #ff5a1f;
             cursor: pointer;
             font-size: 12px;
         }
         .copy-btn:hover {
-            background: rgba(14, 165, 233, 0.4);
+            background: rgba(255, 90, 31, 0.4);
         }
         .provider-info {
             display: flex;
@@ -237,7 +237,7 @@
             margin-top: 15px;
             margin-bottom: 15px;
             padding: 10px;
-            background: rgba(14, 165, 233, 0.1);
+            background: rgba(255, 90, 31, 0.1);
             border-radius: 8px;
         }
         .provider-info img {
@@ -248,24 +248,46 @@
         .provider-info .tags {
             margin-left: auto;
             font-size: 12px;
-            color: #9aa4b2;
+            color: #a1a1aa;
         }
     </style>
     <style>
         .example-content { display: none; margin: 0.5em 0 1em 0; }
-        .expand-btn { cursor: pointer; color: #38bdf8; text-decoration: underline; background: none; border: none; font-size: 1em; padding: 0; display: block; }
-        .expand-btn:focus { outline: 1px solid #38bdf8; }
+        .expand-btn { cursor: pointer; color: #ff5a1f; text-decoration: underline; background: none; border: none; font-size: 1em; padding: 0; display: block; }
+        .expand-btn:focus { outline: 1px solid #ff5a1f; }
     </style>
     <script src="/dist/js/framework.js" defer></script>
     <script src="/dist/js/highlight.min.js" async></script>
     <script src="/dist/js/highlightjs-copy.min.js" async></script>
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/app.css">
+  <script src="/dist/js/site.js" defer></script>
 </head>
 <body>
+<header class="site-header is-solid">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="GPT4Free home"><img src="/dist/img/g4f.svg" alt="" width="24" height="24"><span>GPT4Free</span></a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="/chat/">Chat</a>
+      <a href="/docs/">Docs</a>
+      <a href="/docs/ready_to_use.html">API</a>
+      <a href="/home.html">Tools</a>
+      <a href="/apps/">Apps</a>
+      <a href="/community.html">Community</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener" aria-label="GPT4Free on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg></a>
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme"><svg class="i-moon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M15 10.6A6.3 6.3 0 0 1 7.4 3a6.3 6.3 0 1 0 7.6 7.6Z"/></svg><svg class="i-sun" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M9 1.8v1.6M9 14.6v1.6M1.8 9h1.6M14.6 9h1.6M3.9 3.9 5 5M13 13l1.1 1.1M3.9 14.1 5 13M13 5l1.1-1.1"/></svg></button>
+      <a class="btn btn-ghost btn-sm" href="/members.html">Sign in</a>
+      <a class="btn btn-primary btn-sm" href="/chat/">Open chat</a>
+      <button class="icon-btn menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg></button>
+    </div>
+  </div>
+</header>
 
     <!-- Provider/Model Selector -->
     <div class="selector-container" id="provider-selector">
         <div class="selector-header">
-            <span class="icon">🚀</span>
             <h2>Quick Start - Select Provider & Model</h2>
         </div>
         
@@ -1102,7 +1124,8 @@ console.log(result.choices[0].message.content);`;
 <script>
     document.addEventListener("DOMContentLoaded", function() {
         document.querySelectorAll('code:not(.hljs)').forEach((el) => {
-            if (el.className != "hljs") {
+            // highlight.js loads asynchronously and may not be ready yet.
+            if (el.className != "hljs" && typeof hljs !== 'undefined') {
                 hljs.highlightElement(el);
             }
         });

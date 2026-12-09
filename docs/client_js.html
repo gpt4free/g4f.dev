@@ -1,554 +1,261 @@
 <!DOCTYPE html>
-<html lang="en" data-color-mode="auto" data-light-theme="light" data-dark-theme="dark">
+<html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GPT4Free.js Client Documentation</title>
-
-    <meta name="description" content="GPT4Free documentation for GPT4Free.js Client Documentation. Complete guides, examples, and API reference for free AI endpoints, code generation, and AI model integration." />
-    <meta name="keywords" content="GPT4Free, G4F, AI documentation, free AI API, OpenAI alternative, JavaScript AI client, Python AI library, AI integration, code generation, GPT4Free.js Client Documentation" />
-    <meta name="author" content="GPT4Free Team" />
-
-    <!-- Open Graph -->
-    <meta property="og:type" content="article" />
-    <meta property="og:title" content="GPT4Free.js Client Documentation | GPT4Free Documentation" />
-    <meta property="og:description" content="GPT4Free documentation for GPT4Free.js Client Documentation. Free AI endpoints, examples, and comprehensive guides." />
-    <meta property="og:url" content="https://g4f.dev/docs/client_js.html" />
-    <meta property="og:site_name" content="GPT4Free Documentation" />
-    <meta property="og:image" content="https://g4f.dev/dist/img/g4f.svg" />
-
-    <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="GPT4Free.js Client Documentation | GPT4Free Documentation" />
-    <meta name="twitter:description" content="Free AI endpoints and comprehensive documentation for GPT4Free.js Client Documentation." />
-    <meta name="twitter:image" content="https://g4f.dev/dist/img/g4f.svg" />
-
-    <!-- Canonical -->
-    <link rel="canonical" href="https://g4f.dev/docs/client_js.html" />
-
-    <link rel="apple-touch-icon" sizes="180x180" href="/dist/img/g4f.svg" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/dist/img/g4f-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/dist/img/g4f-16x16.png" />
-    <link rel="manifest" href="/dist/img/site.webmanifest" />
-
-    <!-- GitHub Primer CSS & styles -->
-    <link crossorigin="anonymous" media="all" rel="stylesheet" href="https://github.githubassets.com/assets/light-74231a1f3bbb.css" />
-    <link crossorigin="anonymous" media="all" rel="stylesheet" href="https://github.githubassets.com/assets/dark-8a995f0bacd4.css" />
-    <link crossorigin="anonymous" media="all" rel="stylesheet" href="https://github.githubassets.com/assets/primer-primitives-225433424a87.css" />
-    <link crossorigin="anonymous" media="all" rel="stylesheet" href="https://github.githubassets.com/assets/primer-b8b91660c29d.css" />
-    <link crossorigin="anonymous" media="all" rel="stylesheet" href="https://github.githubassets.com/assets/global-205098e9fedd.css" />
-    <link crossorigin="anonymous" media="all" rel="stylesheet" href="https://github.githubassets.com/assets/code-177d21388df8.css" />
-
-    
-    <style>
-        :root {
-            --accent: #8b3dff;
-            --background: #16101b;
-            --text-primary: #ddd;
-            --text-secondary: #9b7dff;
-            --card-bg: #1e152e;
-            --border-color: #333;
-            --hover-color: #a67eff;
-        }
-
-        body {
-            margin: 0;
-            padding: 0;
-            background: var(--background);
-            color: var(--text-primary);
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
-            line-height: 1.6;
-            min-height: 100vh;
-        }
-
-        .container {
-            display: flex;
-            max-width: 100%;
-            margin: 0;
-            padding: 2rem;
-            gap: 3rem;
-            min-height: calc(100vh - 4rem);
-        }
-
-        /* Enhanced main content styling */
-        main {
-            flex: 1;
-            background: var(--card-bg);
-            border-radius: 12px;
-            padding: 2.5rem;
-            box-shadow: 0 8px 30px rgba(0,0,0,0.7);
-            overflow-wrap: break-word;
-            position: relative;
-        }
-
-        /* Typography improvements */
-        .markdown-body h1 {
-            font-size: 2.8rem;
-            margin-bottom: 1rem;
-            font-weight: 700;
-            color: var(--text-primary);
-            border-bottom: 3px solid var(--accent);
-            padding-bottom: 0.5rem;
-        }
-
-        .markdown-body h2 {
-            margin-top: 3rem;
-            margin-bottom: 1rem;
-            border-bottom: 2px solid var(--accent);
-            padding-bottom: 0.25rem;
-            color: var(--text-primary);
-        }
-
-        .markdown-body h3 {
-            margin-top: 2rem;
-            margin-bottom: 0.8rem;
-            color: var(--text-primary);
-        }
-
-        .markdown-body p {
-            margin-bottom: 1.2rem;
-            color: var(--text-primary);
-        }
-
-        /* Enhanced link styling */
-        .markdown-body a {
-            color: var(--accent);
-            text-decoration: none;
-            transition: all 0.3s ease;
-            font-weight: 500;
-        }
-        
-        .markdown-body a:hover,
-        .markdown-body a:focus {
-            color: var(--hover-color);
-            outline: none;
-            text-decoration: underline;
-            text-shadow: 0 0 8px rgba(139, 61, 255, 0.3);
-        }
-
-        /* Enhanced code block styling */
-        .markdown-body pre {
-            border-radius: 12px;
-            padding: 1.5rem !important;
-            font-size: 0.95rem !important;
-            overflow-x: auto;
-            max-height: 500px;
-            box-shadow: inset 0 0 12px rgba(0,0,0,0.6), 0 4px 20px rgba(0,0,0,0.4);
-            color: #fff;
-            border: 1px solid #3d2a5c;
-            position: relative;
-        }
-
-
-        .markdown-body code {
-            font-family: 'SF Mono', 'Cascadia Code', 'Roboto Mono', Consolas, Liberation Mono, Menlo, monospace;
-            background: rgba(139, 61, 255, 0.1);
-            padding: 0.2em 0.4em;
-            border-radius: 4px;
-            color: #e6ccff;
-            font-size: 0.9em;
-        }
-
-        .markdown-body pre code {
-            background: transparent;
-            padding: 0;
-            color: var(--fgColor-default, var(--color-fg-default))
-        }
-
-        /* Table styling */
-        .markdown-body table {
-            border-collapse: collapse;
-            width: 100%;
-            margin: 2rem 0;
-            border-radius: 8px;
-            overflow: hidden;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-        }
-
-        .markdown-body table th,
-        .markdown-body table td {
-            padding: 1rem;
-            text-align: left;
-            border: 1px solid var(--border-color);
-        }
-
-        .markdown-body table th {
-            background: var(--accent);
-            color: white;
-            font-weight: 600;
-        }
-
-        .markdown-body table tr:nth-child(even) {
-            background: rgba(139, 61, 255, 0.05);
-        }
-
-        .markdown-body table tr {
-            background-color: transparent;
-        }
-
-        /* List styling */
-        .markdown-body ul, 
-        .markdown-body ol {
-            margin-bottom: 1.5rem;
-            padding-left: 2rem;
-        }
-
-        .markdown-body li {
-            margin-bottom: 0.5rem;
-            color: var(--text-primary);
-        }
-
-        /* Blockquote styling */
-        .markdown-body blockquote {
-            border-left: 4px solid var(--accent);
-            background: rgba(139, 61, 255, 0.1);
-            margin: 2rem 0;
-            padding: 1rem 1.5rem;
-            border-radius: 0 8px 8px 0;
-        }
-
-        /* HR styling */
-        .markdown-body hr {
-            border: none;
-            border-top: 2px solid var(--accent);
-            margin: 3rem 0;
-            opacity: 0.6;
-        }
-
-        /* Sticky table of contents */
-        nav#toc {
-            flex: 0 0 280px;
-            position: sticky;
-            top: 2rem;
-            background: var(--card-bg);
-            padding: 1.5rem;
-            border-radius: 12px;
-            box-shadow: 0 8px 30px rgba(0,0,0,0.7);
-            max-height: calc(100vh - 4rem);
-            overflow-y: auto;
-            font-size: 0.9rem;
-            line-height: 1.5;
-            border: 1px solid rgba(139, 61, 255, 0.2);
-        }
-
-        nav#toc h2 {
-            font-size: 1.4rem;
-            margin: 0 0 1.5rem 0;
-            border-bottom: 2px solid var(--accent);
-            padding-bottom: 0.5rem;
-            color: var(--text-primary);
-        }
-
-        nav#toc ul {
-            list-style: none;
-            padding-left: 0;
-            margin: 0;
-        }
-
-        nav#toc li {
-            margin-bottom: 0.8rem;
-        }
-
-        nav#toc a {
-            color: var(--text-secondary);
-            text-decoration: none;
-            display: block;
-            padding: 0.3rem 0.5rem;
-            border-radius: 6px;
-            transition: all 0.3s ease;
-        }
-
-        nav#toc a:hover, 
-        nav#toc a:focus {
-            background: rgba(139, 61, 255, 0.1);
-            color: var(--hover-color);
-            text-decoration: none;
-            transform: translateX(4px);
-        }
-
-        /* Responsive design */
-        @media (max-width: 1024px) {
-            .container {
-                flex-direction: column;
-                padding: 1rem;
-                gap: 2rem;
-            }
-
-            nav#toc {
-                position: relative;
-                max-height: none;
-                order: -1;
-                flex: none;
-            }
-
-            .markdown-body h1 {
-                font-size: 2.2rem;
-            }
-        }
-
-        @media (max-width: 768px) {
-            .container {
-                padding: 0.5rem;
-            }
-
-            main {
-                padding: 1.5rem;
-            }
-
-            .markdown-body h1 {
-                font-size: 1.8rem;
-            }
-
-            .markdown-body pre {
-                padding: 1rem !important;
-                font-size: 0.85rem !important;
-            }
-        }
-
-        /* Accessibility improvements */
-        @media (prefers-reduced-motion: reduce) {
-            * {
-                animation-duration: 0.01ms !important;
-                animation-iteration-count: 1 !important;
-                transition-duration: 0.01ms !important;
-            }
-        }
-
-        /* Focus indicators */
-        *:focus {
-            outline: 2px solid var(--accent);
-            outline-offset: 2px;
-        }
-
-        /* Print styles */
-        @media print {
-            .container {
-                display: block;
-            }
-            
-            nav#toc {
-                display: none;
-            }
-            
-            main {
-                box-shadow: none;
-                background: white;
-                color: black;
-            }
-        }
-
-        /* Loading animation for syntax highlighting */
-        .highlight-loading {
-            position: relative;
-            opacity: 0.7;
-        }
-
-        .highlight-loading::after {
-            content: 'Loading syntax highlighting...';
-            position: absolute;
-            top: 1rem;
-            right: 1rem;
-            font-size: 0.8rem;
-            color: rgba(255, 255, 255, 0.6);
-        }
-
-        /* Translate Button Style */
-        #translate-toggle {
-            display: block;
-            background: var(--accent);
-            color: #fff;
-            text-align: center;
-            padding: 0.5rem;
-            border-radius: 6px;
-            margin-bottom: 1rem;
-            cursor: pointer;
-            font-size: 0.9rem;
-            border: none;
-        }
-        #google_translate_element {
-            margin-bottom: 1rem;
-        }
-    </style>
-
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "TechArticle",
-      "headline": "GPT4Free.js Client Documentation",
-      "description": "GPT4Free documentation for GPT4Free.js Client Documentation. Complete guides, examples, and API reference for free AI endpoints.",
-      "author": {
-        "@type": "Organization",
-        "@id": "https://g4f.dev/#organization",
-        "name": "GPT4Free",
-        "url": "https://g4f.dev",
-        "logo": {
-          "@type": "ImageObject",
-          "url": "https://g4f.dev/dist/img/g4f.svg"
-        }
-      },
-      "publisher": {
-        "@type": "Organization",
-        "@id": "https://g4f.dev/#organization"
-      },
-      "mainEntityOfPage": {
-        "@type": "WebPage",
-        "@id": "https://g4f.dev/docs/client_js.html"
-      },
-      "datePublished": "2024-01-01T00:00:00Z",
-      "dateModified": "2024-01-01T00:00:00Z",
-      "inLanguage": "en",
-      "isAccessibleForFree": true,
-      "keywords": "GPT4Free, AI documentation, free AI API, code generation",
-      "articleSection": "Documentation"
-    }
-    </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GPT4Free.js Client Documentation · GPT4Free Docs</title>
+  <meta name="description" content="GPT4Free.js Client Documentation — GPT4Free documentation: guides, examples and API reference.">
+  <link rel="canonical" href="https://g4f.dev/docs/client_js.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="GPT4Free Docs">
+  <meta property="og:title" content="GPT4Free.js Client Documentation · GPT4Free Docs">
+  <meta property="og:description" content="GPT4Free.js Client Documentation — GPT4Free documentation: guides, examples and API reference.">
+  <meta property="og:url" content="https://g4f.dev/docs/client_js.html">
+  <meta property="og:image" content="https://g4f.dev/dist/img/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
+  <link rel="icon" href="/dist/img/g4f-32x32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/dist/img/g4f-180x180.png">
+  <link rel="manifest" href="/dist/img/site.webmanifest">
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/site.css">
+  <link rel="stylesheet" href="/dist/css/docs.css">
+  <script>try{var t=localStorage.getItem("g4f-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+  <script src="/dist/js/site.js" defer></script>
+  <script src="/dist/js/docs.js" defer></script>
+  <script src="/dist/js/framework.js" defer></script>
 </head>
-<body>
-    <div class="container">
-        <nav id="toc" aria-label="Table of contents" role="navigation">
-            <!-- Translation Button -->
-            <button id="translate-toggle">🌐 Translate Page</button>
-            <div id="google_translate_element" style="display:none;"></div>
-            <h2>Contents</h2>
-            <ul id="toc-list">
-                <!-- Table of contents will be generated here -->
-            </ul>
-            <hr style="margin: 1.5rem 0; opacity: 0.3;">
-            <ul>
-                <li><a href="/docs/" aria-label="Return to documentation home">📚 Documentation Hub</a></li>
-                <li><a href="/" aria-label="Return to main site">🏠 G4F Home</a></li>
-            </ul>
-        </nav>
-
-        <main role="main" class="markdown-body entry-content" itemprop="text" itemscope itemtype="https://schema.org/TechArticle">
+<body class="translate docs">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header is-solid">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="GPT4Free home"><img src="/dist/img/g4f.svg" alt="" width="24" height="24"><span>GPT4Free</span></a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="/chat/">Chat</a>
+      <a href="/docs/">Docs</a>
+      <a href="/docs/ready_to_use.html">API</a>
+      <a href="/home.html">Tools</a>
+      <a href="/apps/">Apps</a>
+      <a href="/community.html">Community</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener" aria-label="GPT4Free on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg></a>
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme"><svg class="i-moon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M15 10.6A6.3 6.3 0 0 1 7.4 3a6.3 6.3 0 1 0 7.6 7.6Z"/></svg><svg class="i-sun" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M9 1.8v1.6M9 14.6v1.6M1.8 9h1.6M14.6 9h1.6M3.9 3.9 5 5M13 13l1.1 1.1M3.9 14.1 5 13M13 5l1.1-1.1"/></svg></button>
+      <a class="btn btn-ghost btn-sm" href="/members.html">Sign in</a>
+      <a class="btn btn-primary btn-sm" href="/chat/">Open chat</a>
+      <button class="icon-btn menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg></button>
+    </div>
+  </div>
+</header>
+<div class="docs-shell wrap">
+  <aside class="docs-sidebar" aria-label="Documentation">
+    <button class="docs-nav-toggle" type="button" aria-expanded="false" aria-controls="docs-nav"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg><span>Documentation menu</span></button>
+    <nav class="docs-nav" id="docs-nav" aria-label="Documentation pages">
+        <div class="docs-nav-group">
+          <h2>Get started</h2>
+          <ul>
+            <li><a href="/docs/">Overview</a></li>
+            <li><a href="/docs/ready_to_use.html">Hosted endpoints</a></li>
+            <li><a href="/docs/requirements.html">Requirements</a></li>
+            <li><a href="/docs/git.html">Install from Git</a></li>
+            <li><a href="/docs/docker.html">Docker</a></li>
+            <li><a href="/docs/local.html">Run locally</a></li>
+            <li><a href="/docs/selecting_a_provider.html">Selecting a provider</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Clients</h2>
+          <ul>
+            <li><a href="/docs/client.html">Python client</a></li>
+            <li><a href="/docs/async_client.html">Async client</a></li>
+            <li><a href="/docs/client_js.html">JavaScript client</a></li>
+            <li><a href="/docs/client_cli.html">Command line</a></li>
+            <li><a href="/docs/requests.html">HTTP requests</a></li>
+            <li><a href="/docs/interference-api.html">Inference API</a></li>
+            <li><a href="/docs/pydantic_ai.html">Pydantic AI</a></li>
+            <li><a href="/docs/legacy.html">Legacy API</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Features</h2>
+          <ul>
+            <li><a href="/docs/file.html">Files</a></li>
+            <li><a href="/docs/media.html">Media</a></li>
+            <li><a href="/docs/vision.html">Vision</a></li>
+            <li><a href="/docs/image_editing.html">Image editing</a></li>
+            <li><a href="/docs/authentication.html">Authentication</a></li>
+            <li><a href="/docs/mcp-integration.html">MCP integration</a></li>
+            <li><a href="/docs/mcp-usage-guide.html">MCP usage guide</a></li>
+            <li><a href="/docs/reasoning-standardization.html">Reasoning fields</a></li>
+            <li><a href="/docs/challenge-cakes.html">Challenge cakes</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Configure & deploy</h2>
+          <ul>
+            <li><a href="/docs/config.html">Configuration</a></li>
+            <li><a href="/docs/config-yaml-routing.html">config.yaml routing</a></li>
+            <li><a href="/docs/proxy.html">Proxy server</a></li>
+            <li><a href="/docs/gui.html">GUI</a></li>
+            <li><a href="/docs/gui-locales.html">GUI locales</a></li>
+            <li><a href="/docs/webview.html">Webview</a></li>
+            <li><a href="/docs/sandbox-desktop.html">Sandbox desktop</a></li>
+            <li><a href="/docs/build-workflow.html">Build workflow</a></li>
+            <li><a href="/docs/aarch64-compatibility.html">ARM64 compatibility</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Providers</h2>
+          <ul>
+            <li><a href="/docs/providers/">All providers</a></li>
+            <li><a href="/docs/providers-and-models.html">Providers and models</a></li>
+            <li><a href="/docs/guides/create_provider.html">Create a provider</a></li>
+            <li><a href="/docs/qwen-sessions.html">Qwen sessions</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="/docs/backend_api_documentation.html">Backend API</a></li>
+            <li><a href="/docs/api-route.html">API route</a></li>
+            <li><a href="/api-docs.html">REST reference</a></li>
+            <li><a href="/docs/guides/help_me.html">Help and FAQ</a></li>
+            <li><a href="/docs/guides/phone.html">Run on a phone</a></li>
+            <li><a href="/docs/guides/openclaw.html">OpenClaw</a></li>
+            <li><a href="/docs/review/">Integration reviews</a></li>
+            <li><a href="/docs/powered-by.html">Powered by G4F</a></li>
+          </ul>
+        </div>
+    </nav>
+  </aside>
+  <main id="main" class="docs-main">
+    <article class="prose docs-article" id="docs-article">
 <h1>GPT4Free.js Client Documentation</h1>
 <h2>Overview</h2>
 <p>This JavaScript library provides a flexible interface to interact with <strong>multiple AI model providers</strong> via unified APIs. It supports:</p>
-<ul>
-<li><strong>Chat Completions</strong> (including streaming)</li>
-<li><strong>Image Generation</strong></li>
-<li><strong>Audio Modalities</strong></li>
-<li><strong>Multi-provider support</strong></li>
-<li><strong>Automatic model alias mapping</strong></li>
-<li>Easy model listing and discovery</li>
-</ul>
+<ul><li><p><strong>Chat Completions</strong> (including streaming)</p></li><li><p><strong>Image Generation</strong></p></li><li><p><strong>Audio Modalities</strong></p></li><li><p><strong>Multi-provider support</strong></p></li><li><p><strong>Automatic model alias mapping</strong></p></li><li><p>Easy model listing and discovery</p></li></ul>
 <hr>
 <h2>Installation</h2>
 <h3>HTML (CDN)</h3>
-<div class="highlight highlight-text-html-basic"><pre class="notranslate"><span class="pl-kos">&lt;</span><span class="pl-ent">script</span> <span class="pl-c1">type</span>="<span class="pl-s">module</span>"<span class="pl-kos">&gt;</span>
-  <span class="pl-k">import</span> <span class="pl-kos">{</span> <span class="pl-v">Client</span><span class="pl-kos">,</span> <span class="pl-v">PollinationsAI</span><span class="pl-kos">,</span> <span class="pl-v">DeepInfra</span><span class="pl-kos">,</span> <span class="pl-v">Together</span><span class="pl-kos">,</span> <span class="pl-v">Puter</span><span class="pl-kos">,</span> <span class="pl-v">HuggingFace</span> <span class="pl-kos">}</span> <span class="pl-k">from</span> <span class="pl-s">'https://g4f.dev/dist/js/client.js'</span><span class="pl-kos">;</span>
-<span class="pl-kos">&lt;/</span><span class="pl-ent">script</span><span class="pl-kos">&gt;</span></pre></div>
+<pre><code class="language-html">&lt;script type=&quot;module&quot;&gt;
+  import { Client, Pollinations, Puter, HuggingFace } from &#x27;https://g4f.dev/dist/js/client.js&#x27;;
+&lt;/script&gt;</code></pre>
 <h3>NPM</h3>
-<div class="highlight highlight-source-shell"><pre class="notranslate">npm install @gpt4free/g4f.dev</pre></div>
+<pre><code class="language-bash">npm install @gpt4free/g4f.dev</code></pre>
 <hr>
 <h2>Providers</h2>
 <p>You can initialize a client using one of the following providers:</p>
-<div class="highlight highlight-source-js"><pre class="notranslate"><span class="pl-k">import</span> <span class="pl-kos">{</span> <span class="pl-v">Client</span><span class="pl-kos">,</span> <span class="pl-v">PollinationsAI</span><span class="pl-kos">,</span> <span class="pl-v">DeepInfra</span><span class="pl-kos">,</span> <span class="pl-v">Together</span><span class="pl-kos">,</span> <span class="pl-v">Puter</span><span class="pl-kos">,</span> <span class="pl-v">HuggingFace</span> <span class="pl-kos">}</span> <span class="pl-k">from</span> <span class="pl-s">'@gpt4free/g4f.dev'</span><span class="pl-kos">;</span>
+<pre><code class="language-js">import { Client, Pollinations, DeepInfra, Puter, HuggingFace, Kilo } from &#x27;@gpt4free/g4f.dev&#x27;;
 
-<span class="pl-c">// Pollinations</span>
-<span class="pl-k">const</span> <span class="pl-s1">client</span> <span class="pl-c1">=</span> <span class="pl-k">new</span> <span class="pl-v">PollinationsAI</span><span class="pl-kos">(</span><span class="pl-kos">{</span> <span class="pl-c1">apiKey</span>: <span class="pl-s">'optional'</span> <span class="pl-kos">}</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
+// Pollinations
+const client = new Pollinations({ apiKey: &#x27;optional&#x27; });
 
-<span class="pl-c">// DeepInfra</span>
-<span class="pl-k">const</span> <span class="pl-s1">client</span> <span class="pl-c1">=</span> <span class="pl-k">new</span> <span class="pl-v">DeepInfra</span><span class="pl-kos">(</span><span class="pl-kos">{</span> <span class="pl-c1">apiKey</span>: <span class="pl-s">'optional'</span> <span class="pl-kos">}</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
+// DeepInfra
+const client = new DeepInfra({ apiKey: &#x27;optional&#x27; });
 
-<span class="pl-c">// HuggingFace</span>
-<span class="pl-k">const</span> <span class="pl-s1">client</span> <span class="pl-c1">=</span> <span class="pl-k">new</span> <span class="pl-v">HuggingFace</span><span class="pl-kos">(</span><span class="pl-kos">{</span> <span class="pl-c1">apiKey</span>: <span class="pl-s">'required'</span> <span class="pl-kos">}</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
+// HuggingFace
+const client = new HuggingFace({ apiKey: &#x27;required&#x27; });
 
-<span class="pl-c">// Together.AI</span>
-<span class="pl-k">const</span> <span class="pl-s1">client</span> <span class="pl-c1">=</span> <span class="pl-k">new</span> <span class="pl-v">Together</span><span class="pl-kos">(</span><span class="pl-kos">{</span> <span class="pl-c1">apiKey</span>: <span class="pl-s">'required'</span> <span class="pl-kos">}</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
+// Puter
+const client = new Puter();
 
-<span class="pl-c">// Puter</span>
-<span class="pl-k">const</span> <span class="pl-s1">client</span> <span class="pl-c1">=</span> <span class="pl-k">new</span> <span class="pl-v">Puter</span><span class="pl-kos">(</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
+// Kilo Gateway (free tier, no API key required)
+const client = new Kilo();
 
-<span class="pl-c">// Custom (e.g., local GPT4Free instance)</span>
-<span class="pl-k">const</span> <span class="pl-s1">client</span> <span class="pl-c1">=</span> <span class="pl-k">new</span> <span class="pl-v">Client</span><span class="pl-kos">(</span><span class="pl-kos">{</span> <span class="pl-c1">baseUrl</span>: <span class="pl-s">'http://localhost:8080/v1'</span><span class="pl-kos">,</span> <span class="pl-c1">apiKey</span>: <span class="pl-s">'secret'</span> <span class="pl-kos">}</span><span class="pl-kos">)</span><span class="pl-kos">;</span></pre></div>
+// Custom (e.g., local GPT4Free instance)
+const client = new Client({ baseUrl: &#x27;http://localhost:8080/v1&#x27;, apiKey: &#x27;secret&#x27; });</code></pre>
 <p>All clients conform to the same method interfaces for completions, models, and image generation.</p>
+<h3>CORS Proxy Providers</h3>
+<p>The <code>Kilo</code> API does not send CORS headers, so requests are routed
+through a CORS proxy (<code>https://proxy.corsfix.com/?</code>) by default. corsfix is free
+for <code>localhost</code> — for production on <code>g4f.dev</code> a free <a href="https://corsfix.com">corsfix</a>
+registration for your domain is required. You can customize or disable proxying:</p>
+<pre><code class="language-js">// Use a custom CORS proxy
+const client = new Kilo({ corsProxy: &#x27;https://my-proxy/?&#x27; });
+
+// Disable proxying (e.g. when calling from a server or extension)
+const client = new Kilo({ corsProxy: false });</code></pre>
+<p>Anonymous (keyless) access is restricted to free models: <code>kilo-auto/free</code> and
+models ending in <code>:free</code> for Kilo.
+Pass an <code>apiKey</code> to unlock all models.</p>
 <hr>
 <h2>Chat Completions</h2>
 <h3>Regular Completion</h3>
-<div class="highlight highlight-source-js"><pre class="notranslate"><span class="pl-k">const</span> <span class="pl-s1">result</span> <span class="pl-c1">=</span> <span class="pl-k">await</span> <span class="pl-s1">client</span><span class="pl-kos">.</span><span class="pl-c1">chat</span><span class="pl-kos">.</span><span class="pl-c1">completions</span><span class="pl-kos">.</span><span class="pl-en">create</span><span class="pl-kos">(</span><span class="pl-kos">{</span>
-  <span class="pl-c1">model</span>: <span class="pl-s">'gpt-4.1'</span><span class="pl-kos">,</span>
-  <span class="pl-c1">messages</span>: <span class="pl-kos">[</span>
-    <span class="pl-kos">{</span> <span class="pl-c1">role</span>: <span class="pl-s">'system'</span><span class="pl-kos">,</span> <span class="pl-c1">content</span>: <span class="pl-s">'You are a helpful assistant.'</span> <span class="pl-kos">}</span><span class="pl-kos">,</span>
-    <span class="pl-kos">{</span> <span class="pl-c1">role</span>: <span class="pl-s">'user'</span><span class="pl-kos">,</span> <span class="pl-c1">content</span>: <span class="pl-s">'Tell me a joke.'</span> <span class="pl-kos">}</span>
-  <span class="pl-kos">]</span>
-<span class="pl-kos">}</span><span class="pl-kos">)</span><span class="pl-kos">;</span></pre></div>
+<pre><code class="language-js">const result = await client.chat.completions.create({
+  model: &#x27;gpt-4.1&#x27;,
+  messages: [
+    { role: &#x27;system&#x27;, content: &#x27;You are a helpful assistant.&#x27; },
+    { role: &#x27;user&#x27;, content: &#x27;Tell me a joke.&#x27; }
+  ]
+});</code></pre>
 <h3>Streaming Completion</h3>
-<div class="highlight highlight-source-js"><pre class="notranslate"><span class="pl-k">const</span> <span class="pl-s1">stream</span> <span class="pl-c1">=</span> <span class="pl-k">await</span> <span class="pl-s1">client</span><span class="pl-kos">.</span><span class="pl-c1">chat</span><span class="pl-kos">.</span><span class="pl-c1">completions</span><span class="pl-kos">.</span><span class="pl-en">create</span><span class="pl-kos">(</span><span class="pl-kos">{</span>
-  <span class="pl-c1">model</span>: <span class="pl-s">'gpt-4.1'</span><span class="pl-kos">,</span>
-  <span class="pl-c1">messages</span>: <span class="pl-kos">[</span>...<span class="pl-kos">]</span><span class="pl-kos">,</span>
-  <span class="pl-c1">stream</span>: <span class="pl-c1">true</span>
-<span class="pl-kos">}</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
+<pre><code class="language-js">const stream = await client.chat.completions.create({
+  model: &#x27;gpt-4.1&#x27;,
+  messages: [...],
+  stream: true
+});
 
-<span class="pl-k">for</span> <span class="pl-k">await</span> <span class="pl-kos">(</span><span class="pl-k">const</span> <span class="pl-s1">chunk</span> <span class="pl-k">of</span> <span class="pl-s1">stream</span><span class="pl-kos">)</span> <span class="pl-kos">{</span>
-  <span class="pl-smi">console</span><span class="pl-kos">.</span><span class="pl-en">log</span><span class="pl-kos">(</span><span class="pl-s1">chunk</span><span class="pl-kos">.</span><span class="pl-c1">choices</span><span class="pl-kos">[</span><span class="pl-c1">0</span><span class="pl-kos">]</span><span class="pl-kos">?.</span><span class="pl-c1">delta</span><span class="pl-kos">?.</span><span class="pl-c1">content</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
-<span class="pl-kos">}</span></pre></div>
+for await (const chunk of stream) {
+  console.log(chunk.choices[0]?.delta?.content);
+}</code></pre>
 <hr>
 <h2>Image Generation</h2>
-<div class="highlight highlight-source-js"><pre class="notranslate"><span class="pl-k">const</span> <span class="pl-s1">result</span> <span class="pl-c1">=</span> <span class="pl-k">await</span> <span class="pl-s1">client</span><span class="pl-kos">.</span><span class="pl-c1">images</span><span class="pl-kos">.</span><span class="pl-en">generate</span><span class="pl-kos">(</span><span class="pl-kos">{</span>
-  <span class="pl-c1">model</span>: <span class="pl-s">'flux'</span><span class="pl-kos">,</span> <span class="pl-c">// Or "gpt-image", "sdxl-turbo"</span>
-  <span class="pl-c1">prompt</span>: <span class="pl-s">'A futuristic city skyline at night'</span><span class="pl-kos">,</span>
-  <span class="pl-c1">size</span>: <span class="pl-s">'512x512'</span> <span class="pl-c">// Optional</span>
-<span class="pl-kos">}</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
+<pre><code class="language-js">const result = await client.images.generate({
+  model: &#x27;flux&#x27;, // Or &quot;gpt-image&quot;, &quot;sdxl-turbo&quot;
+  prompt: &#x27;A futuristic city skyline at night&#x27;,
+  size: &#x27;512x512&#x27; // Optional
+});
 
-<span class="pl-k">const</span> <span class="pl-s1">image</span> <span class="pl-c1">=</span> <span class="pl-k">new</span> <span class="pl-v">Image</span><span class="pl-kos">(</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
-<span class="pl-s1">image</span><span class="pl-kos">.</span><span class="pl-c1">src</span> <span class="pl-c1">=</span> <span class="pl-s1">result</span><span class="pl-kos">.</span><span class="pl-c1">data</span><span class="pl-kos">[</span><span class="pl-c1">0</span><span class="pl-kos">]</span><span class="pl-kos">.</span><span class="pl-c1">url</span><span class="pl-kos">;</span>
-<span class="pl-smi">document</span><span class="pl-kos">.</span><span class="pl-c1">body</span><span class="pl-kos">.</span><span class="pl-en">appendChild</span><span class="pl-kos">(</span><span class="pl-s1">image</span><span class="pl-kos">)</span><span class="pl-kos">;</span></pre></div>
+const image = new Image();
+image.src = result.data[0].url;
+document.body.appendChild(image);</code></pre>
 <hr>
 <h2>Audio Modality Support</h2>
-<div class="highlight highlight-source-js"><pre class="notranslate"><span class="pl-k">const</span> <span class="pl-s1">result</span> <span class="pl-c1">=</span> <span class="pl-k">await</span> <span class="pl-s1">client</span><span class="pl-kos">.</span><span class="pl-c1">chat</span><span class="pl-kos">.</span><span class="pl-c1">completions</span><span class="pl-kos">.</span><span class="pl-en">create</span><span class="pl-kos">(</span><span class="pl-kos">{</span>
-  <span class="pl-c1">model</span>: <span class="pl-s">'gpt-4o-audio'</span><span class="pl-kos">,</span>
-  <span class="pl-c1">messages</span>: <span class="pl-kos">[</span>...<span class="pl-kos">]</span><span class="pl-kos">,</span>
-  <span class="pl-c1">audio</span>: <span class="pl-kos">{</span>
-    <span class="pl-c1">voice</span>: <span class="pl-s">'alloy'</span><span class="pl-kos">,</span>
-    <span class="pl-c1">format</span>: <span class="pl-s">'mp3'</span>
-  <span class="pl-kos">}</span><span class="pl-kos">,</span>
-  <span class="pl-c1">modalities</span>: <span class="pl-kos">[</span><span class="pl-s">'text'</span><span class="pl-kos">,</span> <span class="pl-s">'audio'</span><span class="pl-kos">]</span>
-<span class="pl-kos">}</span><span class="pl-kos">)</span><span class="pl-kos">;</span></pre></div>
+<pre><code class="language-js">const result = await client.chat.completions.create({
+  model: &#x27;gpt-4o-audio&#x27;,
+  messages: [...],
+  audio: {
+    voice: &#x27;alloy&#x27;,
+    format: &#x27;mp3&#x27;
+  },
+  modalities: [&#x27;text&#x27;, &#x27;audio&#x27;]
+});</code></pre>
 <hr>
 <h2>Model Listing</h2>
-<div class="highlight highlight-source-js"><pre class="notranslate"><span class="pl-k">const</span> <span class="pl-s1">models</span> <span class="pl-c1">=</span> <span class="pl-k">await</span> <span class="pl-s1">client</span><span class="pl-kos">.</span><span class="pl-c1">models</span><span class="pl-kos">.</span><span class="pl-en">list</span><span class="pl-kos">(</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
-<span class="pl-s1">models</span><span class="pl-kos">.</span><span class="pl-en">forEach</span><span class="pl-kos">(</span><span class="pl-s1">m</span> <span class="pl-c1">=&gt;</span> <span class="pl-smi">console</span><span class="pl-kos">.</span><span class="pl-en">log</span><span class="pl-kos">(</span><span class="pl-s1">m</span><span class="pl-kos">.</span><span class="pl-c1">id</span><span class="pl-kos">,</span> <span class="pl-s1">m</span><span class="pl-kos">.</span><span class="pl-c1">type</span><span class="pl-kos">)</span><span class="pl-kos">)</span><span class="pl-kos">;</span></pre></div>
+<pre><code class="language-js">const models = await client.models.list();
+models.forEach(m =&gt; console.log(m.id, m.type));</code></pre>
 <hr>
 <h3><strong>List All Models for All Providers</strong></h3>
 <p>You can also iterate through every available provider and fetch their supported models in one go:</p>
-<div class="highlight highlight-source-js"><pre class="notranslate"><span class="pl-k">import</span> <span class="pl-s1">providers</span> <span class="pl-k">from</span> <span class="pl-s">'@gpt4free/g4f.dev/providers'</span><span class="pl-kos">;</span>
-<span class="pl-k">import</span> <span class="pl-kos">{</span> <span class="pl-s1">createClient</span> <span class="pl-kos">}</span> <span class="pl-k">from</span> <span class="pl-s">'@gpt4free/g4f.dev/providers'</span><span class="pl-kos">;</span>
+<pre><code class="language-js">import { loadProviders, createClient } from &#x27;@gpt4free/g4f.dev/providers&#x27;;
 
-<span class="pl-c">// Example usage: Fetch and log models for each provider</span>
-<span class="pl-k">const</span> <span class="pl-s1">providerModels</span> <span class="pl-c1">=</span> <span class="pl-kos">{</span><span class="pl-kos">}</span><span class="pl-kos">;</span>
-<span class="pl-k">for</span> <span class="pl-kos">(</span><span class="pl-k">const</span> <span class="pl-s1">key</span> <span class="pl-k">of</span> <span class="pl-v">Object</span><span class="pl-kos">.</span><span class="pl-en">keys</span><span class="pl-kos">(</span><span class="pl-s1">providers</span><span class="pl-kos">)</span><span class="pl-kos">)</span> <span class="pl-kos">{</span>
-    <span class="pl-smi">console</span><span class="pl-kos">.</span><span class="pl-en">log</span><span class="pl-kos">(</span><span class="pl-s">'Provider:'</span><span class="pl-kos">,</span> <span class="pl-s1">key</span><span class="pl-kos">,</span> <span class="pl-s1">providers</span><span class="pl-kos">[</span><span class="pl-s1">key</span><span class="pl-kos">]</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
-    <span class="pl-k">try</span> <span class="pl-kos">{</span>
-        <span class="pl-k">const</span> <span class="pl-s1">client</span> <span class="pl-c1">=</span> <span class="pl-en">createClient</span><span class="pl-kos">(</span><span class="pl-s1">key</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
-        <span class="pl-s1">providerModels</span><span class="pl-kos">[</span><span class="pl-s1">key</span><span class="pl-kos">]</span> <span class="pl-c1">=</span> <span class="pl-k">await</span> <span class="pl-s1">client</span><span class="pl-kos">.</span><span class="pl-c1">models</span><span class="pl-kos">.</span><span class="pl-en">list</span><span class="pl-kos">(</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
-        <span class="pl-smi">console</span><span class="pl-kos">.</span><span class="pl-en">log</span><span class="pl-kos">(</span><span class="pl-s">`Models for provider "<span class="pl-s1"><span class="pl-kos">${</span><span class="pl-s1">key</span><span class="pl-kos">}</span></span>":`</span><span class="pl-kos">,</span> <span class="pl-s1">providerModels</span><span class="pl-kos">[</span><span class="pl-s1">key</span><span class="pl-kos">]</span><span class="pl-kos">.</span><span class="pl-en">map</span><span class="pl-kos">(</span><span class="pl-s1">m</span> <span class="pl-c1">=&gt;</span> <span class="pl-s1">m</span><span class="pl-kos">.</span><span class="pl-c1">id</span><span class="pl-kos">)</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
-    <span class="pl-kos">}</span> <span class="pl-k">catch</span> <span class="pl-kos">(</span><span class="pl-s1">error</span><span class="pl-kos">)</span> <span class="pl-kos">{</span>
-        <span class="pl-smi">console</span><span class="pl-kos">.</span><span class="pl-en">error</span><span class="pl-kos">(</span><span class="pl-s">`Error fetching models for provider "<span class="pl-s1"><span class="pl-kos">${</span><span class="pl-s1">key</span><span class="pl-kos">}</span></span>":`</span><span class="pl-kos">,</span> <span class="pl-s1">error</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
-    <span class="pl-kos">}</span>
-<span class="pl-kos">}</span>
+const providers = await loadProviders();
 
-<span class="pl-k">export</span> <span class="pl-kos">{</span> <span class="pl-s1">providers</span><span class="pl-kos">,</span> <span class="pl-s1">createClient</span><span class="pl-kos">,</span> <span class="pl-s1">providerModels</span> <span class="pl-kos">}</span><span class="pl-kos">;</span></pre></div>
+// Example usage: Fetch and log models for each provider
+const providerModels = {};
+for (const key of Object.keys(providers)) {
+    console.log(&#x27;Provider:&#x27;, key, providers[key]);
+    try {
+        const client = await createClient(key);
+        providerModels[key] = await client.models.list();
+        console.log(`Models for provider &quot;${key}&quot;:`, providerModels[key].map(m =&gt; m.id));
+    } catch (error) {
+        console.error(`Error fetching models for provider &quot;${key}&quot;:`, error);
+    }
+}
+
+export { providers, createClient, providerModels };</code></pre>
 <p>This snippet will:</p>
-<ul>
-<li>Loop through all built-in providers.</li>
-<li>Create a client for each provider.</li>
-<li>Fetch and list all models they support.</li>
-<li>Store results in a <code class="notranslate">providerModels</code> object for later use.</li>
-</ul>
+<ul><li><p>Loop through all built-in providers.</p></li><li><p>Create a client for each provider.</p></li><li><p>Fetch and list all models they support.</p></li><li><p>Store results in a <code>providerModels</code> object for later use.</p></li></ul>
 <hr>
 <h2>Multi-Provider Web UI Example</h2>
-<p>You can create a browser-based chat UI supporting multiple providers and models. See <a href="../chat/pro.html"><code class="notranslate">pro.html</code></a> for a working example.</p>
+<p>You can create a browser-based chat UI supporting multiple providers and models. See <a href="../chat/pro.html"> 0 </a> for a working example.</p>
 <h3>Features:</h3>
-<ul>
-<li>Dynamic model loading per provider</li>
-<li>Chat and image model routing</li>
-<li>API key input</li>
-<li>Markdown rendering</li>
-</ul>
+<ul><li><p>Dynamic model loading per provider</p></li><li><p>Chat and image model routing</p></li><li><p>API key input</p></li><li><p>Markdown rendering</p></li></ul>
 <hr>
 <h2>Configuration Options</h2>
-<markdown-accessiblity-table><table role="table">
+<table>
 <thead>
 <tr>
 <th>Option</th>
@@ -559,34 +266,34 @@
 </thead>
 <tbody>
 <tr>
-<td><code class="notranslate">baseUrl</code></td>
+<td><code>baseUrl</code></td>
 <td>string</td>
 <td>Override API base URL</td>
 <td>Depends on provider</td>
 </tr>
 <tr>
-<td><code class="notranslate">apiKey</code></td>
+<td><code>apiKey</code></td>
 <td>string</td>
 <td>Authorization key/token</td>
-<td><code class="notranslate">undefined</code></td>
+<td><code>undefined</code></td>
 </tr>
 <tr>
-<td><code class="notranslate">extraHeaders</code></td>
+<td><code>extraHeaders</code></td>
 <td>object</td>
 <td>Custom headers</td>
-<td><code class="notranslate">{}</code></td>
+<td><code>{}</code></td>
 </tr>
 <tr>
-<td><code class="notranslate">modelAliases</code></td>
+<td><code>modelAliases</code></td>
 <td>object</td>
 <td>Shortcut names for models</td>
 <td>[See below]</td>
 </tr>
 </tbody>
-</table></markdown-accessiblity-table>
+</table>
 <hr>
 <h2>Default Model Aliases</h2>
-<markdown-accessiblity-table><table role="table">
+<table>
 <thead>
 <tr>
 <th>Alias</th>
@@ -595,150 +302,83 @@
 </thead>
 <tbody>
 <tr>
-<td><code class="notranslate">gpt-4.1</code></td>
-<td><code class="notranslate">openai-large</code></td>
+<td><code>gpt-4.1</code></td>
+<td><code>openai-large</code></td>
 </tr>
 <tr>
-<td><code class="notranslate">gpt-4.1-mini</code></td>
-<td><code class="notranslate">openai</code></td>
+<td><code>gpt-4.1-mini</code></td>
+<td><code>openai</code></td>
 </tr>
 <tr>
-<td><code class="notranslate">deepseek-v3</code></td>
-<td><code class="notranslate">deepseek</code></td>
+<td><code>deepseek-v3</code></td>
+<td><code>deepseek</code></td>
 </tr>
 </tbody>
-</table></markdown-accessiblity-table>
+</table>
 <hr>
 <h2>Error Handling</h2>
 <p>Client throws informative errors for:</p>
-<ul>
-<li>Network/API issues</li>
-<li>Unsupported streaming environments</li>
-<li>Model fetch or alias errors</li>
-</ul>
+<ul><li><p>Network/API issues</p></li><li><p>Unsupported streaming environments</p></li><li><p>Model fetch or alias errors</p></li></ul>
 <hr>
 <h2>Notes</h2>
-<ul>
-<li>Streaming requires a modern browser with <code class="notranslate">ReadableStream</code> support</li>
-<li>Models list includes type info for routing (e.g., <code class="notranslate">chat</code>, <code class="notranslate">image</code>)</li>
-<li>Markdown (<code class="notranslate">marked</code>) can be used for rich text rendering in browser UIs</li>
-</ul>
-</main>
+<ul><li><p>Streaming requires a modern browser with <code>ReadableStream</code> support</p></li><li><p>Models list includes type info for routing (e.g., <code>chat</code>, <code>image</code>)</p></li><li><p>Markdown (<code>marked</code>) can be used for rich text rendering in browser UIs</p></li></ul>
+    </article>
+    <footer class="docs-foot">
+      <a class="arrow-link" href="https://github.com/xtekky/gpt4free/tree/main/docs" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg> Edit on GitHub</a>
+      <a class="arrow-link" href="https://github.com/xtekky/gpt4free/issues/new" target="_blank" rel="noopener">Report a problem <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+    </footer>
+  </main>
+  <aside class="docs-toc" aria-label="On this page">
+    <h2>On this page</h2>
+    <ol id="docs-toc-list"></ol>
+  </aside>
+</div>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/"><img src="/dist/img/g4f.svg" alt="" width="24" height="24" loading="lazy"><span>GPT4Free</span></a>
+        <p class="footer-note">An open-source project that makes AI models reachable through one free, OpenAI-compatible interface. Not affiliated with OpenAI.</p>
+      </div>
+      <div>
+        <h2>Product</h2>
+        <ul>
+          <li><a href="/chat/">Chat</a></li>
+          <li><a href="/playground/">Playground</a></li>
+          <li><a href="/search.html">Search</a></li>
+          <li><a href="/home.html">Tools</a></li>
+          <li><a href="/apps/">Apps</a></li>
+          <li><a href="/#download">Downloads</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Developers</h2>
+        <ul>
+          <li><a href="/docs/">Documentation</a></li>
+          <li><a href="/docs/ready_to_use.html">Hosted endpoints</a></li>
+          <li><a href="/api-docs.html">API reference</a></li>
+          <li><a href="/docs/providers/">Providers</a></li>
+          <li><a href="/status.html">Status</a></li>
+          <li><a href="/stats.html">Usage stats</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <ul>
+          <li><a href="/manifesto.html">Manifesto</a></li>
+          <li><a href="/community.html">Community</a></li>
+          <li><a href="/members.html">Members</a></li>
+          <li><a href="/transparency.html">Transparency</a></li>
+          <li><a href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener">GitHub</a></li>
+          <li><a href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener">Discord</a></li>
+        </ul>
+      </div>
     </div>
-
-    
-    <script>
-        // Toggle Translation Widget
-        document.getElementById("translate-toggle").addEventListener("click", function() {
-            const el = document.getElementById("google_translate_element");
-            el.style.display = (el.style.display === "none") ? "block" : "none";
-        });
-
-        function googleTranslateElementInit() {
-            new google.translate.TranslateElement({
-                pageLanguage: 'en',
-                layout: google.translate.TranslateElement.InlineLayout.SIMPLE
-            }, 'google_translate_element');
-        }
-    </script>
-    <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
-
-    <script>
-        // Enhanced syntax highlighting with error handling
-        document.addEventListener('DOMContentLoaded', function() {
-            try {
-                // Generate table of contents
-                generateTableOfContents();
-            } catch (error) {
-                console.error('Error generating table of contents:', error);
-            }
-        });
-
-        function generateTableOfContents() {
-            const headings = document.querySelectorAll('main h2, main h3');
-            const tocList = document.getElementById('toc-list');
-            
-            if (!tocList || headings.length === 0) return;
-            
-            tocList.innerHTML = '';
-            
-            headings.forEach(function(heading, index) {
-                const id = heading.id || `heading-${index}`;
-                if (!heading.id) {
-                    heading.id = id;
-                }
-                
-                const li = document.createElement('li');
-                const a = document.createElement('a');
-                a.href = `#${id}`;
-                a.textContent = heading.textContent;
-                a.setAttribute('aria-label', `Jump to ${heading.textContent}`);
-                
-                if (heading.tagName === 'H3') {
-                    li.style.marginLeft = '1rem';
-                    li.style.fontSize = '0.9em';
-                }
-                
-                li.appendChild(a);
-                tocList.appendChild(li);
-            });
-        }
-
-        // Smooth scrolling for anchor links
-        document.addEventListener('click', function(e) {
-            if (e.target.tagName === 'A' && e.target.getAttribute('href').startsWith('#')) {
-                e.preventDefault();
-                const target = document.querySelector(e.target.getAttribute('href'));
-                if (target) {
-                    target.scrollIntoView({
-                        behavior: 'smooth',
-                        block: 'start'
-                    });
-                }
-            }
-        });
-
-        // Add copy button to code blocks
-        document.querySelectorAll('pre code, .highlight pre').forEach(function(block) {
-            const button = document.createElement('button');
-            button.textContent = 'Copy';
-            button.className = 'copy-button';
-            button.style.cssText = `
-                position: absolute;
-                top: 0.5rem;
-                right: 0.5rem;
-                background: rgba(139, 61, 255, 0.8);
-                color: white;
-                border: none;
-                padding: 0.25rem 0.5rem;
-                border-radius: 4px;
-                cursor: pointer;
-                font-size: 0.8rem;
-                opacity: 0;
-                transition: opacity 0.3s ease;
-            `;
-            
-            const pre = block.parentElement;
-            pre.style.position = 'relative';
-            pre.appendChild(button);
-            
-            pre.addEventListener('mouseenter', function() {
-                button.style.opacity = '1';
-            });
-            
-            pre.addEventListener('mouseleave', function() {
-                button.style.opacity = '0';
-            });
-            
-            button.addEventListener('click', function() {
-                navigator.clipboard.writeText(block.textContent).then(function() {
-                    button.textContent = 'Copied!';
-                    setTimeout(function() {
-                        button.textContent = 'Copy';
-                    }, 2000);
-                });
-            });
-        });
-    </script>
+    <div class="footer-bottom">
+      <span>&copy; <span data-year>2026</span> GPT4Free contributors</span>
+      <span class="cluster" style="--gap:18px"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="https://github.com/gpt4free/g4f.dev" target="_blank" rel="noopener">Site source</a></span>
+    </div>
+  </div>
+</footer>
 </body>
 </html>

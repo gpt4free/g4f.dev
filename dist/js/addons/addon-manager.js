@@ -57,21 +57,28 @@
         if (document.getElementById('chat-addon-manager-btn')) return;
         const btn = document.createElement('button');
         btn.id = 'chat-addon-manager-btn';
+        btn.type = 'button';
         btn.title = 'Addon Manager';
         btn.setAttribute('aria-label', 'Open Addon Manager');
+        btn.addEventListener('click', () => openManager());
+        // Prefer a regular entry in the sidebar addon panel: the floating
+        // button used to cover the chat composer and other widgets.
+        const panel = document.getElementById('addon-panel');
+        if (panel) {
+            btn.className = 'addon-panel-item';
+            btn.innerHTML = '<i class="fa-solid fa-puzzle-piece" aria-hidden="true"></i><span>Manage addons</span>';
+            panel.appendChild(btn);
+            return;
+        }
         btn.innerHTML = '<i class="fa-solid fa-puzzle-piece" aria-hidden="true"></i>';
         btn.style.cssText = `
-            position: fixed; bottom: 38px; right: 18px; z-index: 9000;
-            width: 44px; height: 44px; border-radius: 50%;
+            position: fixed; bottom: 16px; left: 16px; z-index: 9000;
+            width: 40px; height: 40px; border-radius: 10px;
             border: 1px solid var(--border, #333); cursor: pointer;
             background: var(--background, #1e1e2e); color: var(--text, #e0e0e0);
             display: flex; align-items: center; justify-content: center;
-            font-size: 18px; box-shadow: 0 4px 16px rgba(0,0,0,.35);
-            transition: transform .15s, opacity .15s;
+            font-size: 16px; box-shadow: 0 4px 16px rgba(0,0,0,.35);
         `;
-        btn.addEventListener('mouseenter', () => { btn.style.transform = 'scale(1.08)'; });
-        btn.addEventListener('mouseleave', () => { btn.style.transform = 'scale(1)'; });
-        btn.addEventListener('click', () => openManager());
         document.body.appendChild(btn);
     }
 

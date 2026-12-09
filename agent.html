@@ -7,18 +7,15 @@
     <meta name="description" content="Interactive AI Agent Workbench powered by G4F AgentTools provider and Model Context Protocol (MCP).">
     
     <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="/dist/css/all.min.css">
     <link rel="stylesheet" href="/dist/css/brand-icons.css">
     
     <style>
         :root {
-            --bg-dark: #060b0e;
-            --bg-card: rgba(10, 24, 19, 0.82);
-            --bg-card-hover: rgba(14, 34, 27, 0.95);
+            --bg-dark: #0a0a0b;
+            --bg-card: rgba(19, 19, 21, 0.82);
+            --bg-card-hover: rgba(19, 19, 21, 0.95);
             --border-color: rgba(16, 185, 129, 0.22);
             --border-active: rgba(16, 185, 129, 0.55);
             --primary: #10b981;
@@ -26,7 +23,7 @@
             --accent-cyan: #34d399;
             --accent-emerald: #10b981;
             --accent-amber: #f59e0b;
-            --text-main: #f0fdf4;
+            --text-main: #ededef;
             --text-muted: #86efac;
             --font-main: 'Inter', system-ui, -apple-system, sans-serif;
             --font-code: 'Fira Code', monospace;
@@ -58,7 +55,7 @@
             justify-content: space-between;
             padding: 1rem 2rem;
             border-bottom: 1px solid var(--border-color);
-            background: rgba(9, 13, 22, 0.8);
+            background: rgba(19, 19, 21, 0.8);
             backdrop-filter: blur(12px);
             position: sticky;
             top: 0;
@@ -83,7 +80,7 @@
             align-items: center;
             justify-content: center;
             color: #fff;
-            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.35);
+            box-shadow: 0 4px 15px rgba(255, 90, 31, 0.35);
         }
 
         .brand-badge {
@@ -91,9 +88,9 @@
             text-transform: uppercase;
             padding: 0.2rem 0.5rem;
             border-radius: 20px;
-            background: rgba(99, 102, 241, 0.2);
-            color: #a5b4fc;
-            border: 1px solid rgba(99, 102, 241, 0.4);
+            background: rgba(255, 90, 31, 0.2);
+            color: #ff7340;
+            border: 1px solid rgba(255, 90, 31, 0.4);
             font-weight: 600;
         }
 
@@ -180,7 +177,7 @@
 
         .form-select, .form-input {
             width: 100%;
-            background: rgba(15, 23, 42, 0.8);
+            background: rgba(19, 19, 21, 0.8);
             border: 1px solid var(--border-color);
             border-radius: 8px;
             padding: 0.6rem 0.8rem;
@@ -193,7 +190,7 @@
 
         .form-select:focus, .form-input:focus {
             border-color: var(--primary);
-            box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+            box-shadow: 0 0 0 2px rgba(255, 90, 31, 0.2);
         }
 
         /* Range Slider */
@@ -211,7 +208,7 @@
         .slider-value {
             font-family: var(--font-code);
             font-size: 0.85rem;
-            background: rgba(15, 23, 42, 0.8);
+            background: rgba(19, 19, 21, 0.8);
             padding: 0.2rem 0.5rem;
             border-radius: 4px;
             border: 1px solid var(--border-color);
@@ -230,7 +227,7 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            background: rgba(15, 23, 42, 0.5);
+            background: rgba(19, 19, 21, 0.5);
             border: 1px solid var(--border-color);
             padding: 0.5rem 0.75rem;
             border-radius: 8px;
@@ -309,11 +306,11 @@
         .agent .avatar {
             background: var(--primary-gradient);
             color: #fff;
-            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+            box-shadow: 0 4px 12px rgba(255, 90, 31, 0.3);
         }
 
         .message-bubble {
-            background: rgba(15, 23, 42, 0.7);
+            background: rgba(19, 19, 21, 0.7);
             border: 1px solid var(--border-color);
             padding: 1rem 1.25rem;
             border-radius: 14px;
@@ -322,8 +319,8 @@
         }
 
         .user .message-bubble {
-            background: rgba(99, 102, 241, 0.15);
-            border-color: rgba(99, 102, 241, 0.3);
+            background: rgba(255, 90, 31, 0.15);
+            border-color: rgba(255, 90, 31, 0.3);
         }
 
         /* Agent Step Details */
@@ -338,12 +335,12 @@
             display: inline-flex;
             align-items: center;
             gap: 0.5rem;
-            background: rgba(30, 41, 59, 0.8);
-            border: 1px solid rgba(99, 102, 241, 0.3);
+            background: rgba(19, 19, 21, 0.8);
+            border: 1px solid rgba(255, 90, 31, 0.3);
             padding: 0.35rem 0.75rem;
             border-radius: 20px;
             font-size: 0.75rem;
-            color: #a5b4fc;
+            color: #ff7340;
             font-family: var(--font-code);
         }
 
@@ -364,7 +361,7 @@
         /* Tool Call & Response Inspector Cards */
         .tool-card {
             background: rgba(13, 17, 23, 0.85);
-            border: 1px solid rgba(56, 189, 248, 0.25);
+            border: 1px solid rgba(255, 90, 31, 0.25);
             border-left: 3px solid var(--accent-cyan);
             border-radius: 10px;
             margin: 0.6rem 0;
@@ -388,7 +385,7 @@
         }
 
         .tool-card-header:hover {
-            background: rgba(56, 189, 248, 0.12);
+            background: rgba(255, 90, 31, 0.12);
         }
 
         .tool-card-title {
@@ -398,9 +395,9 @@
         }
 
         .tool-card-badge {
-            background: rgba(56, 189, 248, 0.15);
-            border: 1px solid rgba(56, 189, 248, 0.35);
-            color: #7dd3fc;
+            background: rgba(255, 90, 31, 0.15);
+            border: 1px solid rgba(255, 90, 31, 0.35);
+            color: #ff7340;
             font-size: 0.65rem;
             padding: 0.1rem 0.45rem;
             border-radius: 4px;
@@ -428,7 +425,7 @@
         }
 
         .tool-args-box, .tool-result-box {
-            background: rgba(15, 23, 42, 0.8);
+            background: rgba(19, 19, 21, 0.8);
             border: 1px solid rgba(255, 255, 255, 0.08);
             border-radius: 6px;
             padding: 0.6rem 0.8rem;
@@ -471,9 +468,9 @@
         }
 
         .reasoning-block {
-            background: rgba(15, 23, 42, 0.6);
-            border: 1px solid rgba(129, 140, 248, 0.3);
-            border-left: 3px solid #818cf8;
+            background: rgba(19, 19, 21, 0.6);
+            border: 1px solid rgba(255, 90, 31, 0.3);
+            border-left: 3px solid #ff7340;
             border-radius: 10px;
             margin: 0.6rem 0;
             overflow: hidden;
@@ -485,7 +482,7 @@
             align-items: center;
             justify-content: space-between;
             padding: 0.5rem 0.85rem;
-            background: rgba(30, 41, 59, 0.5);
+            background: rgba(19, 19, 21, 0.5);
             cursor: pointer;
             user-select: none;
             font-size: 0.8rem;
@@ -495,7 +492,7 @@
         }
 
         .reasoning-header:hover {
-            background: rgba(99, 102, 241, 0.2);
+            background: rgba(255, 90, 31, 0.2);
         }
 
         .reasoning-title {
@@ -505,9 +502,9 @@
         }
 
         .reasoning-badge {
-            background: rgba(129, 140, 248, 0.2);
-            border: 1px solid rgba(129, 140, 248, 0.4);
-            color: #a5b4fc;
+            background: rgba(255, 90, 31, 0.2);
+            border: 1px solid rgba(255, 90, 31, 0.4);
+            color: #ff7340;
             font-size: 0.675rem;
             padding: 0.1rem 0.45rem;
             border-radius: 4px;
@@ -537,7 +534,7 @@
 
         .toggle-icon {
             transition: transform 0.2s;
-            color: #818cf8;
+            color: #ff7340;
             font-size: 0.75rem;
         }
 
@@ -548,7 +545,7 @@
             flex-wrap: wrap;
             padding: 0.75rem 1.5rem;
             border-top: 1px solid var(--border-color);
-            background: rgba(15, 23, 42, 0.3);
+            background: rgba(19, 19, 21, 0.3);
         }
 
         .chip {
@@ -563,8 +560,8 @@
         }
 
         .chip:hover {
-            background: rgba(99, 102, 241, 0.15);
-            border-color: rgba(99, 102, 241, 0.4);
+            background: rgba(255, 90, 31, 0.15);
+            border-color: rgba(255, 90, 31, 0.4);
             color: #fff;
         }
 
@@ -682,7 +679,7 @@
             align-items: center;
             justify-content: space-between;
             padding: 0.8rem 1.2rem;
-            background: rgba(14, 28, 23, 0.9);
+            background: rgba(19, 19, 21, 0.9);
             border-bottom: 1px solid var(--border-color);
         }
 
@@ -720,7 +717,7 @@
             justify-content: flex-end;
             gap: 0.75rem;
             padding: 0.8rem 1.2rem;
-            background: rgba(14, 28, 23, 0.9);
+            background: rgba(19, 19, 21, 0.9);
             border-top: 1px solid var(--border-color);
         }
 
@@ -734,6 +731,10 @@
             }
         }
     </style>
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/app.css">
+  <script src="/dist/js/site.js" defer></script>
 </head>
 <body>
 

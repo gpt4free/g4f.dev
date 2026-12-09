@@ -1,139 +1,217 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>G4F Dev Apps Showcase</title>
-  <style>
-    body, html {
-      margin: 0; padding: 0; height: 100vh; overflow: hidden;
-      font-family: Arial, sans-serif;
-      background: #f0f0f0;
-      display: flex;
-      flex-direction: column;
-    }
-    #app-selector {
-      background: #222;
-      color: white;
-      padding: 10px;
-      flex: 0 0 auto;
-      display: flex;
-      gap: 10px;
-      overflow-x: auto;
-      white-space: nowrap;
-    }
-    #app-selector button {
-      background: #444;
-      border: none;
-      color: white;
-      padding: 8px 12px;
-      font-size: 14px;
-      border-radius: 4px;
-      cursor: pointer;
-      user-select: none;
-      transition: background-color 0.3s;
-    }
-    #app-selector button:hover, #app-selector button.active {
-      background: #08f;
-    }
-    #iframe-container {
-      position: relative;
-      flex: 1 1 auto;
-      height: calc(100vh - 48px); /* selector height + padding approx */
-      width: 100%;
-      overflow: hidden;
-    }
-    iframe {
-      position: absolute;
-      top: 0; left: 0;
-      width: 100%;
-      height: 100%;
-      border: none;
-      z-index: 1000; /* iframe always on top */
-    }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apps · GPT4Free</title>
+  <meta name="description" content="Single-file tools, games and demos that run in the browser on top of the GPT4Free JavaScript client.">
+  <link rel="canonical" href="https://g4f.dev/apps/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="GPT4Free">
+  <meta property="og:title" content="Apps · GPT4Free">
+  <meta property="og:description" content="Single-file tools, games and demos that run in the browser on top of the GPT4Free JavaScript client.">
+  <meta property="og:url" content="https://g4f.dev/apps/">
+  <meta property="og:image" content="https://g4f.dev/dist/img/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Apps · GPT4Free">
+  <meta name="twitter:description" content="Single-file tools, games and demos that run in the browser on top of the GPT4Free JavaScript client.">
+  <meta name="twitter:image" content="https://g4f.dev/dist/img/og-image.png">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
+  <link rel="icon" href="/dist/img/g4f-32x32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/dist/img/g4f-180x180.png">
+  <link rel="manifest" href="/dist/img/site.webmanifest">
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/site.css">
+  <script>try{var t=localStorage.getItem("g4f-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+  <script src="/dist/js/site.js" defer></script>
+<style>
+.apps { padding-block: clamp(48px, 7vw, 88px) 96px; }
+.apps-head { display: grid; gap: 16px; margin-bottom: 32px; max-width: 720px; }
+.apps-filter { max-width: 320px; margin-bottom: 40px; }
+.app-group + .app-group { margin-top: 44px; }
+.app-group h2 { margin-bottom: 14px; }
+.cell.app { padding: 20px 22px; gap: 6px; }
+.cell.app h3 { font-size: 15px; }
+.cell.app p { font-size: 14px; }
+.apps-empty { color: var(--text-3); }
+</style>
 </head>
-<body>
-  <div id="app-selector" aria-label="Select app">
-    <!-- buttons inserted by JS -->
+<body class="">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header is-solid">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="GPT4Free home"><img src="/dist/img/g4f.svg" alt="" width="24" height="24"><span>GPT4Free</span></a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="/chat/">Chat</a>
+      <a href="/docs/">Docs</a>
+      <a href="/docs/ready_to_use.html">API</a>
+      <a href="/home.html">Tools</a>
+      <a href="/apps/">Apps</a>
+      <a href="/community.html">Community</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener" aria-label="GPT4Free on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg></a>
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme"><svg class="i-moon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M15 10.6A6.3 6.3 0 0 1 7.4 3a6.3 6.3 0 1 0 7.6 7.6Z"/></svg><svg class="i-sun" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M9 1.8v1.6M9 14.6v1.6M1.8 9h1.6M14.6 9h1.6M3.9 3.9 5 5M13 13l1.1 1.1M3.9 14.1 5 13M13 5l1.1-1.1"/></svg></button>
+      <a class="btn btn-ghost btn-sm" href="/members.html">Sign in</a>
+      <a class="btn btn-primary btn-sm" href="/chat/">Open chat</a>
+      <button class="icon-btn menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg></button>
+    </div>
   </div>
-  <div id="iframe-container">
-    <iframe id="app-frame" src="" scrolling="yes" title="G4F Dev App"></iframe>
+</header>
+<main id="main" class="apps">
+  <div class="wrap">
+    <header class="apps-head">
+      <span class="eyebrow">Apps</span>
+      <h1 class="h1">Small apps built on GPT4Free.</h1>
+      <p class="lede">Single-file tools, games and demos. Each one runs entirely in your browser; view the source to see how it uses the JavaScript client.</p>
+    </header>
+    <label class="sr-only" for="apps-filter">Filter apps</label>
+    <input class="input apps-filter" id="apps-filter" type="search" placeholder="Filter apps" autocomplete="off">
+    <section class="app-group" aria-label="AI and voice">
+      <h2 class="eyebrow">AI and voice</h2>
+      <div class="cells grid-4">
+        <a class="cell app" href="/apps/voice_assistant.html" data-name="voice assistant talk to a model and hear the answer."><h3>Voice assistant</h3><p>Talk to a model and hear the answer.</p></a>
+        <a class="cell app" href="/apps/mute.html" data-name="speech assistant type and have it spoken aloud."><h3>Speech assistant</h3><p>Type and have it spoken aloud.</p></a>
+        <a class="cell app" href="/apps/model_tester.html" data-name="model tester check which configured models respond."><h3>Model tester</h3><p>Check which configured models respond.</p></a>
+        <a class="cell app" href="/apps/api_keys_tester.html" data-name="api key tester validate provider api keys in the browser."><h3>API key tester</h3><p>Validate provider API keys in the browser.</p></a>
+        <a class="cell app" href="/apps/ollama-verifier.html" data-name="ollama verifier probe an ollama server and list its models."><h3>Ollama verifier</h3><p>Probe an Ollama server and list its models.</p></a>
+        <a class="cell app" href="/apps/recipefinderbyingredients.html" data-name="recipe finder recipes from the ingredients you have."><h3>Recipe finder</h3><p>Recipes from the ingredients you have.</p></a>
+        <a class="cell app" href="/apps/quote_generator.html" data-name="quote generator generate quotes on any theme."><h3>Quote generator</h3><p>Generate quotes on any theme.</p></a>
+        <a class="cell app" href="/apps/dailymotivationalquotegenerator.html" data-name="daily motivation a new motivational quote every day."><h3>Daily motivation</h3><p>A new motivational quote every day.</p></a>
+        <a class="cell app" href="/apps/interactivequizplatform.html" data-name="interactive quiz generated quizzes with scoring."><h3>Interactive quiz</h3><p>Generated quizzes with scoring.</p></a>
+        <a class="cell app" href="/apps/flashcard_learning_app.html" data-name="flashcards learn with spaced flashcards."><h3>Flashcards</h3><p>Learn with spaced flashcards.</p></a>
+      </div>
+    </section>
+    <section class="app-group" aria-label="Developer tools">
+      <h2 class="eyebrow">Developer tools</h2>
+      <div class="cells grid-4">
+        <a class="cell app" href="/apps/editor.html" data-name="code editor edit and preview html, css and js."><h3>Code editor</h3><p>Edit and preview HTML, CSS and JS.</p></a>
+        <a class="cell app" href="/apps/api_tester_like_postman-lite.html" data-name="api tester a small postman-style request client."><h3>API tester</h3><p>A small Postman-style request client.</p></a>
+        <a class="cell app" href="/apps/markdown_previewer.html" data-name="markdown previewer live markdown to html preview."><h3>Markdown previewer</h3><p>Live Markdown to HTML preview.</p></a>
+        <a class="cell app" href="/apps/color_picker.html" data-name="color picker pick colors and copy hex or rgb values."><h3>Color picker</h3><p>Pick colors and copy hex or RGB values.</p></a>
+        <a class="cell app" href="/apps/random_password_generator.html" data-name="password generator random passwords with options."><h3>Password generator</h3><p>Random passwords with options.</p></a>
+        <a class="cell app" href="/apps/file-drop_image_compressor.html" data-name="image compressor drop images to compress them locally."><h3>Image compressor</h3><p>Drop images to compress them locally.</p></a>
+        <a class="cell app" href="/apps/video-converter.html" data-name="video converter convert video formats in the browser."><h3>Video converter</h3><p>Convert video formats in the browser.</p></a>
+        <a class="cell app" href="/apps/moov-relocator.html" data-name="mp4 moov relocator move the moov atom for faster streaming."><h3>MP4 moov relocator</h3><p>Move the moov atom for faster streaming.</p></a>
+        <a class="cell app" href="/apps/hls-player.html" data-name="hls player play hls streams from a url."><h3>HLS player</h3><p>Play HLS streams from a URL.</p></a>
+      </div>
+    </section>
+    <section class="app-group" aria-label="Productivity">
+      <h2 class="eyebrow">Productivity</h2>
+      <div class="cells grid-4">
+        <a class="cell app" href="/apps/dynamic_kanban_board_drag__drop.html" data-name="kanban board drag cards between columns."><h3>Kanban board</h3><p>Drag cards between columns.</p></a>
+        <a class="cell app" href="/apps/to-do_list_app.html" data-name="to-do list a simple list that stays in your browser."><h3>To-do list</h3><p>A simple list that stays in your browser.</p></a>
+        <a class="cell app" href="/apps/interactiveto-dolistwithdrag-and-drop.html" data-name="drag-and-drop to-dos reorder tasks by dragging."><h3>Drag-and-drop to-dos</h3><p>Reorder tasks by dragging.</p></a>
+        <a class="cell app" href="/apps/notepad_notes_app.html" data-name="notes quick notes saved locally."><h3>Notes</h3><p>Quick notes saved locally.</p></a>
+        <a class="cell app" href="/apps/expense_tracker_localstorage.html" data-name="expense tracker track spending in local storage."><h3>Expense tracker</h3><p>Track spending in local storage.</p></a>
+        <a class="cell app" href="/apps/personalexpensetrackerwithcharts.html" data-name="expenses with charts spending broken down in charts."><h3>Expenses with charts</h3><p>Spending broken down in charts.</p></a>
+        <a class="cell app" href="/apps/workoutplannerwithtimer.html" data-name="workout planner plan sets with a built-in timer."><h3>Workout planner</h3><p>Plan sets with a built-in timer.</p></a>
+        <a class="cell app" href="/apps/simple_poll_voting_app.html" data-name="poll create a poll and vote."><h3>Poll</h3><p>Create a poll and vote.</p></a>
+      </div>
+    </section>
+    <section class="app-group" aria-label="Utilities">
+      <h2 class="eyebrow">Utilities</h2>
+      <div class="cells grid-4">
+        <a class="cell app" href="/apps/calculator.html" data-name="calculator a basic calculator."><h3>Calculator</h3><p>A basic calculator.</p></a>
+        <a class="cell app" href="/apps/unit_converter_(length,_weight,_temperature).html" data-name="unit converter length, weight and temperature."><h3>Unit converter</h3><p>Length, weight and temperature.</p></a>
+        <a class="cell app" href="/apps/currency_converter.html" data-name="currency converter convert between currencies."><h3>Currency converter</h3><p>Convert between currencies.</p></a>
+        <a class="cell app" href="/apps/tip_calculator.html" data-name="tip calculator split the bill with tip."><h3>Tip calculator</h3><p>Split the bill with tip.</p></a>
+        <a class="cell app" href="/apps/simple_bmi_calculator.html" data-name="bmi calculator body mass index from height and weight."><h3>BMI calculator</h3><p>Body mass index from height and weight.</p></a>
+        <a class="cell app" href="/apps/stopwatch.html" data-name="stopwatch start, stop and lap."><h3>Stopwatch</h3><p>Start, stop and lap.</p></a>
+        <a class="cell app" href="/apps/voice-controlledstopwatch.html" data-name="voice stopwatch a stopwatch you control by voice."><h3>Voice stopwatch</h3><p>A stopwatch you control by voice.</p></a>
+        <a class="cell app" href="/apps/countdown_timer.html" data-name="countdown timer count down to zero with a sound."><h3>Countdown timer</h3><p>Count down to zero with a sound.</p></a>
+        <a class="cell app" href="/apps/digital_clock.html" data-name="digital clock a full-screen clock."><h3>Digital clock</h3><p>A full-screen clock.</p></a>
+        <a class="cell app" href="/apps/radio.html" data-name="radio listen to internet radio streams."><h3>Radio</h3><p>Listen to internet radio streams.</p></a>
+      </div>
+    </section>
+    <section class="app-group" aria-label="Games">
+      <h2 class="eyebrow">Games</h2>
+      <div class="cells grid-4">
+        <a class="cell app" href="/apps/2048_game.html" data-name="2048 slide tiles to reach 2048."><h3>2048</h3><p>Slide tiles to reach 2048.</p></a>
+        <a class="cell app" href="/apps/tetris.html" data-name="tetris the falling-blocks classic."><h3>Tetris</h3><p>The falling-blocks classic.</p></a>
+        <a class="cell app" href="/apps/snake_game.html" data-name="snake eat, grow, avoid your tail."><h3>Snake</h3><p>Eat, grow, avoid your tail.</p></a>
+        <a class="cell app" href="/apps/pac-man_game_canvas.html" data-name="pac-man maze chase on a canvas."><h3>Pac-Man</h3><p>Maze chase on a canvas.</p></a>
+        <a class="cell app" href="/apps/flappy_bird_clone.html" data-name="flappy bird tap to fly between pipes."><h3>Flappy Bird</h3><p>Tap to fly between pipes.</p></a>
+        <a class="cell app" href="/apps/hangman_game.html" data-name="hangman guess the word letter by letter."><h3>Hangman</h3><p>Guess the word letter by letter.</p></a>
+        <a class="cell app" href="/apps/memorycardmatchingchallenge.html" data-name="memory match find the matching pairs."><h3>Memory match</h3><p>Find the matching pairs.</p></a>
+        <a class="cell app" href="/apps/simon_memory_game.html" data-name="simon repeat the growing sequence."><h3>Simon</h3><p>Repeat the growing sequence.</p></a>
+        <a class="cell app" href="/apps/sudoku_solver_(basic).html" data-name="sudoku solver solve a sudoku grid."><h3>Sudoku solver</h3><p>Solve a sudoku grid.</p></a>
+        <a class="cell app" href="/apps/maze_generator__solver.html" data-name="maze generator generate and solve mazes."><h3>Maze generator</h3><p>Generate and solve mazes.</p></a>
+        <a class="cell app" href="/apps/typing_speed_test.html" data-name="typing test measure your typing speed."><h3>Typing test</h3><p>Measure your typing speed.</p></a>
+        <a class="cell app" href="/apps/paint_clone.html" data-name="paint draw in the browser."><h3>Paint</h3><p>Draw in the browser.</p></a>
+      </div>
+    </section>
+    <p class="apps-empty" id="apps-empty" hidden>No apps match the filter.</p>
   </div>
-
-  <script>
-    const apps = [
-    { name: "2048 Game", url: "2048_game.html" },
-    { name: "API Tester Like Postman Lite", url: "api_tester_like_postman-lite.html" },
-    { name: "Calculator", url: "calculator.html" },
-    { name: "Color Picker", url: "color_picker.html" },
-    { name: "Countdown Timer", url: "countdown_timer.html" },
-    { name: "Currency Converter", url: "currency_converter.html" },
-    { name: "Daily Motivational Quote Generator", url: "dailymotivationalquotegenerator.html" },
-    { name: "Digital Clock", url: "digital_clock.html" },
-    { name: "Code Editor", url: "editor.html" },
-    { name: "Dynamic Kanban Board Drag & Drop", url: "dynamic_kanban_board_drag__drop.html" },
-    { name: "Expense Tracker LocalStorage", url: "expense_tracker_localstorage.html" },
-    { name: "File Drop Image Compressor", url: "file-drop_image_compressor.html" },
-    { name: "Flappy Bird Clone", url: "flappy_bird_clone.html" },
-    { name: "Flashcard Learning App", url: "flashcard_learning_app.html" },
-    { name: "Hangman Game", url: "hangman_game.html" },
-    { name: "Interactive Quiz Platform", url: "interactivequizplatform.html" },
-    { name: "Interactive To-do List with Drag and Drop", url: "interactiveto-dolistwithdrag-and-drop.html" },
-    { name: "Markdown Previewer", url: "markdown_previewer.html" },
-    { name: "Maze Generator & Solver", url: "maze_generator__solver.html" },
-    { name: "Memory Card Matching Challenge", url: "memorycardmatchingchallenge.html" },
-    { name: "Notepad Notes App", url: "notepad_notes_app.html" },
-    { name: "Pac-Man Game Canvas", url: "pac-man_game_canvas.html" },
-    { name: "Paint Clone", url: "paint_clone.html" },
-    { name: "Personal Expense Tracker with Charts", url: "personalexpensetrackerwithcharts.html" },
-    { name: "Quote Generator", url: "quote_generator.html" },
-    { name: "Random Password Generator", url: "random_password_generator.html" },
-    { name: "Recipe Finder by Ingredients", url: "recipefinderbyingredients.html" },
-    { name: "Simon Memory Game", url: "simon_memory_game.html" },
-    { name: "Simple BMI Calculator", url: "simple_bmi_calculator.html" },
-    { name: "Simple Poll Voting App", url: "simple_poll_voting_app.html" },
-    { name: "Snake Game", url: "snake_game.html" },
-    { name: "Speech Assistant for Mute", url: "mute.html" },
-    { name: "Stopwatch", url: "stopwatch.html" },
-    { name: "Sudoku Solver (Basic)", url: "sudoku_solver_(basic).html" },
-    { name: "Tetris", url: "tetris.html" },
-    { name: "Tip Calculator", url: "tip_calculator.html" },
-    { name: "To-Do List App", url: "to-do_list_app.html" },
-    { name: "Typing Speed Test", url: "typing_speed_test.html" },
-    { name: "Unit Converter (Length, Weight, Temperature)", url: "unit_converter_(length,_weight,_temperature).html" },
-    { name: "Video Converter", url: "video-converter.html" },
-    { name: "Voice Controlled Stopwatch", url: "voice-controlledstopwatch.html" },
-    { name: "Workout Planner with Timer", url: "workoutplannerwithtimer.html" }
-  ];
-
-
-    const selector = document.getElementById('app-selector');
-    const iframe = document.getElementById('app-frame');
-
-    function setActiveButton(activeBtn) {
-      [...selector.children].forEach(btn => btn.classList.remove('active'));
-      activeBtn.classList.add('active');
-    }
-
-    function loadApp(url, btn) {
-      iframe.src = url;
-      setActiveButton(btn);
-    }
-
-    // Build buttons
-    apps.forEach(({name, url}, idx) => {
-      const btn = document.createElement('button');
-      btn.textContent = name;
-      btn.type = 'button';
-      btn.title = name;
-      btn.addEventListener('click', () => loadApp(url, btn));
-      selector.appendChild(btn);
-      // Load first app by default
-      if (idx === 0) {
-        loadApp(url, btn);
-      }
+</main>
+<script>
+(() => {
+  const input = document.getElementById("apps-filter");
+  const empty = document.getElementById("apps-empty");
+  input.addEventListener("input", () => {
+    const q = input.value.trim().toLowerCase();
+    let shown = 0;
+    document.querySelectorAll(".app-group").forEach((group) => {
+      let visible = 0;
+      group.querySelectorAll(".cell.app").forEach((cell) => {
+        const match = !q || cell.dataset.name.includes(q);
+        cell.hidden = !match;
+        if (match) visible++;
+      });
+      group.hidden = visible === 0;
+      shown += visible;
     });
-  </script>
+    empty.hidden = shown !== 0;
+  });
+})();
+</script>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/"><img src="/dist/img/g4f.svg" alt="" width="24" height="24" loading="lazy"><span>GPT4Free</span></a>
+        <p class="footer-note">An open-source project that makes AI models reachable through one free, OpenAI-compatible interface. Not affiliated with OpenAI.</p>
+      </div>
+      <div>
+        <h2>Product</h2>
+        <ul>
+          <li><a href="/chat/">Chat</a></li>
+          <li><a href="/playground/">Playground</a></li>
+          <li><a href="/search.html">Search</a></li>
+          <li><a href="/home.html">Tools</a></li>
+          <li><a href="/apps/">Apps</a></li>
+          <li><a href="/#download">Downloads</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Developers</h2>
+        <ul>
+          <li><a href="/docs/">Documentation</a></li>
+          <li><a href="/docs/ready_to_use.html">Hosted endpoints</a></li>
+          <li><a href="/api-docs.html">API reference</a></li>
+          <li><a href="/docs/providers/">Providers</a></li>
+          <li><a href="/status.html">Status</a></li>
+          <li><a href="/stats.html">Usage stats</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <ul>
+          <li><a href="/manifesto.html">Manifesto</a></li>
+          <li><a href="/community.html">Community</a></li>
+          <li><a href="/members.html">Members</a></li>
+          <li><a href="/transparency.html">Transparency</a></li>
+          <li><a href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener">GitHub</a></li>
+          <li><a href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener">Discord</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>&copy; <span data-year>2026</span> GPT4Free contributors</span>
+      <span class="cluster" style="--gap:18px"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="https://github.com/gpt4free/g4f.dev" target="_blank" rel="noopener">Site source</a></span>
+    </div>
+  </div>
+</footer>
 </body>
 </html>

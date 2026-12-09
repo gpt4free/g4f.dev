@@ -52,8 +52,10 @@ test("chat discovers and prioritizes its LCP image", () => {
     assert.match(chat, /fetchpriority="high"/);
 });
 
-test("font CSS is discovered early and icon fonts stay blocking", () => {
-    assert.match(chat, /<link[^>]+rel="preload"[^>]+as="style"[^>]+fonts\.googleapis\.com/);
+test("the interface font is self-hosted and preloaded, icon fonts stay blocking", () => {
+    // Fonts are served from /dist/fonts; no third-party font CSS on the chat.
+    assert.match(chat, /<link[^>]+rel="preload"[^>]+href="\/dist\/fonts\/mona-sans-latin\.woff2"[^>]+as="font"[^>]+crossorigin/);
+    assert.doesNotMatch(chat, /fonts\.googleapis\.com|fonts\.gstatic\.com/);
     // Font Awesome is layout-critical; deferring it caused an icon swap that
     // shifted the empty state on desktop, so the CSS stays render-blocking.
     assert.match(chat, /<link rel="stylesheet" href="\/dist\/css\/all\.min\.css" \/>/);

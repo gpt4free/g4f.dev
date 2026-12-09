@@ -23,15 +23,15 @@
 
     <style>
         :root {
-            --lime: #a3e635;
-            --lime-bright: #bef264;
-            --lime-dim: #84cc16;
-            --lime-glow: rgba(163, 230, 53, 0.25);
-            --bg: #0b100a;
-            --panel: rgba(163, 230, 53, 0.05);
-            --panel-border: rgba(163, 230, 53, 0.16);
-            --text: #eef5e4;
-            --muted: #9fb08c;
+            --lime: #ff5a1f;
+            --lime-bright: #ff7340;
+            --lime-dim: #ff5a1f;
+            --lime-glow: rgba(255, 90, 31, 0.25);
+            --bg: #0a0a0b;
+            --panel: rgba(255, 90, 31, 0.05);
+            --panel-border: rgba(255, 90, 31, 0.16);
+            --text: #ededef;
+            --muted: #a1a1aa;
             --danger: #f87171;
         }
         * { box-sizing: border-box; }
@@ -39,9 +39,9 @@
             margin: 0;
             min-height: 100vh;
             background:
-                radial-gradient(60vw 60vw at 85% -10%, rgba(163, 230, 53, 0.12), transparent 60%),
-                radial-gradient(50vw 50vw at -10% 110%, rgba(132, 204, 22, 0.10), transparent 60%),
-                linear-gradient(180deg, #0b100a 0%, #0e140b 60%, #0b100a 100%);
+                radial-gradient(60vw 60vw at 85% -10%, rgba(255, 90, 31, 0.12), transparent 60%),
+                radial-gradient(50vw 50vw at -10% 110%, rgba(255, 90, 31, 0.10), transparent 60%),
+                linear-gradient(180deg, #0a0a0b 0%, #0a0a0b 60%, #0a0a0b 100%);
             color: var(--text);
             font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             padding: 24px 16px 60px;
@@ -81,8 +81,8 @@
         }
         button:hover:not(:disabled) { border-color: var(--lime); color: var(--lime-bright); box-shadow: 0 0 14px var(--lime-glow); }
         button:disabled { opacity: 0.45; cursor: not-allowed; }
-        button.primary { background: linear-gradient(135deg, var(--lime-dim), var(--lime)); border-color: var(--lime); color: #0b100a; font-weight: 600; }
-        button.primary:hover:not(:disabled) { filter: brightness(1.1); color: #0b100a; }
+        button.primary { background: linear-gradient(135deg, var(--lime-dim), var(--lime)); border-color: var(--lime); color: #0a0a0b; font-weight: 600; }
+        button.primary:hover:not(:disabled) { filter: brightness(1.1); color: #0a0a0b; }
         button.danger { border-color: rgba(248, 113, 113, 0.4); color: var(--danger); }
         button.danger:hover:not(:disabled) { border-color: var(--danger); box-shadow: 0 0 14px rgba(248, 113, 113, 0.2); color: var(--danger); }
         button.small { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
@@ -139,10 +139,10 @@
             padding: 12px 16px;
             transition: border-color 0.2s ease, box-shadow 0.2s ease;
         }
-        .lang:hover { border-color: rgba(163, 230, 53, 0.45); box-shadow: 0 0 18px rgba(163, 230, 53, 0.08); }
+        .lang:hover { border-color: rgba(255, 90, 31, 0.45); box-shadow: 0 0 18px rgba(255, 90, 31, 0.08); }
         .lang.current { border-color: var(--lime); box-shadow: 0 0 18px var(--lime-glow); }
-        .lang.selected { border-color: var(--lime-bright); box-shadow: 0 0 22px var(--lime-glow); background: rgba(163, 230, 53, 0.09); }
-        .lang.detected { border-color: #38bdf8; box-shadow: 0 0 18px rgba(56, 189, 248, 0.18); }
+        .lang.selected { border-color: var(--lime-bright); box-shadow: 0 0 22px var(--lime-glow); background: rgba(255, 90, 31, 0.09); }
+        .lang.detected { border-color: #ff5a1f; box-shadow: 0 0 18px rgba(255, 90, 31, 0.18); }
         .flag { font-size: 26px; text-align: center; }
         .lang-main { min-width: 0; }
         .lang-name { font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -154,12 +154,12 @@
             letter-spacing: 0.5px;
             padding: 2px 8px;
             border-radius: 999px;
-            background: rgba(163, 230, 53, 0.15);
+            background: rgba(255, 90, 31, 0.15);
             color: var(--lime-bright);
-            border: 1px solid rgba(163, 230, 53, 0.3);
+            border: 1px solid rgba(255, 90, 31, 0.3);
         }
-        .badge.local { background: rgba(56, 189, 248, 0.12); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.3); }
-        .badge.detected { background: rgba(56, 189, 248, 0.18); color: #bae6fd; border-color: rgba(56, 189, 248, 0.45); }
+        .badge.local { background: rgba(255, 90, 31, 0.12); color: #ff7340; border-color: rgba(255, 90, 31, 0.3); }
+        .badge.detected { background: rgba(255, 90, 31, 0.18); color: #ff7340; border-color: rgba(255, 90, 31, 0.45); }
         .bar {
             height: 8px;
             background: rgba(0, 0, 0, 0.4);
@@ -174,7 +174,7 @@
             box-shadow: 0 0 10px var(--lime-glow);
             transition: width 0.5s ease;
         }
-        .bar-fill.zero { background: rgba(163, 230, 53, 0.15); box-shadow: none; }
+        .bar-fill.zero { background: rgba(255, 90, 31, 0.15); box-shadow: none; }
         .lang-meta { font-size: 12px; color: var(--muted); margin-top: 5px; }
         .lang-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 
@@ -190,7 +190,7 @@
             bottom: 20px;
             left: 50%;
             transform: translateX(-50%) translateY(20px);
-            background: rgba(11, 16, 10, 0.95);
+            background: rgba(19, 19, 21, 0.95);
             border: 1px solid var(--lime);
             color: var(--lime-bright);
             padding: 10px 18px;
@@ -215,11 +215,13 @@
         }
     </style>
     <script src="/dist/js/framework.js" defer></script>
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/app.css">
 </head>
 <body class="translate noads">
     <div class="wrap">
         <header>
-            <h1>🌐 Language Selection</h1>
+            <h1>Language Selection</h1>
             <button id="refresh-btn" class="primary">Refresh</button>
             <p class="subtitle">Community UI translations — coverage per language, load packages into your local store or clear them.</p>
         </header>
@@ -231,8 +233,8 @@
         </section>
 
         <section class="toolbar">
-            <button id="load-mine" class="primary">⬇️ Load my language</button>
-            <button id="clear-local" class="danger">🗑️ Unload selected language</button>
+            <button id="load-mine" class="primary">Load my language</button>
+            <button id="clear-local" class="danger">Unload selected language</button>
             <span class="hint">Only one language package stays loaded — loading another unloads the previous one.</span>
         </section>
 

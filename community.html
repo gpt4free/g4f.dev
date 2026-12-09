@@ -1,413 +1,282 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>G4F - Community</title>
-    <meta name="description" content="GPT4Free Community Forum - ask questions, share ideas and connect with other GPT4Free users." />
-    <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
-    <link rel="shortcut icon" href="/dist/img/g4f.svg" type="image/svg+xml">
-    <link rel="apple-touch-icon" href="/dist/img/g4f.svg">
-    <link rel="manifest" href="/dist/img/site.webmanifest">
-    <meta name="theme-color" content="#101411" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/dist/css/index-theme.css">
-    <script src="/dist/js/framework.js"></script>
-    <script src="/dist/js/router.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Community · GPT4Free</title>
+  <meta name="description" content="The GPT4Free community forum: ask questions, share ideas and connect with other users and builders.">
+  <link rel="canonical" href="https://g4f.dev/community.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="GPT4Free">
+  <meta property="og:title" content="Community · GPT4Free">
+  <meta property="og:description" content="The GPT4Free community forum: ask questions, share ideas and connect with other users and builders.">
+  <meta property="og:url" content="https://g4f.dev/community.html">
+  <meta property="og:image" content="https://g4f.dev/dist/img/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Community · GPT4Free">
+  <meta name="twitter:description" content="The GPT4Free community forum: ask questions, share ideas and connect with other users and builders.">
+  <meta name="twitter:image" content="https://g4f.dev/dist/img/og-image.png">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
+  <link rel="icon" href="/dist/img/g4f-32x32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/dist/img/g4f-180x180.png">
+  <link rel="manifest" href="/dist/img/site.webmanifest">
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/site.css">
+  <script>try{var t=localStorage.getItem("g4f-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+  <script src="/dist/js/site.js" defer></script>
+  <script src="/dist/js/framework.js" defer></script>
+<style>
+.community { padding-block: clamp(48px, 7vw, 88px) 96px; }
+.community-head { display: grid; gap: 14px; margin-bottom: 36px; }
+.composer { display: grid; gap: 10px; margin-bottom: 28px; }
+.composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--text-3); font-size: 13px; }
+.login-status { display: flex; align-items: center; gap: 10px; min-height: 22px; margin-bottom: 16px; color: var(--text-2); font-size: 14px; }
+.login-status a { color: var(--accent-text); }
+.posts-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.posts { display: grid; }
+.post { display: grid; gap: 8px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+.post-head { display: flex; align-items: center; gap: 10px; }
+.post-avatar { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2); font: 600 12px/1 var(--font-sans); text-transform: uppercase; }
+.post-author { font-weight: 600; font-size: 14.5px; }
+.post-body { color: var(--text-2); font-size: 15px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.post-body a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+.post-body code { font-size: 0.88em; padding: 1px 5px; border-radius: 4px; background: var(--surface-2); color: var(--text); }
+.post-body img, .post-body video { max-width: 100%; max-height: 400px; margin: 10px 0; border-radius: var(--radius); border: 1px solid var(--line); }
+.post-actions { display: flex; gap: 4px; margin-left: -8px; }
+.posts-state { padding: 28px 0; color: var(--text-3); }
+.posts-state.error { color: var(--danger); }
+</style>
+<script src="/dist/js/router.js" defer></script>
 </head>
 <body class="translate">
-    <!-- Starfield background (index.html look) -->
-    <canvas id="starfield"></canvas>
-
-    <header class="navbar" id="navbar" role="banner">
-        <a href="/" class="logo">G4<span>F</span></a>
-        <nav class="nav-links" role="navigation">
-            <a href="/">Home</a>
-            <a href="/docs/">Docs</a>
-            <a href="/members.html">Members</a>
-            <a href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener noreferrer">Discord</a>
-            <a href="/chat/" class="nav-cta">Get Started</a>
-        </nav>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header is-solid">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="GPT4Free home"><img src="/dist/img/g4f.svg" alt="" width="24" height="24"><span>GPT4Free</span></a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="/chat/">Chat</a>
+      <a href="/docs/">Docs</a>
+      <a href="/docs/ready_to_use.html">API</a>
+      <a href="/home.html">Tools</a>
+      <a href="/apps/">Apps</a>
+      <a href="/community.html">Community</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener" aria-label="GPT4Free on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg></a>
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme"><svg class="i-moon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M15 10.6A6.3 6.3 0 0 1 7.4 3a6.3 6.3 0 1 0 7.6 7.6Z"/></svg><svg class="i-sun" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M9 1.8v1.6M9 14.6v1.6M1.8 9h1.6M14.6 9h1.6M3.9 3.9 5 5M13 13l1.1 1.1M3.9 14.1 5 13M13 5l1.1-1.1"/></svg></button>
+      <a class="btn btn-ghost btn-sm" href="/members.html">Sign in</a>
+      <a class="btn btn-primary btn-sm" href="/chat/">Open chat</a>
+      <button class="icon-btn menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg></button>
+    </div>
+  </div>
+</header>
+<main id="main" class="community">
+  <div class="wrap wrap-narrow">
+    <header class="community-head">
+      <span class="eyebrow">Community</span>
+      <h1 class="h1">Community forum</h1>
+      <p class="lede">Ask a question, share an idea or help someone out. Posts are mirrored with our Discord server.</p>
+      <div class="cluster"><a class="btn btn-sm" href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M13.55 3.03A13.2 13.2 0 0 0 10.3 2l-.16.32a12.2 12.2 0 0 1 2.9 1.38 10.6 10.6 0 0 0-10.08 0A12.2 12.2 0 0 1 5.86 2.3L5.7 2a13.2 13.2 0 0 0-3.25 1.03C.4 6.1-.16 9.1.12 12.05A13.3 13.3 0 0 0 4.1 14l.85-1.38a8.6 8.6 0 0 1-1.34-.65l.33-.25a9.5 9.5 0 0 0 8.12 0l.33.25c-.43.25-.88.47-1.34.65l.85 1.38a13.2 13.2 0 0 0 3.98-1.95c.33-3.42-.56-6.4-2.33-9.02ZM5.35 10.25c-.78 0-1.42-.72-1.42-1.6s.62-1.6 1.42-1.6c.79 0 1.43.72 1.42 1.6 0 .88-.63 1.6-1.42 1.6Zm5.3 0c-.78 0-1.42-.72-1.42-1.6s.62-1.6 1.42-1.6c.79 0 1.43.72 1.42 1.6 0 .88-.63 1.6-1.42 1.6Z"/></svg> Join the Discord</a><a class="btn btn-sm btn-ghost" href="https://github.com/xtekky/gpt4free/issues" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg> Report an issue</a></div>
     </header>
+    <div id="loginStatus" class="login-status" aria-live="polite"></div>
+    <form class="composer" id="postForm" hidden>
+      <label class="sr-only" for="postContent">New post</label>
+      <textarea class="input" id="postContent" rows="4" placeholder="Ask a question or share something with the community"></textarea>
+      <div class="composer-foot"><span>Markdown links, images and <code>code</code> are supported. <kbd>Ctrl</kbd> <kbd>Enter</kbd> to post.</span><button id="postButton" class="btn btn-primary btn-sm" type="submit">Post</button></div>
+    </form>
+    <div class="posts-head"><h2 class="h3">Latest posts</h2><button class="btn btn-ghost btn-sm" type="button" id="refreshPosts">Refresh</button></div>
+    <div id="posts" class="posts" aria-live="polite"><p class="posts-state">Loading posts...</p></div>
+  </div>
+</main>
+<script>
+(() => {
+  "use strict";
+  const t = (text) => (window.framework && framework.translate ? framework.translate(text, false) : text);
+  const refreshTranslations = () => { if (window.framework && framework.translateElements) framework.translateElements(); };
+  const DYNAMIC_STRINGS = ["Loading posts...", "No posts yet.", "Unknown", "Copy", "Copied", "Report", "Please enter the reason for reporting this post:", "Report submitted successfully.", "Failed to submit report.", "Failed to copy post content.", "Failed to load posts.", "Logged in as {0}", "Sign in to post", "Post", "Posting...", "Error posting: {0}", "You are not authenticated. Please log in again.", "Failed to fetch authentication token: {0}", "Authentication token was missing from response."];
+  const registerDynamicStrings = () => { if (window.framework && framework.translate) DYNAMIC_STRINGS.forEach((text) => framework.translate(text, false)); };
 
-    <main>
-        <section class="page-head">
-            <span class="kicker">✦ Community</span>
-            <h1>Community Forum</h1>
-            <p>Ask a question, share an idea or help someone out. Join our Discord: <a href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener noreferrer">discord.gg/qXA4Wf4Fsm</a></p>
-        </section>
+  const API = "https://discord.g4f.space/";
+  const loginStatus = document.getElementById("loginStatus");
+  const postForm = document.getElementById("postForm");
+  const postContent = document.getElementById("postContent");
+  const postButton = document.getElementById("postButton");
+  const postsContainer = document.getElementById("posts");
+  let userData = null;
 
-        <section class="section">
-            <div id="loginStatus" class="status"></div>
+  const escapeHtml = (value) => String(value).replace(/[&<>'"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const safeUrl = (url) => /^https?:\/\//i.test(url);
 
-            <div class="post-form" id="postForm" style="display: none;">
-                <textarea id="postContent" placeholder="Ask a question or post to the Community..."></textarea>
-                <button id="postButton" class="btn" type="button">Post</button>
-            </div>
+  // Content is HTML-escaped first, so the markdown rules below only ever
+  // produce the tags they add themselves.
+  function render(text) {
+    if (!text) return "";
+    let html = escapeHtml(text);
+    html = html.replace(/\x60([^\x60]+)\x60/g, "<code>$1</code>");
+    html = html.replace(/!\[([^\]]*)\]\(([^)\s]+\.(?:mp4|webm|ogg|mov))\)/gi, (m, alt, src) => (safeUrl(src) ? '<video src="' + src + '" title="' + alt + '" muted controls preload="metadata"></video>' : m));
+    html = html.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src) => (safeUrl(src) ? '<img src="' + src + '" alt="' + alt + '" loading="lazy">' : m));
+    html = html.replace(/(?<=^|\s)\*\*(.+?)\*\*(?=[\s.,!?;:]|$)/g, "<strong>$1</strong>");
+    html = html.replace(/(?<=^|\s)\*(?!\*)(.+?)\*(?=[\s.,!?;:]|$)/g, "<em>$1</em>");
+    html = html.replace(/(^|[\s(])(https?:\/\/[^\s<>"'()[\]{}|\\^\x60]*[^\s<>"'()[\]{}|\\^\x60.,;:!?])/g, (m, pre, url) => pre + '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + url + "</a>");
+    return html;
+  }
 
-            <div class="section-header">
-                <span class="kicker">✦ Posts</span>
-                <h2>Latest Posts</h2>
-            </div>
+  function state(message, isError) {
+    postsContainer.innerHTML = "";
+    const p = document.createElement("p");
+    p.className = "posts-state" + (isError ? " error" : "");
+    p.textContent = message;
+    postsContainer.append(p);
+  }
 
-            <div id="posts" class="muted">Loading posts...</div>
-        </section>
-    </main>
-
-    <footer>
-        <div class="footer-links">
-            <a href="/docs/">Documentation</a>
-            <a href="/chat/">Chat</a>
-            <a href="/members.html">Members</a>
-            <a href="/manifesto">Manifesto</a>
-            <a href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener noreferrer">GitHub</a>
-            <a href="/community">Community</a>
-            <a href="/privacy.html">Privacy Policy</a>
-            <a href="/terms.html">Terms of Service</a>
-        </div>
-        <p>© 2026 GPT4Free Project. Open source and free forever. ✨</p>
-    </footer>
-
-    <script>
-        // ─── TRANSLATION HELPERS ─────────────
-        // framework.translate() falls back to the original text when no
-        // translation is available, so it is safe to call at any time.
-        function t(text) {
-            return (window.framework && framework.translate) ? framework.translate(text, false) : text;
-        }
-
-        function refreshTranslations() {
-            if (window.framework && framework.translateElements) {
-                framework.translateElements();
-            }
-        }
-
-        // Strings that are rendered dynamically. They are registered with the
-        // translation framework as soon as it is available, so they are part
-        // of the community translation package.
-        const DYNAMIC_STRINGS = [
-            'Loading posts...',
-            'No posts yet.',
-            'Unknown',
-            'Copy',
-            'Copied',
-            'Report',
-            'Please enter the reason for reporting this post:',
-            'Report submitted successfully.',
-            'Failed to submit report.',
-            'Failed to copy post content.',
-            'Failed to load posts.',
-            'Logged in as {0}',
-            'Login to post',
-            'Post',
-            'Posting...',
-            'Error posting: {0}',
-            'You are not authenticated. Please log in again.',
-            'Failed to fetch authentication token: {0}',
-            'Authentication token was missing from response.'
-        ];
-
-        function registerDynamicStrings() {
-            if (!window.framework || !framework.translate) return;
-            DYNAMIC_STRINGS.forEach(text => framework.translate(text, false));
-        }
-
-        const { getUser, getCurrentUrl, handleRedirectCallback } = MembersAuth;
-        const loginStatus = document.getElementById('loginStatus');
-        const postForm = document.getElementById('postForm');
-        const postContent = document.getElementById('postContent');
-        const postButton = document.getElementById('postButton');
-        const postsContainer = document.getElementById('posts');
-
-        let userData = null;
-        (async () => {
-            await handleRedirectCallback();
-
-            try {
-                userData = getUser();
-            } catch (e) {
-                console.error('Failed to get user data', e);
-            }
-
-            if (userData && userData.username) {
-                loginStatus.textContent = t('Logged in as {0}').replace('{0}', userData.username);
-                postForm.style.display = 'block';
-            } else {
-                loginStatus.innerHTML = `<p><a href="members.html?redirect=${encodeURIComponent(getCurrentUrl())}" target="_blank">${t('Login to post')}</a></p>`;
-            }
-            refreshTranslations();
-        })();
-
-        function escapeHtml(value) {
-            return String(value).replace(/[&<>'"]/g, function (char) {
-                return {
-                    '&': '&amp;',
-                    '<': '&lt;',
-                    '>': '&gt;',
-                    '"': '&quot;',
-                    "'": '&#39;'
-                }[char];
-            });
-        }
-
-        function render(text) {
-            if (!text) return '';
-            let html = escapeHtml(text);
-            // 1. Inline code (Must be first to prevent parsing markdown inside code blocks)
-            html = html.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
-            // 2. Videos (Added support for webm/ogg/mov, and changed invalid 'alt' to 'title')
-            html = html.replace(
-                /!\[([^\]]*)\]\(([^)]+\.(?:mp4|webm|ogg|mov))\)/gi,
-                '<video src="$2" title="$1" autoplay muted controls style="max-width: 100%; max-height: 400px; margin: 10px 0;"></video>'
-            );
-            // 3. Images
-            html = html.replace(
-                /!\[([^\]]*)\]\(([^)]+)\)/g,
-                '<img src="$2" alt="$1" style="max-width: 100%; max-height: 400px; margin: 10px 0;">'
-            );
-            // 4. Bold (Added boundary checks to prevent matching inside other symbols)
-            html = html.replace(
-                /(?<=^|\s)\*\*(.+?)\*\*(?=[\s.,!?;:]|$)/g,
-                '<strong>$1</strong>'
-            );
-            // 5. Italic (Added boundary checks so it doesn't break **bold** or a*b*c)
-            html = html.replace(
-                /(?<=^|\s)\*(?!\*)(.+?)\*(?=[\s.,!?;:]|$)/g,
-                '<em>$1</em>'
-            );
-            // 6. URLs (Added lookbehind to prevent breaking HTML attributes like src="url")
-            html = html.replace(
-                /(^|[\<\s])\b(https?:\/\/[^\s<>"'()[\]{}|\\^`]+)\b/g,
-                (match, p1, p2) => `${p1}<a href="${p2}" target="_blank" rel="noopener noreferrer">${p2}</a>`
-            );
-
-            return html;
-        }
-
-        async function fetchPosts() {
-            postsContainer.textContent = t('Loading posts...');
-
-            try {
-                const response = await fetch('https://discord.g4f.space/');
-                if (!response.ok) {
-                    throw new Error(`Failed to load posts (${response.status})`);
-                }
-
-                const messages = await response.json();
-                postsContainer.innerHTML = '';
-
-                if (!Array.isArray(messages) || messages.length === 0) {
-                    postsContainer.innerHTML = `<p class="muted">${t('No posts yet.')}</p>`;
-                    return;
-                }
-
-                messages.forEach((message) => {
-                    const post = document.createElement('div');
-                    post.className = 'post';
-
-                    const author = escapeHtml(message.author || t('Unknown'));
-                    let content = message.content || '';
-                    const match = message.content.match(/\#report:([^:\s]+):([^\s]+)$/);
-                    if (match) {
-                        content = content.split(match[0])[0].trim(); // Remove report tag from content
-                    }
-                    content = render(content);
-
-                    post.innerHTML = `
-                        <strong>${author}</strong>
-                        <p>${content}</p>
-                        <button class="copy-btn" type="button">${t('Copy')}</button>
-                        ${match ? `<button class="report-btn" type="button">${t('Report')}</button>` : ''}
-                    `;
-
-                    const reportBtn = post.querySelector('.report-btn');
-                    reportBtn?.addEventListener('click', async () => {
-                        const reason = prompt(t('Please enter the reason for reporting this post:'));
-                        if (!reason) return;
-
-                        try {
-                            const response = await fetch('https://discord.g4f.space/report', {
-                                method: 'PUT',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ provider: match[1], username: match[2], reason })
-                            });
-                            if (response.ok) {
-                                alert(t('Report submitted successfully.'));
-                            } else {
-                                alert(t('Failed to submit report.'));
-                            }
-                        } catch (err) {
-                            console.error('Report error', err);
-                            alert(t('Failed to submit report.'));
-                        }
-                    });
-
-                    const copyBtn = post.querySelector('.copy-btn');
-                    copyBtn.addEventListener('click', async () => {
-                        try {
-                            await navigator.clipboard.writeText(message.content || '');
-                            copyBtn.textContent = t('Copied');
-                            setTimeout(() => {
-                                copyBtn.textContent = t('Copy');
-                            }, 1200);
-                        } catch (err) {
-                            console.error('Clipboard error', err);
-                            alert(t('Failed to copy post content.'));
-                        }
-                    });
-
-                    postsContainer.appendChild(post);
-                });
-            } catch (error) {
-                console.error(error);
-                postsContainer.innerHTML = `<p class="error">${escapeHtml(error.message || t('Failed to load posts.'))}</p>`;
-            }
-            refreshTranslations();
-        }
-
-        async function addPost() {
-            const content = postContent.value.trim();
-            if (!content || !localStorage.getItem('g4f_session')) {
-                return;
-            }
-
-            postButton.disabled = true;
-            postButton.textContent = t('Posting...');
-
-            try {
-                const session = localStorage.getItem('g4f_session');
-                if (!session) {
-                    throw new Error(t('You are not authenticated. Please log in again.'));
-                }
-
-                const jwtResponse = await fetch('https://auth.g4f.space/members/api/jwt', {
-                    credentials: 'include'
-                });
-
-                if (!jwtResponse.ok) {
-                    throw new Error(t('Failed to fetch authentication token: {0}').replace('{0}', await jwtResponse.text()));
-                }
-
-                const jwtData = await jwtResponse.json();
-                if (!jwtData || !jwtData.token) {
-                    throw new Error(t('Authentication token was missing from response.'));
-                }
-
-                const response = await fetch('https://discord.g4f.space/', {
-                    method: 'POST',
-                    headers: {
-                        Authorization: `Bearer ${jwtData.token}`,
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        author: userData.username,
-                        content
-                    })
-                });
-
-                if (!response.ok) {
-                    throw new Error(await response.text() || `Posting failed (${response.status})`);
-                }
-
-                postContent.value = '';
-                await fetchPosts();
-            } catch (error) {
-                console.error(error);
-                alert(t('Error posting: {0}').replace('{0}', error.message || 'Unknown error'));
-            } finally {
-                postButton.disabled = false;
-                postButton.textContent = t('Post');
-            }
-        }
-
-        postButton.addEventListener('click', addPost);
-        postContent.addEventListener('keydown', (event) => {
-            if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-                addPost();
-            }
+  async function fetchPosts() {
+    state(t("Loading posts..."));
+    try {
+      const response = await fetch(API);
+      if (!response.ok) throw new Error(t("Failed to load posts.") + " (" + response.status + ")");
+      const messages = await response.json();
+      if (!Array.isArray(messages) || messages.length === 0) {
+        state(t("No posts yet."));
+        return;
+      }
+      postsContainer.innerHTML = "";
+      for (const message of messages) {
+        const raw = String((message && message.content) || "");
+        const match = raw.match(/#report:([^:\s]+):([^\s]+)$/);
+        const content = match ? raw.slice(0, match.index).trim() : raw;
+        const author = String((message && message.author) || t("Unknown"));
+        const post = document.createElement("article");
+        post.className = "post";
+        post.innerHTML =
+          '<div class="post-head"><span class="post-avatar" aria-hidden="true">' + escapeHtml(author.slice(0, 1)) + '</span><span class="post-author">' + escapeHtml(author) + "</span></div>" +
+          '<div class="post-body">' + render(content) + "</div>" +
+          '<div class="post-actions"><button class="btn btn-ghost btn-sm" type="button" data-action="copy">' + escapeHtml(t("Copy")) + "</button>" +
+          (match ? '<button class="btn btn-ghost btn-sm" type="button" data-action="report">' + escapeHtml(t("Report")) + "</button>" : "") + "</div>";
+        post.querySelector('[data-action="copy"]').addEventListener("click", async (event) => {
+          const button = event.currentTarget;
+          try {
+            await navigator.clipboard.writeText(content);
+            button.textContent = t("Copied");
+            setTimeout(() => { button.textContent = t("Copy"); }, 1200);
+          } catch (err) {
+            alert(t("Failed to copy post content."));
+          }
         });
-
-        // ─── STARFIELD BACKGROUND ─────────
-        (function () {
-            const canvas = document.getElementById('starfield');
-            if (!canvas) return;
-            const ctx = canvas.getContext('2d');
-            let stars = [];
-            let w, h;
-
-            function resizeCanvas() {
-                w = canvas.width = window.innerWidth;
-                h = canvas.height = window.innerHeight;
+        const report = post.querySelector('[data-action="report"]');
+        if (report) {
+          report.addEventListener("click", async () => {
+            const reason = prompt(t("Please enter the reason for reporting this post:"));
+            if (!reason) return;
+            try {
+              const response = await fetch(API + "report", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider: match[1], username: match[2], reason }) });
+              alert(response.ok ? t("Report submitted successfully.") : t("Failed to submit report."));
+            } catch (err) {
+              alert(t("Failed to submit report."));
             }
+          });
+        }
+        postsContainer.append(post);
+      }
+    } catch (error) {
+      state(error && error.message && !/fetch/i.test(error.message) ? error.message : t("Failed to load posts."), true);
+    }
+    refreshTranslations();
+  }
 
-            function createStars() {
-                stars = [];
-                const count = Math.floor((w * h) / 2500);
-                for (let i = 0; i < count; i++) {
-                    stars.push({
-                        x: Math.random() * w,
-                        y: Math.random() * h,
-                        r: Math.random() * 1.6 + 0.3,
-                        opacity: Math.random() * 0.7 + 0.3,
-                        twinkleSpeed: Math.random() * 0.02 + 0.005,
-                        twinkleOffset: Math.random() * Math.PI * 2,
-                    });
-                }
-            }
+  async function addPost() {
+    const content = postContent.value.trim();
+    if (!content || postButton.disabled) return;
+    postButton.disabled = true;
+    postButton.textContent = t("Posting...");
+    try {
+      if (!localStorage.getItem("g4f_session")) throw new Error(t("You are not authenticated. Please log in again."));
+      const jwtResponse = await fetch("https://auth.g4f.space/members/api/jwt", { credentials: "include" });
+      if (!jwtResponse.ok) throw new Error(t("Failed to fetch authentication token: {0}").replace("{0}", await jwtResponse.text()));
+      const jwtData = await jwtResponse.json();
+      if (!jwtData || !jwtData.token) throw new Error(t("Authentication token was missing from response."));
+      const response = await fetch(API, { method: "POST", headers: { Authorization: "Bearer " + jwtData.token, "Content-Type": "application/json" }, body: JSON.stringify({ author: userData.username, content }) });
+      if (!response.ok) throw new Error((await response.text()) || "Posting failed (" + response.status + ")");
+      postContent.value = "";
+      await fetchPosts();
+    } catch (error) {
+      alert(t("Error posting: {0}").replace("{0}", (error && error.message) || "Unknown error"));
+    } finally {
+      postButton.disabled = false;
+      postButton.textContent = t("Post");
+    }
+  }
 
-            function drawStars(time) {
-                ctx.clearRect(0, 0, w, h);
-                stars.forEach(s => {
-                    const twinkle = Math.sin(time * s.twinkleSpeed + s.twinkleOffset) * 0.3 + 0.7;
-                    const alpha = s.opacity * twinkle;
-                    ctx.beginPath();
-                    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-                    ctx.fillStyle = `rgba(180,210,255,${alpha})`;
-                    ctx.fill();
-                    if (s.r > 1.0) {
-                        ctx.beginPath();
-                        ctx.arc(s.x, s.y, s.r * 3, 0, Math.PI * 2);
-                        ctx.fillStyle = `rgba(196,240,108,${alpha * 0.12})`;
-                        ctx.fill();
-                    }
-                });
-            }
+  postForm.addEventListener("submit", (event) => { event.preventDefault(); addPost(); });
+  postContent.addEventListener("keydown", (event) => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); addPost(); } });
+  document.getElementById("refreshPosts").addEventListener("click", fetchPosts);
 
-            function animateStars(time) {
-                drawStars(time);
-                requestAnimationFrame(animateStars);
-            }
-
-            resizeCanvas();
-            createStars();
-            requestAnimationFrame(animateStars);
-            window.addEventListener('resize', () => {
-                resizeCanvas();
-                createStars();
-            });
-
-            const navbar = document.getElementById('navbar');
-            if (navbar) {
-                window.addEventListener('scroll', () => {
-                    navbar.classList.toggle('scrolled', window.scrollY > 50);
-                });
-            }
-        })();
-
-        // Re-apply translations once the framework is ready and after the
-        // community translation package has been loaded.
-        window.addEventListener('load', () => {
-            registerDynamicStrings();
-            refreshTranslations();
-            setTimeout(() => {
-                registerDynamicStrings();
-                refreshTranslations();
-            }, 1500);
-        });
-
-        fetchPosts();
-    </script>
+  window.addEventListener("DOMContentLoaded", async () => {
+    fetchPosts();
+    if (!window.MembersAuth) {
+      loginStatus.innerHTML = '<a href="/members.html">' + escapeHtml(t("Sign in to post")) + "</a>";
+      return;
+    }
+    const auth = window.MembersAuth;
+    try { await auth.handleRedirectCallback(); } catch (e) { /* not a redirect */ }
+    try { userData = auth.getUser(); } catch (e) { userData = null; }
+    if (userData && userData.username) {
+      loginStatus.textContent = t("Logged in as {0}").replace("{0}", userData.username);
+      postForm.hidden = false;
+    } else {
+      loginStatus.innerHTML = '<a href="/members.html?redirect=' + encodeURIComponent(auth.getCurrentUrl()) + '">' + escapeHtml(t("Sign in to post")) + "</a>";
+    }
+    refreshTranslations();
+  });
+  window.addEventListener("load", () => { registerDynamicStrings(); refreshTranslations(); });
+})();
+</script>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/"><img src="/dist/img/g4f.svg" alt="" width="24" height="24" loading="lazy"><span>GPT4Free</span></a>
+        <p class="footer-note">An open-source project that makes AI models reachable through one free, OpenAI-compatible interface. Not affiliated with OpenAI.</p>
+      </div>
+      <div>
+        <h2>Product</h2>
+        <ul>
+          <li><a href="/chat/">Chat</a></li>
+          <li><a href="/playground/">Playground</a></li>
+          <li><a href="/search.html">Search</a></li>
+          <li><a href="/home.html">Tools</a></li>
+          <li><a href="/apps/">Apps</a></li>
+          <li><a href="/#download">Downloads</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Developers</h2>
+        <ul>
+          <li><a href="/docs/">Documentation</a></li>
+          <li><a href="/docs/ready_to_use.html">Hosted endpoints</a></li>
+          <li><a href="/api-docs.html">API reference</a></li>
+          <li><a href="/docs/providers/">Providers</a></li>
+          <li><a href="/status.html">Status</a></li>
+          <li><a href="/stats.html">Usage stats</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <ul>
+          <li><a href="/manifesto.html">Manifesto</a></li>
+          <li><a href="/community.html">Community</a></li>
+          <li><a href="/members.html">Members</a></li>
+          <li><a href="/transparency.html">Transparency</a></li>
+          <li><a href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener">GitHub</a></li>
+          <li><a href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener">Discord</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>&copy; <span data-year>2026</span> GPT4Free contributors</span>
+      <span class="cluster" style="--gap:18px"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="https://github.com/gpt4free/g4f.dev" target="_blank" rel="noopener">Site source</a></span>
+    </div>
+  </div>
+</footer>
 </body>
 </html>

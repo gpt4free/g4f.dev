@@ -331,19 +331,21 @@ export default {
         function plain(headers) {
           return Object.fromEntries(headers.entries ? headers.entries() : Object.entries(headers));
         }
-        return withVersion(request, Response.json({...plain(request.headers), cf: plain(request.cf)}, {headers: {"Cache-Control": "no-store"}}), version);
+        return withVersion(request, Response.json({...plain(request.headers), cf: plain(request.cf || {})}, {headers: {"Cache-Control": "no-store"}}), version);
     }
     if (pathname === "/country-ip") {
-        return withVersion(request, Response.json({country: request.cf.country, colo: request.cf.colo}, {headers: {"Cache-Control": "no-store"}}), version);
+        return withVersion(request, Response.json({country: request.cf?.country ?? null, colo: request.cf?.colo ?? null}, {headers: {"Cache-Control": "no-store"}}), version);
+    }
+    // Answer the version probe before the static-site redirect below, which
+    // would otherwise send g4f.space/version to g4f.dev.
+    if (pathname === "/api/version" || pathname === "/version") {
+      return versionResponse(apiEnv(env), version);
     }
     if ((host === "g4f.space" && !isG4fSpaceApiPath(pathname)) || isForbiddenPath(pathname)) {
       if (isApiPath(pathname)) {
         return withVersion(request, notFoundResponse(request), version);
       }
-      return withVersion(request, redirectResponse(request, `https://g4f.dev${pathname}`), version);
-    }
-    if (url.pathname === "/api/version" || url.pathname === "/version") {
-      return versionResponse(apiEnv(env), version);
+      return withVersion(request, redirectResponse(request, `https://g4f.dev${pathname}${url.search}`), version);
     }
     const hop = Number.parseInt(request.headers.get(LOOP_HEADER) || "0", 10);
     if (hop >= 3) {

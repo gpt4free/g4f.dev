@@ -5,17 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>G4F - Backend System Logs</title>
     <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <style>
         :root {
-            --bg-main: #0c0a12;
-            --bg-card: rgba(23, 19, 34, 0.85);
-            --border-card: rgba(139, 61, 255, 0.2);
-            --text-primary: #f3e8ff;
-            --text-secondary: #a799c7;
-            --text-muted: #6b5e8a;
-            --accent-light: #a855f7;
+            --bg-main: #0a0a0b;
+            --bg-card: rgba(19, 19, 21, 0.85);
+            --border-card: rgba(255, 90, 31, 0.2);
+            --text-primary: #ededef;
+            --text-secondary: #a1a1aa;
+            --text-muted: #6e6e78;
+            --accent-light: #ff7340;
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -34,7 +33,7 @@
             justify-content: space-between;
             align-items: center;
             padding: 1rem 2rem;
-            background: rgba(12, 10, 18, 0.9);
+            background: rgba(19, 19, 21, 0.9);
             border-bottom: 1px solid var(--border-card);
         }
 
@@ -66,7 +65,7 @@
         .title {
             font-size: 2rem;
             font-weight: 800;
-            background: linear-gradient(135deg, #fff, #c084fc);
+            background: linear-gradient(135deg, #fff, #ff7340);
             -webkit-background-clip: text;
             background-clip: text;
             color: transparent;
@@ -79,7 +78,7 @@
 
         .btn {
             padding: 8px 16px;
-            background: rgba(139, 61, 255, 0.2);
+            background: rgba(255, 90, 31, 0.2);
             border: 1px solid var(--border-card);
             color: #fff;
             border-radius: 8px;
@@ -88,7 +87,7 @@
         }
 
         .log-terminal {
-            background: #090710;
+            background: #0a0a0b;
             border: 1px solid var(--border-card);
             border-radius: 12px;
             padding: 1.5rem;
@@ -118,9 +117,32 @@
             margin-right: 8px;
         }
     </style>
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/app.css">
+  <script src="/dist/js/site.js" defer></script>
 </head>
 <body>
-    <nav class="navbar">
+<header class="site-header is-solid">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="GPT4Free home"><img src="/dist/img/g4f.svg" alt="" width="24" height="24"><span>GPT4Free</span></a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="/chat/">Chat</a>
+      <a href="/docs/">Docs</a>
+      <a href="/docs/ready_to_use.html">API</a>
+      <a href="/home.html">Tools</a>
+      <a href="/apps/">Apps</a>
+      <a href="/community.html">Community</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener" aria-label="GPT4Free on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg></a>
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme"><svg class="i-moon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M15 10.6A6.3 6.3 0 0 1 7.4 3a6.3 6.3 0 1 0 7.6 7.6Z"/></svg><svg class="i-sun" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M9 1.8v1.6M9 14.6v1.6M1.8 9h1.6M14.6 9h1.6M3.9 3.9 5 5M13 13l1.1 1.1M3.9 14.1 5 13M13 5l1.1-1.1"/></svg></button>
+      <a class="btn btn-ghost btn-sm" href="/members.html">Sign in</a>
+      <a class="btn btn-primary btn-sm" href="/chat/">Open chat</a>
+      <button class="icon-btn menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg></button>
+    </div>
+  </div>
+</header>
+    <nav data-legacy-nav class="navbar">
         <a href="/" class="nav-link">
             <i class="fa-solid fa-arrow-left"></i>
             <span>Back to Dashboard</span>

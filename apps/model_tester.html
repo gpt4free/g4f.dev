@@ -301,7 +301,8 @@
 
 <script>
 // ── State ──
-const API_BASE =  prompt('Enter API base URL:', 'https://g4f.space').replace(/\/$/, '');
+// ?base=<url> skips the prompt; a cancelled prompt falls back to g4f.space.
+const API_BASE = (new URLSearchParams(location.search).get('base') || prompt('Enter API base URL:', 'https://g4f.space') || 'https://g4f.space').replace(/\/$/, '');
 const API_KEY = prompt('Enter your API key:', localStorage.getItem('g4f_session') || '');
 const SEED = Math.floor(Date.now()/1e3/60/60-494787); // hours since 2026-06-12
 const CHAT_URL = `${API_BASE}/chat/completions?seed=${SEED}`;

@@ -46,9 +46,23 @@
     // Preset themes
     // ------------------------------------------------------------------
     const PRESETS = {
+        // The built-in look comes from chat-modern.css, so the default
+        // presets only switch between its dark and light variants.
+        'gpt4free': {
+            name: 'GPT4Free',
+            description: 'Default dark theme',
+            vars: {},
+        },
+        'gpt4free-light': {
+            name: 'GPT4Free Light',
+            description: 'Default light theme',
+            vars: {
+                'background': '#fafaf9',
+            },
+        },
         'midnight-purple': {
             name: 'Midnight Purple',
-            description: 'Default dark purple theme',
+            description: 'Dark purple theme',
             vars: {
                 'background': '#0f0b17',
                 'colour-1': '#0d0d14',
@@ -477,10 +491,12 @@
     let currentTheme = null;       // preset key or 'custom'
     let customVars = {};             // overrides on top of preset
     let autoDayNight = false;
-    let autoDayTheme = 'light-clean';
-    let autoNightTheme = 'midnight-purple';
-    let liquidMode = false;
-    let noAnimations = false;
+    let autoDayTheme = 'gpt4free-light';
+    let autoNightTheme = 'gpt4free';
+    // null = not set in the theme manager: the chat settings (body classes
+    // applied on load) stay in charge until the user changes it here.
+    let liquidMode = null;
+    let noAnimations = null;
     let previewVars = null;         // temp vars during live preview
 
     // ------------------------------------------------------------------
@@ -493,11 +509,16 @@
             const cfg = JSON.parse(raw);
             currentTheme = cfg.currentTheme || null;
             customVars = cfg.customVars || {};
+            // Midnight Purple used to be applied (and saved) automatically
+            // as the default; move those untouched configs to the new one.
+            if (currentTheme === 'midnight-purple' && !Object.keys(customVars).length) {
+                currentTheme = 'gpt4free';
+            }
             autoDayNight = !!cfg.autoDayNight;
-            autoDayTheme = cfg.autoDayTheme || 'light-clean';
-            autoNightTheme = cfg.autoNightTheme || 'midnight-purple';
-            liquidMode = !!cfg.liquidMode;
-            noAnimations = !!cfg.noAnimations;
+            autoDayTheme = cfg.autoDayTheme || 'gpt4free-light';
+            autoNightTheme = cfg.autoNightTheme === 'midnight-purple' ? 'gpt4free' : (cfg.autoNightTheme || 'gpt4free');
+            liquidMode = typeof cfg.liquidMode === 'boolean' ? cfg.liquidMode : null;
+            noAnimations = typeof cfg.noAnimations === 'boolean' ? cfg.noAnimations : null;
         } catch (e) {
             console.error('[theme-manager] loadConfig error', e);
         }
@@ -559,24 +580,15 @@
         css += '}\n';
         style.textContent = css;
 
-        // Toggle body classes
-        if (liquidMode) {
-            document.body.classList.add('liquid');
-        } else {
-            document.body.classList.remove('liquid');
-        }
-        if (noAnimations) {
-            document.body.classList.add('no-animations');
-        } else {
-            document.body.classList.remove('no-animations');
-        }
-        // Light theme detection for body.white
+        // Toggle body classes only for options the theme manager owns;
+        // otherwise the chat's Dark/Liquid/Animation settings were reset on
+        // every load.
+        if (liquidMode !== null) document.body.classList.toggle('liquid', liquidMode);
+        if (noAnimations !== null) document.body.classList.toggle('no-animations', noAnimations);
+        // Light theme detection for body.white (only when the theme sets a
+        // background; the default theme follows the Dark Mode setting).
         const bg = vars['background'] || '';
-        if (bg && isLightColor(bg)) {
-            document.body.classList.add('white');
-        } else {
-            document.body.classList.remove('white');
-        }
+        if (bg) document.body.classList.toggle('white', isLightColor(bg));
     }
 
     function isLightColor(color) {
@@ -852,11 +864,11 @@
         });
 
         overlayEl.querySelector('#tm-reset-btn').addEventListener('click', () => {
-            currentTheme = 'midnight-purple';
+            currentTheme = 'gpt4free';
             customVars = {};
             autoDayNight = false;
-            liquidMode = false;
-            noAnimations = false;
+            liquidMode = null;
+            noAnimations = null;
             previewVars = null;
             stopAutoDayNight();
             applyTheme();
@@ -982,11 +994,11 @@
         optionsHtml += `
             <div class="tm-row">
                 <label>Liquid Glass Effect</label>
-                <div class="tm-switch"><input type="checkbox" id="tm-liquid" ${liquidMode ? 'checked' : ''} /><span class="slider"></span></div>
+                <div class="tm-switch"><input type="checkbox" id="tm-liquid" ${(liquidMode ?? document.body.classList.contains('liquid')) ? 'checked' : ''} /><span class="slider"></span></div>
             </div>
             <div class="tm-row">
                 <label>Disable Animations</label>
-                <div class="tm-switch"><input type="checkbox" id="tm-no-anim" ${noAnimations ? 'checked' : ''} /><span class="slider"></span></div>
+                <div class="tm-switch"><input type="checkbox" id="tm-no-anim" ${(noAnimations ?? document.body.classList.contains('no-animations')) ? 'checked' : ''} /><span class="slider"></span></div>
             </div>
             <div class="tm-row">
                 <label>Auto Day/Night Switch</label>
@@ -1204,7 +1216,7 @@
         load(opts = {}) {
             loadConfig();
             // If no theme selected, default to midnight-purple
-            if (!currentTheme) currentTheme = 'midnight-purple';
+            if (!currentTheme) currentTheme = 'gpt4free';
             applyTheme();
             if (autoDayNight) startAutoDayNight();
 
@@ -1287,7 +1299,7 @@
         },
         getVar: (key) => getCurrentVarValue(key),
         reset: () => {
-            currentTheme = 'midnight-purple';
+            currentTheme = 'gpt4free';
             customVars = {};
             applyTheme();
             saveConfig();

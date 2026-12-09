@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How to Obtain Headers from /BardChatUi/data/assistant.lamda.BardFrontendService/StreamGenerate in Gemini Web · GPT4Free Docs</title>
+  <meta name="description" content="How to Obtain Headers from /BardChatUi/data/assistant.lamda.BardFrontendService/StreamGenerate in Gemini Web — GPT4Free documentation: guides, examples and API reference.">
+  <link rel="canonical" href="https://g4f.dev/docs/review/gemini.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="GPT4Free Docs">
+  <meta property="og:title" content="How to Obtain Headers from /BardChatUi/data/assistant.lamda.BardFrontendService/StreamGenerate in Gemini Web · GPT4Free Docs">
+  <meta property="og:description" content="How to Obtain Headers from /BardChatUi/data/assistant.lamda.BardFrontendService/StreamGenerate in Gemini Web — GPT4Free documentation: guides, examples and API reference.">
+  <meta property="og:url" content="https://g4f.dev/docs/review/gemini.html">
+  <meta property="og:image" content="https://g4f.dev/dist/img/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
+  <link rel="icon" href="/dist/img/g4f-32x32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/dist/img/g4f-180x180.png">
+  <link rel="manifest" href="/dist/img/site.webmanifest">
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/site.css">
+  <link rel="stylesheet" href="/dist/css/docs.css">
+  <script>try{var t=localStorage.getItem("g4f-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+  <script src="/dist/js/site.js" defer></script>
+  <script src="/dist/js/docs.js" defer></script>
+  <script src="/dist/js/framework.js" defer></script>
+</head>
+<body class="translate docs">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header is-solid">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="GPT4Free home"><img src="/dist/img/g4f.svg" alt="" width="24" height="24"><span>GPT4Free</span></a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="/chat/">Chat</a>
+      <a href="/docs/">Docs</a>
+      <a href="/docs/ready_to_use.html">API</a>
+      <a href="/home.html">Tools</a>
+      <a href="/apps/">Apps</a>
+      <a href="/community.html">Community</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener" aria-label="GPT4Free on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg></a>
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme"><svg class="i-moon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M15 10.6A6.3 6.3 0 0 1 7.4 3a6.3 6.3 0 1 0 7.6 7.6Z"/></svg><svg class="i-sun" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M9 1.8v1.6M9 14.6v1.6M1.8 9h1.6M14.6 9h1.6M3.9 3.9 5 5M13 13l1.1 1.1M3.9 14.1 5 13M13 5l1.1-1.1"/></svg></button>
+      <a class="btn btn-ghost btn-sm" href="/members.html">Sign in</a>
+      <a class="btn btn-primary btn-sm" href="/chat/">Open chat</a>
+      <button class="icon-btn menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg></button>
+    </div>
+  </div>
+</header>
+<div class="docs-shell wrap">
+  <aside class="docs-sidebar" aria-label="Documentation">
+    <button class="docs-nav-toggle" type="button" aria-expanded="false" aria-controls="docs-nav"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg><span>Documentation menu</span></button>
+    <nav class="docs-nav" id="docs-nav" aria-label="Documentation pages">
+        <div class="docs-nav-group">
+          <h2>Get started</h2>
+          <ul>
+            <li><a href="/docs/">Overview</a></li>
+            <li><a href="/docs/ready_to_use.html">Hosted endpoints</a></li>
+            <li><a href="/docs/requirements.html">Requirements</a></li>
+            <li><a href="/docs/git.html">Install from Git</a></li>
+            <li><a href="/docs/docker.html">Docker</a></li>
+            <li><a href="/docs/local.html">Run locally</a></li>
+            <li><a href="/docs/selecting_a_provider.html">Selecting a provider</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Clients</h2>
+          <ul>
+            <li><a href="/docs/client.html">Python client</a></li>
+            <li><a href="/docs/async_client.html">Async client</a></li>
+            <li><a href="/docs/client_js.html">JavaScript client</a></li>
+            <li><a href="/docs/client_cli.html">Command line</a></li>
+            <li><a href="/docs/requests.html">HTTP requests</a></li>
+            <li><a href="/docs/interference-api.html">Inference API</a></li>
+            <li><a href="/docs/pydantic_ai.html">Pydantic AI</a></li>
+            <li><a href="/docs/legacy.html">Legacy API</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Features</h2>
+          <ul>
+            <li><a href="/docs/file.html">Files</a></li>
+            <li><a href="/docs/media.html">Media</a></li>
+            <li><a href="/docs/vision.html">Vision</a></li>
+            <li><a href="/docs/image_editing.html">Image editing</a></li>
+            <li><a href="/docs/authentication.html">Authentication</a></li>
+            <li><a href="/docs/mcp-integration.html">MCP integration</a></li>
+            <li><a href="/docs/mcp-usage-guide.html">MCP usage guide</a></li>
+            <li><a href="/docs/reasoning-standardization.html">Reasoning fields</a></li>
+            <li><a href="/docs/challenge-cakes.html">Challenge cakes</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Configure & deploy</h2>
+          <ul>
+            <li><a href="/docs/config.html">Configuration</a></li>
+            <li><a href="/docs/config-yaml-routing.html">config.yaml routing</a></li>
+            <li><a href="/docs/proxy.html">Proxy server</a></li>
+            <li><a href="/docs/gui.html">GUI</a></li>
+            <li><a href="/docs/gui-locales.html">GUI locales</a></li>
+            <li><a href="/docs/webview.html">Webview</a></li>
+            <li><a href="/docs/sandbox-desktop.html">Sandbox desktop</a></li>
+            <li><a href="/docs/build-workflow.html">Build workflow</a></li>
+            <li><a href="/docs/aarch64-compatibility.html">ARM64 compatibility</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Providers</h2>
+          <ul>
+            <li><a href="/docs/providers/">All providers</a></li>
+            <li><a href="/docs/providers-and-models.html">Providers and models</a></li>
+            <li><a href="/docs/guides/create_provider.html">Create a provider</a></li>
+            <li><a href="/docs/qwen-sessions.html">Qwen sessions</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="/docs/backend_api_documentation.html">Backend API</a></li>
+            <li><a href="/docs/api-route.html">API route</a></li>
+            <li><a href="/api-docs.html">REST reference</a></li>
+            <li><a href="/docs/guides/help_me.html">Help and FAQ</a></li>
+            <li><a href="/docs/guides/phone.html">Run on a phone</a></li>
+            <li><a href="/docs/guides/openclaw.html">OpenClaw</a></li>
+            <li><a href="/docs/review/">Integration reviews</a></li>
+            <li><a href="/docs/powered-by.html">Powered by G4F</a></li>
+          </ul>
+        </div>
+    </nav>
+  </aside>
+  <main id="main" class="docs-main">
+    <article class="prose docs-article" id="docs-article">
+<p>I'll help you create a document about obtaining headers from that Gemini/Bard API endpoint. Let me search for current information about this topic.Based on the research, I'll create a comprehensive document on how to obtain the headers for the Gemini web API endpoint.</p>
+<h1>How to Obtain Headers from <code>/BardChatUi/data/assistant.lamda.BardFrontendService/StreamGenerate</code> in Gemini Web</h1>
+<h2>Overview</h2>
+<p>The <code>/BardChatUi/data/assistant.lamda.BardFrontendService/StreamGenerate</code> endpoint is used by Google's Gemini (formerly Bard) web interface to handle chat requests. This document explains how to extract the required headers and authentication information needed to interact with this unofficial API [[13]].</p>
+<p><strong>Important Note</strong>: This is an unofficial, reverse-engineered API. Google does not provide official documentation for this endpoint, and it may change without notice [[27]][[28]].</p>
+<hr>
+<h2>Required Headers</h2>
+<h3>Standard Request Headers</h3>
+<pre><code class="language-python">REQUEST_HEADERS = {
+    &quot;accept&quot;: &quot;*/*&quot;,
+    &quot;authority&quot;: &quot;gemini.google.com&quot;,
+    &quot;origin&quot;: &quot;https://gemini.google.com&quot;,
+    &quot;referer&quot;: &quot;https://gemini.google.com/&quot;,
+    &quot;user-agent&quot;: &quot;Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36&quot;,
+    &quot;x-same-domain&quot;: &quot;1&quot;
+}</code></pre>
+<h3>Additional Headers (Context-Dependent)</h3>
+<p>Depending on your session and request type, you may also need:</p>
+<pre><code class="language-python">{
+    &quot;Content-Type&quot;: &quot;application/x-www-form-urlencoded;charset=UTF-8&quot;,
+    &quot;Authorization&quot;: &quot;SAPISIDHASH {timestamp}_{hash}&quot;,  # Optional, for authenticated sessions
+    &quot;X-Goog-AuthUser&quot;: &quot;{auth_user_id}&quot;,  # For multi-account sessions
+    &quot;x-goog-ext-73010989-jspb&quot;: &quot;[0]&quot;,  # Model-specific header
+    &quot;x-goog-ext-525005358-jspb&quot;: &#x27;[&quot;{request_uuid}&quot;,1]&#x27;  # Request tracking
+}</code></pre>
+<hr>
+<h2>Authentication Requirements</h2>
+<h3>Primary Authentication: Cookies</h3>
+<p>The most critical component is the <strong>cookie authentication</strong>. You need to extract specific cookies from your browser session [[20]].</p>
+<h4>Required Cookies (in order of priority):</h4>
+<ol><li><p><strong><code>__Secure-1PSID</code></strong> - Primary session cookie (most important)</p></li><li><p><strong><code>__Secure-1PSIDTS</code></strong> - Session timestamp cookie</p></li><li><p><strong><code>__Secure-1PSIDCC</code></strong> - Alternative session cookie</p></li><li><p><strong><code>NID</code></strong> - Google identification cookie</p></li></ol>
+<p><strong>Note</strong>: Cookie requirements may vary by account or region. Try <code>__Secure-1PSIDCC</code> alone first, then combine with others if needed [[3]].</p>
+<h3>Secondary Authentication: XSRF Token (<code>at</code> parameter)</h3>
+<p>The <code>at</code> parameter (also known as SNlM0e) is extracted from the page source and included in form data [[11]][[13]].</p>
+<hr>
+<h2>Step-by-Step Guide to Extract Headers</h2>
+<h3>Method 1: Using Browser Developer Tools (Recommended)</h3>
+<h4>Step 1: Open Gemini Web Interface</h4>
+<ol><li><p>Navigate to <a href="https://gemini.google.com">https://gemini.google.com</a></p></li><li><p>Log in with your Google account</p></li><li><p>Keep the browser window open</p></li></ol>
+<h4>Step 2: Open Developer Tools</h4>
+<ul><li><p>Press <strong>F12</strong> or right-click → <strong>Inspect</strong></p></li><li><p>Navigate to the <strong>Network</strong> tab</p></li><li><p>Ensure "Preserve log" is checked</p></li></ul>
+<h4>Step 3: Trigger a Request</h4>
+<ol><li><p>Send any message/prompt to Gemini in the chat interface</p></li><li><p>Watch the Network tab for new requests</p></li></ol>
+<h4>Step 4: Locate the StreamGenerate Request</h4>
+<ul><li><p>Look for a POST request to:</p>
+<pre><code>https://gemini.google.com/_/BardChatUi/data/assistant.lamda.BardFrontendService/StreamGenerate</code></pre></li><li><p>Click on this request to view details [[4]]</p></li></ul>
+<h4>Step 5: Extract Headers</h4>
+<h5>A. Request Headers Tab</h5>
+<p>Copy all headers, especially:</p>
+<ul><li><p><code>Cookie</code> (contains all authentication cookies)</p></li><li><p><code>User-Agent</code></p></li><li><p><code>Referer</code></p></li><li><p><code>Origin</code></p></li><li><p><code>Content-Type</code></p></li><li><p>Any <code>x-*</code> headers</p></li></ul>
+<h5>B. Payload/Form Data Tab</h5>
+<p>Look for:</p>
+<ul><li><p><strong><code>at</code></strong> - The XSRF token value</p></li><li><p><strong><code>f.req</code></strong> - The JSON-encoded request payload</p></li><li><p><strong><code>bl</code></strong> - Build label parameter (e.g., <code>boq_assistant-bard-web-server_20260525.09_p0</code>)</p></li></ul>
+<h4>Step 6: Extract Cookies Manually</h4>
+<p>Alternatively, go to:</p>
+<ul><li><p><strong>Application</strong> tab → <strong>Cookies</strong> → <code>https://gemini.google.com</code></p></li><li><p>Copy values for:</p>
+<ul><li><p><code>__Secure-1PSID</code></p></li><li><p><code>__Secure-1PSIDTS</code></p></li><li><p><code>__Secure-1PSIDCC</code></p></li><li><p><code>NID</code></p></li></ul></li></ul>
+<hr>
+<h3>Method 2: Automated Cookie Extraction</h3>
+<h4>Using Python Libraries</h4>
+<p>Several community-created libraries can automatically extract cookies:</p>
+<pre><code class="language-python">from gemini import Gemini
+
+# Auto-collect cookies from browser
+client = Gemini(auto_cookies=True)
+
+# Or specify target cookies
+client = Gemini(
+    auto_cookies=True, 
+    target_cookies=[&quot;__Secure-1PSID&quot;, &quot;__Secure-1PSIDTS&quot;]
+)</code></pre>
+<h4>Using Browser Extensions</h4>
+<ol><li><p>Install a cookie export extension (e.g., "ExportThisCookies" for Chrome)</p></li><li><p>Export cookies from gemini.google.com</p></li><li><p>Copy the exported JSON/text file contents [[3]]</p></li></ol>
+<hr>
+<h2>Complete Example: Making a Request</h2>
+<h3>Python Implementation</h3>
+<pre><code class="language-python">import requests
+import json
+import random
+
+class GeminiClient:
+    def __init__(self, cookies_dict):
+        self.session = requests.Session()
+        
+        # Set up headers
+        self.session.headers = {
+            &quot;accept&quot;: &quot;*/*&quot;,
+            &quot;authority&quot;: &quot;gemini.google.com&quot;,
+            &quot;origin&quot;: &quot;https://gemini.google.com&quot;,
+            &quot;referer&quot;: &quot;https://gemini.google.com/&quot;,
+            &quot;user-agent&quot;: &quot;Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36&quot;,
+            &quot;x-same-domain&quot;: &quot;1&quot;,
+            &quot;content-type&quot;: &quot;application/x-www-form-urlencoded;charset=UTF-8&quot;
+        }
+        
+        # Set cookies
+        for key, value in cookies_dict.items():
+            self.session.cookies.set(key, value)
+        
+        # Extract XSRF token (SNlM0e) from page
+        self.at_token = self._get_xsrf_token()
+    
+    def _get_xsrf_token(self):
+        response = self.session.get(&quot;https://gemini.google.com/app&quot;)
+        # Parse SNlM0e from response HTML
+        # Pattern: SNlM0e&quot;:&quot;VALUE&quot;
+        import re
+        match = re.search(r&#x27;SNlM0e(?:?&quot;|&quot;):?&quot;(.*?)(?:?&quot;|&quot;)&#x27;, response.text)
+        return match.group(1) if match else None
+    
+    def send_message(self, prompt, conversation_id=&quot;&quot;, response_id=&quot;&quot;, choice_id=&quot;&quot;):
+        # Build request parameters
+        params = {
+            &quot;bl&quot;: &quot;boq_assistant-bard-web-server_20260525.09_p0&quot;,
+            &quot;hl&quot;: &quot;en&quot;,
+            &quot;_reqid&quot;: random.randint(100000, 999999),
+            &quot;rt&quot;: &quot;c&quot;
+        }
+        
+        # Build request payload
+        request_data = [
+            None,
+            json.dumps([
+                None,
+                json.dumps([
+                    [prompt, 0, None, [], None, None, 0],  # Message
+                    [&quot;en&quot;],  # Language
+                    [conversation_id, response_id, choice_id, None, None, None, None, None, None, &quot;&quot;],  # Conversation context
+                    None,
+                    None,
+                    [1],
+                    1,
+                    None,
+                    None,
+                    None,
+                    1,
+                    0,
+                    None,
+                    0,
+                    1,
+                    [4],
+                    [1],
+                    0,
+                    None,
+                    [],
+                    2,
+                    1,  # Model mode (1=Flash, 3=Pro)
+                    1,  # Thinking mode
+                    0,
+                    1  # First turn indicator
+                ])
+            ])
+        ]
+        
+        data = {
+            &quot;f.req&quot;: json.dumps(request_data),
+            &quot;at&quot;: self.at_token
+        }
+        
+        # Make POST request
+        response = self.session.post(
+            &quot;https://gemini.google.com/_/BardChatUi/data/assistant.lamda.BardFrontendService/StreamGenerate&quot;,
+            params=params,
+            data=data,
+            timeout=120
+        )
+        
+        return response.text
+
+# Usage
+cookies = {
+    &quot;__Secure-1PSID&quot;: &quot;your_psid_value&quot;,
+    &quot;__Secure-1PSIDTS&quot;: &quot;your_psidts_value&quot;,
+    &quot;__Secure-1PSIDCC&quot;: &quot;your_psidcc_value&quot;,
+    &quot;NID&quot;: &quot;your_nid_value&quot;
+}
+
+client = GeminiClient(cookies)
+response = client.send_message(&quot;Hello, Gemini!&quot;)
+print(response)</code></pre>
+<hr>
+<h2>Important Parameters Explained</h2>
+<h3>URL Parameters</h3>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Description</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bl</code></td>
+<td>Build label (changes periodically)</td>
+<td><code>boq_assistant-bard-web-server_20260525.09_p0</code></td>
+</tr>
+<tr>
+<td><code>hl</code></td>
+<td>Language code</td>
+<td><code>en</code>, <code>es</code>, <code>fr</code></td>
+</tr>
+<tr>
+<td><code>_reqid</code></td>
+<td>Random request ID</td>
+<td><code>123456</code></td>
+</tr>
+<tr>
+<td><code>rt</code></td>
+<td>Request type</td>
+<td><code>c</code></td>
+</tr>
+<tr>
+<td><code>f.sid</code></td>
+<td>Session ID (optional)</td>
+<td>Retrieved from page source</td>
+</tr>
+</tbody>
+</table>
+<h3>Form Data Fields</h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>f.req</code></td>
+<td>JSON-encoded request array containing prompt and metadata</td>
+</tr>
+<tr>
+<td><code>at</code></td>
+<td>XSRF token (SNlM0e) extracted from page source</td>
+</tr>
+</tbody>
+</table>
+<h3>Request Payload Structure (Field 79 - Model Selection)</h3>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Model</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Gemini Flash</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Gemini Pro</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Gemini Flash Lite</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2>Troubleshooting</h2>
+<h3>Common Issues</h3>
+<ol><li><p><strong>400 Bad Request</strong></p>
+<ul><li><p>Verify cookies are valid and not expired</p></li><li><p>Check that <code>at</code> token is current</p></li><li><p>Ensure <code>bl</code> parameter matches current build</p></li></ul></li><li><p><strong>401 Unauthorized</strong></p>
+<ul><li><p>Cookies have expired; re-extract them</p></li><li><p>Try rotating cookies using the RotateCookies endpoint</p></li></ul></li><li><p><strong>429 Too Many Requests</strong></p>
+<ul><li><p>Rate limiting; wait before retrying</p></li><li><p>Implement exponential backoff</p></li></ul></li><li><p><strong>Invalid XSRF Token</strong></p>
+<ul><li><p>Refresh the Gemini page</p></li><li><p>Re-extract the <code>at</code> token from page source</p></li></ul></li></ol>
+<h3>Cookie Rotation</h3>
+<p>For long-running sessions, implement automatic cookie rotation:</p>
+<pre><code class="language-python">async def rotate_cookies(session_cookies):
+    response = requests.post(
+        &quot;https://accounts.google.com/RotateCookies&quot;,
+        headers={&quot;Content-Type&quot;: &quot;application/json&quot;},
+        cookies=session_cookies,
+        data=&#x27;[000,&quot;-0000000000000000000&quot;]&#x27;
+    )
+    # Update cookies with new values from response
+    return response.cookies</code></pre>
+<hr>
+<h2>Security Considerations</h2>
+<p>⚠️ <strong>Warning</strong>:</p>
+<ul><li><p>Never share your <code>__Secure-1PSID</code> cookie publicly</p></li><li><p>These cookies provide full access to your Google account</p></li><li><p>Store credentials securely (environment variables, encrypted storage)</p></li><li><p>This is an unofficial API; use at your own risk</p></li><li><p>Google may block automated access or change the API without notice</p></li></ul>
+<hr>
+<h2>Alternative: Official Gemini API</h2>
+<p>For production applications, consider using the <strong>official Gemini API</strong>:</p>
+<ul><li><p><strong>Documentation</strong>: <a href="https://ai.google.dev/api/generate-content">Google AI for Developers</a> [[2]]</p></li><li><p><strong>Authentication</strong>: API key-based (more secure and stable)</p></li><li><p><strong>Endpoint</strong>: <code>https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent</code></p></li><li><p><strong>Benefits</strong>: Officially supported, documented, rate-limited fairly [[1]]</p></li></ul>
+<p>To get an API key:</p>
+<ol><li><p>Visit <a href="https://aistudio.google.com/apikey">https://aistudio.google.com/apikey</a></p></li><li><p>Generate your API key</p></li><li><p>Use it in the <code>Authorization</code> header or as a query parameter [[8]]</p></li></ol>
+<hr>
+<h2>References</h2>
+<ul><li><p>Community GitHub repositories for reverse-engineered APIs [[3]][[27]][[28]]</p></li><li><p>Network traffic analysis documentation [[15]]</p></li><li><p>Official Gemini API documentation [[1]][[2]]</p></li><li><p>Python implementation examples [[11]][[13]]</p></li></ul>
+<hr>
+<p><strong>Last Updated</strong>: August 15, 2026<br><strong>Disclaimer</strong>: This document describes unofficial methods for interacting with Gemini's web interface. For production use, always prefer the official Gemini API.</p>
+    </article>
+    <footer class="docs-foot">
+      <a class="arrow-link" href="https://github.com/xtekky/gpt4free/tree/main/docs" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg> Edit on GitHub</a>
+      <a class="arrow-link" href="https://github.com/xtekky/gpt4free/issues/new" target="_blank" rel="noopener">Report a problem <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+    </footer>
+  </main>
+  <aside class="docs-toc" aria-label="On this page">
+    <h2>On this page</h2>
+    <ol id="docs-toc-list"></ol>
+  </aside>
+</div>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/"><img src="/dist/img/g4f.svg" alt="" width="24" height="24" loading="lazy"><span>GPT4Free</span></a>
+        <p class="footer-note">An open-source project that makes AI models reachable through one free, OpenAI-compatible interface. Not affiliated with OpenAI.</p>
+      </div>
+      <div>
+        <h2>Product</h2>
+        <ul>
+          <li><a href="/chat/">Chat</a></li>
+          <li><a href="/playground/">Playground</a></li>
+          <li><a href="/search.html">Search</a></li>
+          <li><a href="/home.html">Tools</a></li>
+          <li><a href="/apps/">Apps</a></li>
+          <li><a href="/#download">Downloads</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Developers</h2>
+        <ul>
+          <li><a href="/docs/">Documentation</a></li>
+          <li><a href="/docs/ready_to_use.html">Hosted endpoints</a></li>
+          <li><a href="/api-docs.html">API reference</a></li>
+          <li><a href="/docs/providers/">Providers</a></li>
+          <li><a href="/status.html">Status</a></li>
+          <li><a href="/stats.html">Usage stats</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <ul>
+          <li><a href="/manifesto.html">Manifesto</a></li>
+          <li><a href="/community.html">Community</a></li>
+          <li><a href="/members.html">Members</a></li>
+          <li><a href="/transparency.html">Transparency</a></li>
+          <li><a href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener">GitHub</a></li>
+          <li><a href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener">Discord</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>&copy; <span data-year>2026</span> GPT4Free contributors</span>
+      <span class="cluster" style="--gap:18px"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="https://github.com/gpt4free/g4f.dev" target="_blank" rel="noopener">Site source</a></span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

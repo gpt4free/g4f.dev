@@ -10,7 +10,6 @@
     <meta property="og:description" content="Build any website in seconds with AI. Free, no signup required.">
     <meta property="og:type" content="website">
     <meta property="og:image" content="https://cdn.jsdelivr.net/gh/twitter/twemoji@latest/assets/svg/1f680.svg">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&display=swap" rel="stylesheet">
     <style>
         * {
             margin: 0;
@@ -19,18 +18,18 @@
         }
 
         :root {
-            --primary: #6366f1;
-            --primary-dark: #4f46e5;
-            --secondary: #ec4899;
-            --accent: #06b6d4;
-            --dark: #0f172a;
+            --primary: #ff5a1f;
+            --primary-dark: #ff5a1f;
+            --secondary: #ff5a1f;
+            --accent: #ff5a1f;
+            --dark: #0a0a0b;
             --light: #f8fafc;
             --glass: rgba(255, 255, 255, 0.1);
         }
 
         body {
             font-family: 'Inter', sans-serif;
-            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%);
+            background: linear-gradient(135deg, #0a0a0b 0%, #0a0a0b 50%, #0a0a0b 100%);
             min-height: 100vh;
             color: white;
             overflow-x: hidden;
@@ -51,7 +50,7 @@
             position: absolute;
             width: 4px;
             height: 4px;
-            background: rgba(99, 102, 241, 0.4);
+            background: rgba(255, 90, 31, 0.4);
             border-radius: 50%;
             animation: float 15s infinite;
         }
@@ -73,7 +72,7 @@
             width: 100%;
             top: 0;
             z-index: 1000;
-            background: rgba(15, 23, 42, 0.8);
+            background: rgba(19, 19, 21, 0.8);
             backdrop-filter: blur(20px);
             border-bottom: 1px solid rgba(255, 255, 255, 0.1);
         }
@@ -132,8 +131,8 @@
             display: inline-flex;
             align-items: center;
             gap: 0.5rem;
-            background: rgba(99, 102, 241, 0.2);
-            border: 1px solid rgba(99, 102, 241, 0.3);
+            background: rgba(255, 90, 31, 0.2);
+            border: 1px solid rgba(255, 90, 31, 0.3);
             padding: 0.75rem 1.5rem;
             border-radius: 50px;
             margin-bottom: 2rem;
@@ -142,8 +141,8 @@
         }
 
         @keyframes pulse {
-            0%, 100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.4); }
-            50% { box-shadow: 0 0 0 10px rgba(99, 102, 241, 0); }
+            0%, 100% { box-shadow: 0 0 0 0 rgba(255, 90, 31, 0.4); }
+            50% { box-shadow: 0 0 0 10px rgba(255, 90, 31, 0); }
         }
 
         .hero h1 {
@@ -151,7 +150,7 @@
             font-weight: 900;
             line-height: 1.1;
             margin-bottom: 1.5rem;
-            background: linear-gradient(135deg, #fff 0%, #a5b4fc 50%, #c084fc 100%);
+            background: linear-gradient(135deg, #fff 0%, #ff7340 50%, #ff7340 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
@@ -199,7 +198,7 @@
         .input-group textarea:focus {
             outline: none;
             border-color: var(--primary);
-            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.2);
+            box-shadow: 0 0 0 4px rgba(255, 90, 31, 0.2);
         }
 
         .input-group textarea::placeholder {
@@ -227,7 +226,7 @@
 
         .create-btn:hover {
             transform: translateY(-2px);
-            box-shadow: 0 10px 30px rgba(99, 102, 241, 0.4);
+            box-shadow: 0 10px 30px rgba(255, 90, 31, 0.4);
         }
 
         .create-btn:active {
@@ -294,7 +293,7 @@
         }
 
         .example-chip:hover {
-            background: rgba(99, 102, 241, 0.3);
+            background: rgba(255, 90, 31, 0.3);
             border-color: var(--primary);
             transform: translateY(-2px);
         }
@@ -352,7 +351,7 @@
 
         .feature-card:hover {
             transform: translateY(-5px);
-            border-color: rgba(99, 102, 241, 0.3);
+            border-color: rgba(255, 90, 31, 0.3);
         }
 
         .feature-card:hover::before {
@@ -418,7 +417,7 @@
         }
 
         .cta-box {
-            background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(236, 72, 153, 0.2));
+            background: linear-gradient(135deg, rgba(255, 90, 31, 0.2), rgba(255, 90, 31, 0.2));
             border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 30px;
             padding: 4rem 2rem;
@@ -435,7 +434,7 @@
             left: -50%;
             width: 200%;
             height: 200%;
-            background: radial-gradient(circle, rgba(99, 102, 241, 0.1) 0%, transparent 70%);
+            background: radial-gradient(circle, rgba(255, 90, 31, 0.1) 0%, transparent 70%);
             animation: rotate 20s linear infinite;
         }
 
@@ -525,7 +524,7 @@
             left: 0;
             width: 100%;
             height: 100%;
-            background: rgba(15, 23, 42, 0.95);
+            background: rgba(19, 19, 21, 0.95);
             z-index: 9999;
             justify-content: center;
             align-items: center;
@@ -539,7 +538,7 @@
         .spinner {
             width: 60px;
             height: 60px;
-            border: 4px solid rgba(99, 102, 241, 0.3);
+            border: 4px solid rgba(255, 90, 31, 0.3);
             border-top-color: var(--primary);
             border-radius: 50%;
             animation: spin 1s linear infinite;
@@ -560,8 +559,8 @@
             position: fixed;
             bottom: 2rem;
             right: 2rem;
-            background: rgba(15, 23, 42, 0.95);
-            border: 1px solid rgba(99, 102, 241, 0.3);
+            background: rgba(19, 19, 21, 0.95);
+            border: 1px solid rgba(255, 90, 31, 0.3);
             padding: 1rem 1.5rem;
             border-radius: 12px;
             display: flex;
@@ -587,6 +586,10 @@
         }
     </style>
     <script src="/dist/js/framework.js" defer></script>
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/app.css">
+  <script src="/dist/js/site.js" defer></script>
 </head>
 <body class="translate">
     <!-- Particles Background -->
@@ -607,7 +610,7 @@
     <!-- Navbar -->
     <nav>
         <div class="logo">
-            <span>⚡</span>
+            <span></span>
             <span>InstantSite AI</span>
         </div>
         <div class="nav-links">
@@ -620,13 +623,13 @@
     <!-- Hero Section -->
     <section class="hero">
         <div class="hero-badge">
-            <span>🔥</span>
+            <span></span>
             <span>Powered by GPT4Free with MCP Tools</span>
         </div>
         
         <h1>Build Any Website<br>in Seconds with AI</h1>
         
-        <p>Describe your dream website, and our AI will create it instantly. No coding, no signup, completely free. Just pure magic.</p>
+        <p>Describe your dream website, and our AI will create it instantly. No coding and no sign-up: the chat builds the files for you.</p>
 
         <div class="creator-box">
             <!-- Settings Alert -->
@@ -635,8 +638,8 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
                 </svg>
                 <div>
-                    <h4>⚠️ Important: Enable MCP Tools in Settings</h4>
-                    <p>After clicking "Create Website", go to Settings (⚙️) in g4f.dev and enable <strong>MCP Tools</strong> to generate files and create websites instantly.</p>
+                    <h4>Important: Enable MCP Tools in Settings</h4>
+                    <p>After clicking "Create Website", go to Settings () in g4f.dev and enable <strong>MCP Tools</strong> to generate files and create websites instantly.</p>
                 </div>
             </div>
 
@@ -647,19 +650,19 @@
                 ></textarea>
                 <button class="create-btn" onclick="createWebsite()">
                     <span>Create Website</span>
-                    <span>🚀</span>
+                    <span></span>
                 </button>
             </div>
 
             <div class="examples">
                 <div class="examples-title">Try these examples:</div>
                 <div class="example-chips">
-                    <button class="example-chip" onclick="setExample('Create a landing page for a coffee shop with menu, location, and online ordering')">☕ Coffee Shop</button>
-                    <button class="example-chip" onclick="setExample('Build a personal portfolio with dark theme, skills section, and project gallery')">💼 Portfolio</button>
-                    <button class="example-chip" onclick="setExample('Make an e-commerce site for sneakers with product cards and shopping cart')">👟 Sneaker Store</button>
-                    <button class="example-chip" onclick="setExample('Create a dashboard for a SaaS app with analytics, charts, and user stats')">📊 Dashboard</button>
-                    <button class="example-chip" onclick="setExample('Design a wedding invitation website with RSVP form and photo gallery')">💒 Wedding Site</button>
-                    <button class="example-chip" onclick="setExample('Build a restaurant website with online menu, reservation system, and reviews')">🍽️ Restaurant</button>
+                    <button class="example-chip" onclick="setExample('Create a landing page for a coffee shop with menu, location, and online ordering')">Coffee Shop</button>
+                    <button class="example-chip" onclick="setExample('Build a personal portfolio with dark theme, skills section, and project gallery')">Portfolio</button>
+                    <button class="example-chip" onclick="setExample('Make an e-commerce site for sneakers with product cards and shopping cart')">Sneaker Store</button>
+                    <button class="example-chip" onclick="setExample('Create a dashboard for a SaaS app with analytics, charts, and user stats')">Dashboard</button>
+                    <button class="example-chip" onclick="setExample('Design a wedding invitation website with RSVP form and photo gallery')">Wedding Site</button>
+                    <button class="example-chip" onclick="setExample('Build a restaurant website with online menu, reservation system, and reviews')">Restaurant</button>
                 </div>
             </div>
         </div>
@@ -696,37 +699,37 @@
         
         <div class="features-grid">
             <div class="feature-card">
-                <div class="feature-icon">⚡</div>
+                <div class="feature-icon"></div>
                 <h3>Instant Generation</h3>
                 <p>Describe what you want, and AI builds it in real-time. No waiting, no complex setup.</p>
             </div>
             
             <div class="feature-card">
-                <div class="feature-icon">🎨</div>
+                <div class="feature-icon"></div>
                 <h3>Beautiful Design</h3>
                 <p>AI creates modern, responsive designs that look professional on any device.</p>
             </div>
             
             <div class="feature-card">
-                <div class="feature-icon">🔧</div>
+                <div class="feature-icon"></div>
                 <h3>MCP Tools Enabled</h3>
                 <p>Advanced tools allow AI to generate actual files, code, and deployable websites.</p>
             </div>
             
             <div class="feature-card">
-                <div class="feature-icon">💰</div>
+                <div class="feature-icon"></div>
                 <h3>Completely Free</h3>
                 <p>Powered by GPT4Free (g4f.dev). No credit card, no subscription, no limits.</p>
             </div>
             
             <div class="feature-card">
-                <div class="feature-icon">📱</div>
+                <div class="feature-icon"></div>
                 <h3>Mobile Ready</h3>
                 <p>Every generated website is automatically responsive and works perfectly on phones.</p>
             </div>
             
             <div class="feature-card">
-                <div class="feature-icon">🚀</div>
+                <div class="feature-icon"></div>
                 <h3>One-Click Deploy</h3>
                 <p>Get shareable links instantly. Show your creation to the world immediately.</p>
             </div>
@@ -749,7 +752,7 @@
 
     <!-- Footer -->
     <footer>
-        <p>Powered by <a href="https://g4f.dev" target="_blank">GPT4Free</a> • Built with ❤️ for the community</p>
+        <p>Powered by <a href="https://g4f.dev" target="_blank">GPT4Free</a> • Built with for the community</p>
         <p style="margin-top: 0.5rem; font-size: 0.8rem;">Don't forget to enable MCP Tools in settings!</p>
     </footer>
 

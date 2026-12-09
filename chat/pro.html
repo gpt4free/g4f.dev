@@ -99,6 +99,10 @@
       border-radius: 8px;
     }
   </style>
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/app.css">
+  <script src="/dist/js/site.js" defer></script>
 </head>
 <body>
 <div class="container">
@@ -125,7 +129,7 @@
   <button id="submit">Send</button>
 </form>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/jsencrypt/bin/jsencrypt.min.js"></script>
+<script src="/dist/js/vendor/jsencrypt.min.js"></script>
 <script src="/dist/js/framework.js"></script>
 <script type="module">
   import { loadProviders, providerLocalStorage, createClient }  from "/dist/js/providers.js";

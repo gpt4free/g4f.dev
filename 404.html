@@ -1,42 +1,50 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Page not found | g4f.dev</title>
-    <style>
-      :root {
-        color-scheme: dark;
-        font-family: system-ui, sans-serif;
-        background: #0b1020;
-        color: #f4f6fb;
-      }
-      body {
-        display: grid;
-        min-height: 100vh;
-        margin: 0;
-        place-items: center;
-      }
-      main {
-        max-width: 38rem;
-        padding: 2rem;
-        text-align: center;
-      }
-      h1 {
-        margin-bottom: 0.5rem;
-        font-size: clamp(3rem, 12vw, 7rem);
-      }
-      a {
-        color: #9ec5ff;
-      }
-    </style>
-  </head>
-  <body>
-    <main>
-      <h1>404</h1>
-      <h2>Page not found</h2>
-      <p>The page you requested does not exist.</p>
-      <a href="https://g4f.dev/">Return to g4f.dev</a>
-    </main>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page not found · GPT4Free</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="icon" href="https://g4f.dev/dist/img/g4f.svg" type="image/svg+xml">
+  <!-- Self-contained: the 404 Worker deployment ships only this file. -->
+  <style>
+    @font-face { font-family: "Mona Sans"; src: url("https://g4f.dev/dist/fonts/mona-sans-latin.woff2") format("woff2"); font-weight: 300 800; font-stretch: 100% 112.5%; font-display: swap; }
+    :root { color-scheme: dark; --bg: #0a0a0b; --text: #ededef; --text-2: #a1a1aa; --text-3: #6e6e78; --line: rgba(255,255,255,.14); --accent: #ff5a1f; --accent-text: #ff7a45; }
+    @media (prefers-color-scheme: light) { :root { color-scheme: light; --bg: #fafaf9; --text: #111113; --text-2: #55555c; --text-3: #85858d; --line: rgba(10,10,12,.16); --accent: #f04e12; --accent-text: #c93d08; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text); font: 16px/1.6 "Mona Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+    main { display: grid; gap: 18px; justify-items: start; max-width: 460px; padding: 32px 24px; }
+    a { color: inherit; text-decoration: none; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 650; font-size: 15px; }
+    .brand svg { border-radius: 6px; }
+    .code { font: 500 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent-text); }
+    h1 { margin: 0; font-size: clamp(28px, 5vw, 40px); font-weight: 600; font-stretch: 106%; letter-spacing: -0.035em; line-height: 1.08; }
+    p { margin: 0; color: var(--text-2); }
+    .path { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-3); overflow-wrap: anywhere; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; font-weight: 550; }
+    .btn:hover { border-color: var(--text-3); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #0b0b0c; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="brand" href="https://g4f.dev/"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="24" height="24" aria-hidden="true">
+  <rect x="0" y="0" width="32" height="32" rx="8" fill="#FF5A1F"/>
+  <path d="M22.6 10.4A8.25 8.25 0 1 0 24.25 16H16.75" fill="none" stroke="#0B0B0C" stroke-width="3.25" stroke-linecap="square" stroke-linejoin="miter"/>
+</svg><span>GPT4Free</span></a>
+    <span class="code">404</span>
+    <h1>This page does not exist.</h1>
+    <p>The link may be outdated, or the page moved during a redesign.</p>
+    <p class="path" id="path"></p>
+    <div class="actions">
+      <a class="btn btn-primary" href="https://g4f.dev/">Go home</a>
+      <a class="btn" href="https://g4f.dev/chat/">Open chat</a>
+      <a class="btn" href="https://g4f.dev/docs/">Docs</a>
+    </div>
+  </main>
+  <script>document.getElementById("path").textContent = location.pathname;</script>
+</body>
 </html>

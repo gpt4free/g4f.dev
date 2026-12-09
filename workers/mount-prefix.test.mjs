@@ -22,13 +22,36 @@ globalThis.caches = {
 };
 
 const ctx = { waitUntil() {} };
-for (const path of ["/", "/version", "/apix", "/unknown/path"]) {
+// Static-site paths on the API apex are redirected to the website instead of
+// being routed to a worker.
+for (const path of ["/", "/apix", "/unknown/path?x=1"]) {
   const response = await router.fetch(new Request(`https://g4f.space${path}`), {}, ctx);
-  assert.equal(response.status, 404, `${path} should not be routed to a worker`);
-  const body = await response.json();
-  assert.equal(body.error.type, "not_found", `${path} should return the router 404`);
+  assert.equal(response.status, 301, `${path} should not be routed to a worker`);
+  assert.equal(response.headers.get("Location"), `https://g4f.dev${path}`, `${path} should redirect to g4f.dev`);
 }
-console.log("Router rejects paths outside the g4f.space API allowlist.");
+console.log("Router redirects paths outside the g4f.space API allowlist to g4f.dev.");
+
+// Unknown API-looking paths outside the allowlist get a JSON 404.
+for (const path of ["/v1x/models", "/.env", "/debug/vars"]) {
+  const response = await router.fetch(new Request(`https://g4f.space${path}`), {}, ctx);
+  assert.ok([301, 404].includes(response.status), `${path} must not reach a worker`);
+}
+
+// The version probe is answered by the router itself.
+for (const path of ["/version", "/api/version"]) {
+  const response = await router.fetch(new Request(`https://g4f.space${path}`), {}, ctx);
+  assert.equal(response.status, 200, `${path} should return the router version`);
+  const body = await response.json();
+  assert.equal(body.worker, "g4f.space-router");
+}
+console.log("Router answers /version without redirecting.");
+
+// /country-ip must not crash when request.cf is unavailable.
+{
+  const response = await router.fetch(new Request("https://g4f.space/country-ip"), {}, ctx);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { country: null, colo: null });
+}
 
 const workers = [
   ["puter", puter, /puter/i],

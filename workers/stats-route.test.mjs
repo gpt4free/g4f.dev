@@ -9,11 +9,12 @@ import worker from "./api-worker.js";
 const cacheStore = new Map();
 globalThis.caches = {
   default: {
+    // Like the Workers Cache API, every match() returns a fresh Response.
     async match(request) {
-      return cacheStore.get(request.url);
+      return cacheStore.get(request.url)?.clone();
     },
     async put(request, response) {
-      cacheStore.set(request.url, response);
+      cacheStore.set(request.url, response.clone());
     }
   }
 };
@@ -142,13 +143,17 @@ assert.equal(env.usageCalls, usageCallsBefore, "cached window must not re-read u
 assert.equal(env.errorCalls, errorCallsBefore, "cached window must not re-read error_logs");
 console.log("PASS: repeated stats requests reuse the cached aggregation");
 
-// 3. Unauthenticated callers get 401 and the D1 tables are never touched.
+// 3. Aggregated stats are public. Anonymous callers are served from the
+// shared cache and never see the internal MEMBERS_KV counters.
 const anonymousEnv = makeEnv([], []);
 response = await getStats("/api/stats", anonymousEnv, {});
-assert.equal(response.status, 401);
+assert.equal(response.status, 200);
+body = await response.json();
+assert.equal(body.totals.requests, 100);
+assert.equal(body.kv, undefined, "anonymous callers must not receive KV metrics");
 assert.equal(anonymousEnv.usageCalls, 0);
 assert.equal(anonymousEnv.errorCalls, 0);
-console.log("PASS: /api/stats requires authentication");
+console.log("PASS: /api/stats is public and hides KV metrics from anonymous callers");
 
 // 4. If error index lookup fails the usage half is still returned and the
 // payload is marked partial.
@@ -203,7 +208,8 @@ kvEnv.MEMBERS_BUCKET = {
 };
 
 response = await getStats("/api/stats?hours=2", kvEnv, { Authorization: "Bearer gfs_missing-secret" }, kvWorker);
-assert.equal(response.status, 401);
+assert.equal(response.status, 200);
+assert.equal((await response.json()).kv, undefined, "an unknown session must not receive KV metrics");
 const originalFetch = globalThis.fetch;
 globalThis.fetch = async (url) => {
   assert.equal(String(url), "https://g4f.dev/dist/js/providers.json");
