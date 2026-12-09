@@ -27,7 +27,7 @@
         }
 
         body {
-            font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            font-family: "Mona Sans", 'Segoe UI', system-ui, -apple-system, sans-serif;
             background: var(--bg);
             background-image:
                 radial-gradient(ellipse at 20% 20%, #1a1040 0%, transparent 60%),
@@ -252,7 +252,7 @@
         }
 
         .station-item.active {
-            background: #1a1a2e;
+            background: #0a0a0b;
             border-color: var(--accent);
             box-shadow: 0 0 20px var(--accent-glow), 0 0 40px rgba(255, 107, 107, 0.08);
             transform: translateX(4px);
@@ -511,8 +511,11 @@
             }
         }
     </style>
+  <link rel="stylesheet" href="/dist/css/miniapp.css">
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
 </head>
 <body>
+<a class="g4f-back" href="/apps/" aria-label="Back to all apps"><img src="/dist/img/g4f.svg" alt="" width="18" height="18"><span>Apps</span></a>
     <div class="radio-container">
         <!-- Header -->
         <div class="radio-header">
@@ -559,7 +562,7 @@
 
         <!-- Footer -->
         <div class="radio-footer">
-            crafted with ❤️ · <a href="#" id="randomStationLink">🎲 random station</a>
+            crafted with · <a href="#" id="randomStationLink">random station</a>
         </div>
     </div>
 

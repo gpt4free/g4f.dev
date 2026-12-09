@@ -194,8 +194,8 @@ const DEMO_HTML = `
 <div class="ps-demo-overlay" id="psDemoOverlay">
     <div class="ps-demo-card">
         <div class="ps-demo-header">
-            <h2>📸 PhotoSwipe Gallery</h2>
-            <p>Addon erfolgreich installiert! Hier eine Demo:</p>
+            <h2>PhotoSwipe gallery</h2>
+            <p>The addon is installed. Here is a demo:</p>
         </div>
         <div class="ps-demo-gallery" id="psDemoGallery">
             <!-- Sample images for demo -->
@@ -231,7 +231,7 @@ const DEMO_HTML = `
                 <i class="fa-solid fa-play"></i> Demo starten
             </button>
             <button class="ps-demo-btn ps-demo-btn-secondary" id="psDemoCloseBtn">
-                <i class="fa-solid fa-xmark"></i> Schließen
+                <i class="fa-solid fa-xmark"></i> Close
             </button>
         </div>
     </div>

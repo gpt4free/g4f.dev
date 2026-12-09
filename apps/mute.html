@@ -64,15 +64,15 @@
     
     <style>
         :root {
-            --primary-color: #6366f1;
-            --primary-hover: #4f46e5;
-            --secondary-color: #8b5cf6;
-            --dark-color: #1e1b4b;
+            --primary-color: #ff5a1f;
+            --primary-hover: #ff5a1f;
+            --secondary-color: #ff5a1f;
+            --dark-color: #0a0a0b;
             --light-color: #f8fafc;
             --success-color: #22c55e;
             --danger-color: #ef4444;
             --warning-color: #f59e0b;
-            --accent-gradient: linear-gradient(135deg, #6366f1, #8b5cf6);
+            --accent-gradient: linear-gradient(135deg, #ff5a1f, #ff5a1f);
         }
 
         * {
@@ -83,7 +83,7 @@
         }
 
         body {
-            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #1e1b4b 100%);
+            background: linear-gradient(135deg, #0a0a0b 0%, #0a0a0b 50%, #0a0a0b 100%);
             color: #f8fafc;
             min-height: 100vh;
             display: flex;
@@ -91,7 +91,7 @@
         }
 
         header {
-            background: rgba(99, 102, 241, 0.2);
+            background: rgba(255, 90, 31, 0.2);
             backdrop-filter: blur(10px);
             padding: 1rem 2rem;
             border-bottom: 1px solid rgba(255, 255, 255, 0.1);
@@ -169,7 +169,7 @@
         .text-input:focus {
             outline: none;
             border-color: var(--primary-color);
-            box-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
+            box-shadow: 0 0 20px rgba(255, 90, 31, 0.3);
         }
 
         .text-input::placeholder {
@@ -208,12 +208,12 @@
         .btn-primary {
             background: var(--accent-gradient);
             color: white;
-            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+            box-shadow: 0 4px 15px rgba(255, 90, 31, 0.4);
         }
 
         .btn-primary:hover:not(:disabled) {
             transform: translateY(-2px);
-            box-shadow: 0 8px 25px rgba(99, 102, 241, 0.5);
+            box-shadow: 0 8px 25px rgba(255, 90, 31, 0.5);
         }
 
         .btn-primary:active:not(:disabled) {
@@ -274,8 +274,8 @@
         }
 
         .phrase-btn {
-            background: rgba(99, 102, 241, 0.2);
-            border: 1px solid rgba(99, 102, 241, 0.3);
+            background: rgba(255, 90, 31, 0.2);
+            border: 1px solid rgba(255, 90, 31, 0.3);
             color: white;
             padding: 0.6rem 1rem;
             border-radius: 25px;
@@ -285,7 +285,7 @@
         }
 
         .phrase-btn:hover {
-            background: rgba(99, 102, 241, 0.4);
+            background: rgba(255, 90, 31, 0.4);
             transform: scale(1.05);
         }
 
@@ -355,7 +355,7 @@
         }
 
         .history-item:hover {
-            background: rgba(99, 102, 241, 0.2);
+            background: rgba(255, 90, 31, 0.2);
         }
 
         .history-text {
@@ -426,7 +426,7 @@
         }
 
         select option {
-            background: #1e1b4b;
+            background: #0a0a0b;
         }
 
         .empty-history {
@@ -901,7 +901,7 @@
         }
 
         .emoji-tab:hover {
-            background: rgba(99, 102, 241, 0.3);
+            background: rgba(255, 90, 31, 0.3);
         }
 
         .emoji-tab.active {
@@ -925,7 +925,7 @@
         }
 
         .emoji-grid-container::-webkit-scrollbar-thumb {
-            background: rgba(99, 102, 241, 0.5);
+            background: rgba(255, 90, 31, 0.5);
             border-radius: 4px;
         }
 
@@ -951,7 +951,7 @@
         }
 
         .emoji-btn:hover {
-            background: rgba(99, 102, 241, 0.3);
+            background: rgba(255, 90, 31, 0.3);
             transform: scale(1.15);
             border-color: var(--primary-color);
         }
@@ -1021,11 +1021,14 @@
         }
 
         .language-select option {
-            background: #1e1b4b;
+            background: #0a0a0b;
         }
     </style>
+  <link rel="stylesheet" href="/dist/css/miniapp.css">
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
 </head>
 <body>
+<a class="g4f-back" href="/apps/" aria-label="Back to all apps"><img src="/dist/img/g4f.svg" alt="" width="18" height="18"><span>Apps</span></a>
     <header>
         <div class="logo">
             <span class="logo-icon">🗣️</span>

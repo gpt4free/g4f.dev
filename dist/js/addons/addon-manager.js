@@ -23,7 +23,7 @@
 #chat-addon-manager .am-card .am-info { flex: 1; min-width: 0; }
 #chat-addon-manager .am-card .am-name { font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 #chat-addon-manager .am-card .am-badge { font-size: 10px; padding: 2px 8px; border-radius: 20px; background: var(--accent, #4a9eff); color: #fff; text-transform: uppercase; letter-spacing: .04em; }
-#chat-addon-manager .am-card .am-badge.workspace { background: #8b5cf6; }
+#chat-addon-manager .am-card .am-badge.workspace { background: #3f3f46; }
 #chat-addon-manager .am-card .am-desc { font-size: 13px; opacity: .75; margin: 4px 0 6px; }
 #chat-addon-manager .am-card .am-meta { font-size: 11px; opacity: .5; }
 #chat-addon-manager .am-card .am-perms { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
@@ -54,30 +54,38 @@
     }
 
     function ensureButton() {
+        // Prefer a regular entry in the sidebar addon panel: the floating
+        // button used to cover the chat composer and other widgets. Register
+        // it through the host bridge, because the panel is re-rendered from
+        // that registry and would drop a button appended by hand.
+        const host = global.ChatAddonHost;
+        if (host && host.sidebar && document.getElementById('addon-panel')) {
+            host.sidebar.register({
+                id: 'chat-addon-manager-btn',
+                title: 'Addon Manager',
+                label: 'Manage addons',
+                ariaLabel: 'Open Addon Manager',
+                icon: 'fa-solid fa-puzzle-piece',
+                order: 1000,
+                onClick: () => openManager(),
+            });
+            return;
+        }
         if (document.getElementById('chat-addon-manager-btn')) return;
+        // Fallback for pages without the panel (for example the screen
+        // reader version): a labelled button, not an icon-only square.
         const btn = document.createElement('button');
         btn.id = 'chat-addon-manager-btn';
         btn.type = 'button';
         btn.title = 'Addon Manager';
-        btn.setAttribute('aria-label', 'Open Addon Manager');
+        btn.textContent = 'Addons';
         btn.addEventListener('click', () => openManager());
-        // Prefer a regular entry in the sidebar addon panel: the floating
-        // button used to cover the chat composer and other widgets.
-        const panel = document.getElementById('addon-panel');
-        if (panel) {
-            btn.className = 'addon-panel-item';
-            btn.innerHTML = '<i class="fa-solid fa-puzzle-piece" aria-hidden="true"></i><span>Manage addons</span>';
-            panel.appendChild(btn);
-            return;
-        }
-        btn.innerHTML = '<i class="fa-solid fa-puzzle-piece" aria-hidden="true"></i>';
         btn.style.cssText = `
             position: fixed; bottom: 16px; left: 16px; z-index: 9000;
-            width: 40px; height: 40px; border-radius: 10px;
+            height: 34px; padding: 0 14px; border-radius: 999px;
             border: 1px solid var(--border, #333); cursor: pointer;
-            background: var(--background, #1e1e2e); color: var(--text, #e0e0e0);
-            display: flex; align-items: center; justify-content: center;
-            font-size: 16px; box-shadow: 0 4px 16px rgba(0,0,0,.35);
+            background: var(--background, #131315); color: var(--text, #ededef);
+            font: 500 13px/1 inherit;
         `;
         document.body.appendChild(btn);
     }
@@ -314,7 +322,13 @@
     // ------------------------------------------------------------------
     function init() {
         ensureCss();
-        ensureButton();
+        // addon-host is imported in the same batch as this file, so the
+        // host bridge may not be on window yet: wait for all addons first.
+        if (!global.ChatAddonHost && global.addonsLoaded) {
+            global.addonsLoaded.then(ensureButton);
+        } else {
+            ensureButton();
+        }
         if (global.ChatAddons) {
             global.ChatAddons.boot().then(() => {
                 scanWorkspace();

@@ -1,0 +1,61 @@
+/* Screen reader version of the chat: plain document flow, high contrast,
+   large focus rings. Deliberately minimal so assistive technology sees the
+   page as written. */
+@font-face {
+  font-family: "Mona Sans";
+  src: url("/dist/fonts/mona-sans-latin.woff2") format("woff2");
+  font-weight: 300 800;
+  font-display: swap;
+}
+
+:root { color-scheme: dark; }
+
+body.screen-reader {
+  margin: 0;
+  padding: 24px;
+  background: #0a0a0b;
+  color: #ededef;
+  font: 16px/1.6 "Mona Sans", system-ui, sans-serif;
+}
+
+.screen-reader .hidden,
+.screen-reader .media-overlay,
+.screen-reader .gradient,
+.screen-reader .file-drop-zone { display: none !important; }
+
+.screen-reader .container { max-width: 760px; margin: 0 auto; }
+
+.screen-reader a { color: #ff8a5c; }
+.screen-reader h1,
+.screen-reader h2 { line-height: 1.25; margin: 0.6em 0; }
+.screen-reader h1 { font-size: 22px; }
+.screen-reader h2 { font-size: 18px; }
+
+.screen-reader button,
+.screen-reader select,
+.screen-reader input,
+.screen-reader textarea {
+  font: inherit;
+  color: inherit;
+  background: #131315;
+  border: 1px solid #3f3f46;
+  border-radius: 8px;
+}
+.screen-reader button { padding: 8px 14px; margin: 4px 4px 4px 0; cursor: pointer; }
+.screen-reader button:hover { border-color: #71717a; }
+.screen-reader select,
+.screen-reader input:not([type="checkbox"]):not([type="radio"]) { padding: 8px 10px; }
+.screen-reader textarea { width: 100%; box-sizing: border-box; min-height: 96px; padding: 10px 12px; }
+
+.screen-reader :focus-visible { outline: 3px solid #ff5a1f; outline-offset: 2px; }
+
+.screen-reader .sidebar,
+.screen-reader .settings,
+.screen-reader .conversation { margin-bottom: 24px; padding-bottom: 24px; border-bottom: 1px solid #27272a; }
+
+.screen-reader .field { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+.screen-reader .info { margin: 6px 0; color: #a1a1aa; }
+.screen-reader .brand-icon { vertical-align: -2px; fill: currentColor; }
+.screen-reader .message { margin: 16px 0; }
+.screen-reader pre { overflow-x: auto; padding: 12px; background: #131315; border-radius: 8px; }
+.screen-reader .mobile-sidebar-toggle { display: none; }

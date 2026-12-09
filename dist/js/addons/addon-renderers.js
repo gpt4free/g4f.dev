@@ -355,7 +355,7 @@ async function showErrorPopup(errorMessage) {
     popup.className = 'error-popup';
     const hintsTemplate = hintsHtml=>`
         <div class="error-popup-header">
-            <h3>⚠️ ${framework.translate('Error Occurred')}</h3>
+            <h3>${framework.translate('Error Occurred')}</h3>
             <button class="error-popup-close" aria-label="Close">×</button>
         </div>
         <div class="error-popup-body">
