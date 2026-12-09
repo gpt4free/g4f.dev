@@ -10,20 +10,20 @@
     <link rel="manifest" href="/dist/img/site.webmanifest">
     <script src="/dist/js/framework.js"></script>
     <script src="/dist/js/sanitize-html.js" async></script>
-    <script src="https://cdn.jsdelivr.net/npm/markdown-it@13.0.1/dist/markdown-it.min.js"></script>
+    <script src="/dist/js/vendor/markdown-it.min.js"></script>
     <style>
         :root {
             --colour-1: #000000;
             --colour-2: #ccc;
-            --colour-3: #e4d4ff;
+            --colour-3: #ededef;
             --colour-4: #f0f0f0;
             --colour-5: #181818;
             --colour-6: #242424;
-            --accent: #8b3dff;
-            --background: #16101b;
+            --accent: #ff5a1f;
+            --background: #0a0a0b;
         }
 
-        @import url("https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500;600;700;800;900&display=swap");
+        
 
         * {
             box-sizing: border-box;
@@ -104,7 +104,7 @@
         }
 
         .button:hover {
-            background-color: #7a2ccd;
+            background-color: #ff5a1f;
         }
 
         .button:disabled {
@@ -246,7 +246,7 @@
             border-left: 3px solid var(--accent);
             margin: 12px 0;
             padding: 8px 16px;
-            background: rgba(139, 61, 255, 0.05);
+            background: rgba(255, 90, 31, 0.05);
             border-radius: 0 8px 8px 0;
             color: var(--colour-2);
         }
@@ -391,6 +391,9 @@
             }
         }
     </style>
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/app.css">
+  <script src="/dist/js/site.js" defer></script>
 </head>
 <body>
     <script>
@@ -403,7 +406,7 @@
     </script>
     <!-- Header -->
     <div class="header">
-        <h1>📄 G4F Render</h1>
+        <h1>G4F Render</h1>
         <div class="header-controls">
             <div class="input-area">
                 <input
@@ -423,7 +426,7 @@
     <div class="main-container">
         <!-- Sidebar: History -->
         <div class="sidebar">
-            <h3>📋 History</h3>
+            <h3>History</h3>
             <div id="historyList">
                 <div style="color: var(--colour-2); font-size: 0.85rem; opacity: 0.6;">
                     No history yet
@@ -434,7 +437,7 @@
         <!-- Content: Rendered Output -->
         <div class="content" id="contentArea">
             <div class="empty-state">
-                <div class="icon">✨</div>
+                <div class="icon"></div>
             </div>
         </div>
     </div>

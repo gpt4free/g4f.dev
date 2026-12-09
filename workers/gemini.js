@@ -5,6 +5,9 @@ const MODEL_CACHE_TTL_MS = 5 * 60 * 1000;
 const FALLBACK_THOUGHT_SIGNATURE = "skip_thought_signature_validator";
 const NON_CHAT_MODEL_PATTERN = /(?:embedding|imagen|image|veo|audio|speech|tts|live|robotics|computer-use|deep-research)/i;
 const PAID_MODEL_PATTERN = /(?:^|[-_.])(?:pro|ultra)(?:$|[-_.])/i;
+// Gemini 1.x, 2.0 and 2.5 are deprecated upstream; the API worker remaps the
+// 2.5 ids to their 3.5 successors, so they are hidden from the model list.
+const DEPRECATED_MODEL_PATTERN = /^gemini-(?:1(?:\.|-)|2\.0|2\.5)/i;
 
 let modelCache = null;
 let modelCacheAt = 0;
@@ -73,9 +76,9 @@ function normalizeModelId(value) {
 }
 
 function isChatModel(model) {
-  if (model.id.startsWith("models/gemini-2.5")) return false;
   const id = normalizeModelId(model?.id || model?.name);
   return id.toLowerCase().startsWith("gemini-") &&
+    !DEPRECATED_MODEL_PATTERN.test(id) &&
     !NON_CHAT_MODEL_PATTERN.test(id) &&
     !PAID_MODEL_PATTERN.test(id);
 }

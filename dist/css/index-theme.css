@@ -10,22 +10,22 @@
  */
 
 :root {
-    --primary: #c4f06c;
-    --primary-glow: rgba(196, 240, 108, 0.3);
+    --primary: #ff5a1f;
+    --primary-glow: rgba(255, 90, 31, 0.3);
     --secondary: #ff816d;
     --accent: #ff816d;
     --accent-glow: rgba(255, 129, 109, 0.35);
-    --success: #c4f06c;
-    --dark: #101411;
-    --dark-2: #171d18;
-    --glass: rgba(23, 29, 24, 0.88);
-    --glass-2: rgba(23, 29, 24, 0.95);
+    --success: #ff5a1f;
+    --dark: #0a0a0b;
+    --dark-2: #131315;
+    --glass: rgba(19, 19, 21, 0.88);
+    --glass-2: rgba(19, 19, 21, 0.95);
     --glass-border: #344138;
-    --glass-border-hover: #c4f06c;
-    --text: #f5f4ed;
-    --text-dim: #a7afa4;
-    --text-faint: #788278;
-    --light: #f5f4ed;
+    --glass-border-hover: #ff5a1f;
+    --text: #ededef;
+    --text-dim: #a1a1aa;
+    --text-faint: #6e6e78;
+    --light: #ededef;
     --warning: #ffc107;
     --danger: #dc3545;
     --github: #333;
@@ -93,7 +93,7 @@ a {
 }
 
 a:hover {
-    color: #d8f791;
+    color: #ff7340;
 }
 
 /* ─── NAVIGATION ─────────────────────────────────────────────── */
@@ -107,14 +107,14 @@ a:hover {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: rgba(16, 20, 17, 0.94);
+    background: rgba(19, 19, 21, 0.94);
     border-bottom: 1px solid var(--glass-border);
     transition: padding var(--transition), background var(--transition);
 }
 
 .navbar.scrolled {
     padding: 18px max(20px, calc((100% - 1120px) / 2));
-    background: rgba(16, 20, 17, 0.98);
+    background: rgba(19, 19, 21, 0.98);
 }
 
 .logo {
@@ -161,7 +161,7 @@ a:hover {
 }
 
 .nav-links a.nav-cta:hover {
-    background: #d8f791;
+    background: #ff7340;
     color: var(--dark);
 }
 
@@ -373,7 +373,7 @@ a:hover {
 }
 
 .btn:hover {
-    background: #d8f791;
+    background: #ff7340;
     transform: translateY(-2px);
     box-shadow: none;
 }
@@ -474,7 +474,7 @@ a:hover {
 }
 
 .oauth-btn.g4f:hover {
-    background: #d8f791;
+    background: #ff7340;
     color: var(--dark);
 }
 

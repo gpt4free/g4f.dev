@@ -58,7 +58,7 @@ const apiExport = {};
     background: var(--blur-bg, #16101b80);
     border: 1px solid var(--blur-border, #8471904d);
     border-radius: var(--border-radius-2, 16px);
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(139, 61, 255, 0.08);
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 90, 31, 0.08);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -84,13 +84,13 @@ const apiExport = {};
     margin: 0;
     font-size: 16px;
     font-weight: 600;
-    color: var(--colour-3, #e8d8ff);
+    color: var(--colour-3, #ededef);
     display: flex;
     align-items: center;
     gap: 10px;
 }
 .picker-header h2 i {
-    color: var(--accent, #8b3dff);
+    color: var(--accent, #ff5a1f);
 }
 .picker-header-actions {
     display: flex;
@@ -102,7 +102,7 @@ const apiExport = {};
     border-radius: var(--border-radius-1, 10px);
     border: 1px solid var(--blur-border, #8471904d);
     background: transparent;
-    color: var(--colour-3, #e8d8ff);
+    color: var(--colour-3, #ededef);
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -111,7 +111,7 @@ const apiExport = {};
 }
 .picker-icon-btn:hover {
     background: var(--button-hover, rgba(255, 255, 255, 0.06));
-    color: var(--accent-hover, #9d56ff);
+    color: var(--accent-hover, #ff7340);
 }
 .picker-icon-btn.spinning i {
     animation: picker-spin 0.9s linear infinite;
@@ -129,19 +129,19 @@ const apiExport = {};
     border-radius: var(--border-radius-1, 10px);
     border: 1px solid var(--blur-border, #8471904d);
     background: transparent;
-    color: var(--colour-3, #e8d8ff);
+    color: var(--colour-3, #ededef);
     cursor: pointer;
     font-size: 12px;
     transition: background var(--transition-speed, 0.2s), color var(--transition-speed, 0.2s), border-color var(--transition-speed, 0.2s);
 }
 .picker-show-hidden:hover {
     background: var(--button-hover, rgba(255, 255, 255, 0.06));
-    color: var(--accent-hover, #9d56ff);
+    color: var(--accent-hover, #ff7340);
 }
 .picker-show-hidden.active {
-    background: var(--accent, #8b3dff);
+    background: var(--accent, #ff5a1f);
     color: #fff;
-    border-color: var(--accent, #8b3dff);
+    border-color: var(--accent, #ff5a1f);
 }
 .picker-show-hidden i {
     font-size: 12px;
@@ -153,15 +153,15 @@ const apiExport = {};
     position: relative;
     display: flex;
     align-items: center;
-    background: var(--input-bg, #1a1525);
+    background: var(--input-bg, #1b1b1e);
     border: 1px solid var(--blur-border, #8471904d);
     border-radius: var(--border-radius-1, 10px);
     padding: 0 12px;
     transition: border-color var(--transition-speed, 0.2s), box-shadow var(--transition-speed, 0.2s);
 }
 .picker-search-box:focus-within {
-    border-color: var(--accent, #8b3dff);
-    box-shadow: 0 0 0 3px var(--accent-glow, rgba(139, 61, 255, 0.25));
+    border-color: var(--accent, #ff5a1f);
+    box-shadow: 0 0 0 3px var(--accent-glow, rgba(255, 90, 31, 0.25));
 }
 .picker-search-box > i {
     color: var(--colour-4, #f0f0f0);
@@ -173,7 +173,7 @@ const apiExport = {};
     background: transparent;
     border: none;
     outline: none;
-    color: var(--colour-3, #e8d8ff);
+    color: var(--colour-3, #ededef);
     font-size: 14px;
     padding: 10px 10px;
 }
@@ -195,7 +195,7 @@ const apiExport = {};
 }
 .picker-clear-btn:hover {
     opacity: 1;
-    color: var(--accent-hover, #9d56ff);
+    color: var(--accent-hover, #ff7340);
 }
 .picker-tags-row {
     display: flex;
@@ -211,18 +211,18 @@ const apiExport = {};
     border-radius: 999px;
     border: 1px solid var(--blur-border, #8471904d);
     background: transparent;
-    color: var(--colour-3, #e8d8ff);
+    color: var(--colour-3, #ededef);
     font-size: 12px;
     cursor: pointer;
     transition: background var(--transition-speed, 0.2s), border-color var(--transition-speed, 0.2s), color var(--transition-speed, 0.2s);
 }
 .picker-tag:hover {
     background: var(--button-hover, rgba(255, 255, 255, 0.06));
-    border-color: var(--accent, #8b3dff);
+    border-color: var(--accent, #ff5a1f);
 }
 .picker-tag.active {
-    background: var(--accent, #8b3dff);
-    border-color: var(--accent, #8b3dff);
+    background: var(--accent, #ff5a1f);
+    border-color: var(--accent, #ff5a1f);
     color: #fff;
 }
 .picker-tag .picker-tag-count {
@@ -258,20 +258,20 @@ const apiExport = {};
     text-transform: uppercase;
     letter-spacing: 0.08em;
     opacity: 0.6;
-    color: var(--colour-3, #e8d8ff);
+    color: var(--colour-3, #ededef);
     display: flex;
     align-items: center;
     gap: 6px;
 }
 .picker-section-title i {
-    color: var(--accent, #8b3dff);
+    color: var(--accent, #ff5a1f);
 }
 .picker-count {
     margin-left: auto;
     font-size: 11px;
     padding: 1px 8px;
     border-radius: 999px;
-    background: var(--accent, #8b3dff);
+    background: var(--accent, #ff5a1f);
     color: #fff;
     opacity: 0.9;
 }
@@ -294,13 +294,13 @@ const apiExport = {};
     background: var(--button-hover, rgba(255, 255, 255, 0.06));
 }
 .picker-provider.active {
-    background: var(--accent-glow, rgba(139, 61, 255, 0.25));
-    border-color: var(--accent, #8b3dff);
+    background: var(--accent-glow, rgba(255, 90, 31, 0.25));
+    border-color: var(--accent, #ff5a1f);
 }
 .picker-provider .picker-provider-label {
     flex: 1;
     font-size: 13px;
-    color: var(--colour-3, #e8d8ff);
+    color: var(--colour-3, #ededef);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -314,7 +314,7 @@ const apiExport = {};
     padding: 1px 7px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.1);
-    color: var(--colour-3, #e8d8ff);
+    color: var(--colour-3, #ededef);
 }
 .picker-provider .picker-provider-marker {
     font-size: 12px;
@@ -331,7 +331,7 @@ const apiExport = {};
     appearance: none;
     border: 0;
     background: transparent;
-    color: var(--colour-3, #e8d8ff);
+    color: var(--colour-3, #ededef);
     cursor: pointer;
     padding: 2px 4px;
     border-radius: 6px;
@@ -341,7 +341,7 @@ const apiExport = {};
 }
 .picker-provider .picker-provider-toggle:hover {
     background: var(--button-hover, rgba(255, 255, 255, 0.1));
-    color: var(--accent, #8b3dff);
+    color: var(--accent, #ff5a1f);
 }
 .picker-models-list {
     display: flex;
@@ -358,7 +358,7 @@ const apiExport = {};
     text-transform: uppercase;
     letter-spacing: 0.06em;
     opacity: 0.5;
-    color: var(--colour-3, #e8d8ff);
+    color: var(--colour-3, #ededef);
     padding: 4px 6px;
     border-bottom: 1px solid var(--blur-border, #8471904d);
     margin-bottom: 2px;
@@ -377,11 +377,11 @@ const apiExport = {};
     background: var(--button-hover, rgba(255, 255, 255, 0.06));
 }
 .picker-model.active {
-    background: var(--accent-glow, rgba(139, 61, 255, 0.18));
+    background: var(--accent-glow, rgba(255, 90, 31, 0.18));
 }
 .picker-model.selected {
-    border-color: var(--accent, #8b3dff);
-    background: var(--accent-glow, rgba(139, 61, 255, 0.25));
+    border-color: var(--accent, #ff5a1f);
+    background: var(--accent-glow, rgba(255, 90, 31, 0.25));
 }
 .picker-model-main {
     flex: 1;
@@ -392,7 +392,7 @@ const apiExport = {};
 }
 .picker-model-name {
     font-size: 13px;
-    color: var(--colour-3, #e8d8ff);
+    color: var(--colour-3, #ededef);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -426,7 +426,7 @@ const apiExport = {};
     border-radius: var(--border-radius-1, 10px);
     border: 1px solid var(--blur-border, #8471904d);
     background: transparent;
-    color: var(--colour-3, #e8d8ff);
+    color: var(--colour-3, #ededef);
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -435,15 +435,15 @@ const apiExport = {};
     transition: background var(--transition-speed, 0.2s), color var(--transition-speed, 0.2s);
 }
 .picker-model-action:hover {
-    background: var(--accent, #8b3dff);
+    background: var(--accent, #ff5a1f);
     color: #fff;
-    border-color: var(--accent, #8b3dff);
+    border-color: var(--accent, #ff5a1f);
 }
 .picker-empty {
     padding: 24px;
     text-align: center;
     opacity: 0.5;
-    color: var(--colour-3, #e8d8ff);
+    color: var(--colour-3, #ededef);
     font-size: 13px;
 }
 .picker-footer {
@@ -457,7 +457,7 @@ const apiExport = {};
     align-items: center;
     gap: 8px;
     font-size: 12px;
-    color: var(--colour-3, #e8d8ff);
+    color: var(--colour-3, #ededef);
 }
 .picker-detail-empty {
     opacity: 0.5;
@@ -473,7 +473,7 @@ const apiExport = {};
 .picker-detail-value {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 12px;
-    background: var(--input-bg, #1a1525);
+    background: var(--input-bg, #1b1b1e);
     padding: 3px 8px;
     border-radius: 6px;
     border: 1px solid var(--blur-border, #8471904d);
@@ -490,14 +490,14 @@ const apiExport = {};
     border-radius: var(--border-radius-1, 10px);
     border: 1px solid var(--blur-border, #8471904d);
     background: transparent;
-    color: var(--colour-3, #e8d8ff);
+    color: var(--colour-3, #ededef);
     cursor: pointer;
     font-size: 11px;
     transition: background var(--transition-speed, 0.2s), color var(--transition-speed, 0.2s);
 }
 .picker-detail-copy:hover {
     background: var(--button-hover, rgba(255, 255, 255, 0.06));
-    color: var(--accent-hover, #9d56ff);
+    color: var(--accent-hover, #ff7340);
 }
 .picker-detail-copy.copied {
     color: #2ecc71;
@@ -514,8 +514,8 @@ const apiExport = {};
     gap: 6px;
     padding: 6px 14px;
     border-radius: var(--border-radius-1, 10px);
-    border: 1px solid var(--accent, #8b3dff);
-    background: var(--accent, #8b3dff);
+    border: 1px solid var(--accent, #ff5a1f);
+    background: var(--accent, #ff5a1f);
     color: #fff;
     cursor: pointer;
     font-size: 12px;
@@ -523,8 +523,8 @@ const apiExport = {};
     transition: background var(--transition-speed, 0.2s);
 }
 .picker-detail-quick button:hover {
-    background: var(--accent-hover, #9d56ff);
-    border-color: var(--accent-hover, #9d56ff);
+    background: var(--accent-hover, #ff7340);
+    border-color: var(--accent-hover, #ff7340);
 }
 @media (max-width: 720px) {
     .picker-panel {

@@ -5,18 +5,18 @@
  */
 
 :root {
-    --bg-main: #0c0a12;
-    --bg-card: rgba(23, 19, 34, 0.75);
-    --bg-card-hover: rgba(35, 29, 52, 0.9);
-    --bg-elevated: rgba(15, 12, 23, 0.95);
-    --border-card: rgba(139, 61, 255, 0.18);
-    --border-hover: rgba(168, 85, 247, 0.5);
-    --text-primary: #f3e8ff;
-    --text-secondary: #a799c7;
-    --text-muted: #6b5e8a;
-    --accent: #8b3dff;
-    --accent-light: #a855f7;
-    --accent-glow: rgba(139, 61, 255, 0.4);
+    --bg-main: #0a0a0b;
+    --bg-card: rgba(19, 19, 21, 0.75);
+    --bg-card-hover: rgba(19, 19, 21, 0.9);
+    --bg-elevated: rgba(19, 19, 21, 0.95);
+    --border-card: rgba(255, 90, 31, 0.18);
+    --border-hover: rgba(255, 90, 31, 0.5);
+    --text-primary: #ededef;
+    --text-secondary: #a1a1aa;
+    --text-muted: #6e6e78;
+    --accent: #ff5a1f;
+    --accent-light: #ff7340;
+    --accent-glow: rgba(255, 90, 31, 0.4);
     --success: #22c55e;
     --warning: #eab308;
     --danger: #ef4444;
@@ -37,9 +37,9 @@ html {
 body {
     background-color: var(--bg-main);
     background-image:
-        radial-gradient(circle at 15% 15%, rgba(139, 61, 255, 0.15) 0%, transparent 40%),
-        radial-gradient(circle at 85% 85%, rgba(168, 85, 247, 0.12) 0%, transparent 40%),
-        radial-gradient(circle at 50% 50%, rgba(15, 12, 25, 1) 0%, rgba(12, 10, 18, 1) 100%);
+        radial-gradient(circle at 15% 15%, rgba(255, 90, 31, 0.15) 0%, transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(255, 90, 31, 0.12) 0%, transparent 40%),
+        radial-gradient(circle at 50% 50%, rgba(19, 19, 21, 1) 0%, rgba(19, 19, 21, 1) 100%);
     background-attachment: fixed;
     color: var(--text-primary);
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -60,7 +60,7 @@ a {
     align-items: center;
     gap: 1.5rem;
     padding: 1.25rem 2.5rem;
-    background: rgba(12, 10, 18, 0.85);
+    background: rgba(19, 19, 21, 0.85);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border-bottom: 1px solid var(--border-card);
@@ -94,7 +94,7 @@ a {
     font-size: 1.5rem;
     font-weight: 800;
     letter-spacing: -0.5px;
-    background: linear-gradient(to right, #ffffff, #d8b4fe);
+    background: linear-gradient(to right, #ffffff, #ff7340);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -170,7 +170,7 @@ a {
     font-weight: 900;
     letter-spacing: -1px;
     margin-bottom: 0.5rem;
-    background: linear-gradient(135deg, #ffffff 0%, #e9d5ff 50%, #c084fc 100%);
+    background: linear-gradient(135deg, #ffffff 0%, #ededef 50%, #ff7340 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -206,7 +206,7 @@ a {
     transform: translateY(-4px);
     background: var(--bg-card-hover);
     border-color: var(--border-hover);
-    box-shadow: 0 12px 32px rgba(139, 61, 255, 0.2);
+    box-shadow: 0 12px 32px rgba(255, 90, 31, 0.2);
 }
 
 .section-title {
@@ -280,7 +280,7 @@ a {
 
 .controls select,
 .controls input[type="date"] {
-    background: rgba(23, 19, 34, 0.85);
+    background: rgba(19, 19, 21, 0.85);
     border: 1px solid var(--border-card);
     border-radius: var(--radius-sm);
     padding: 0.55rem 0.85rem;

@@ -52,8 +52,8 @@
             "label": "GPT4Free chat interface on mobile"
         }
     ],
-    "theme_color": "#ffffff",
-    "background_color": "#ffffff",
+    "theme_color": "#0a0a0b",
+    "background_color": "#0a0a0b",
     "display": "standalone",
     "display_override": ["window-controls-overlay"],
     "share_target": {

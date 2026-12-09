@@ -1,426 +1,136 @@
 <!DOCTYPE html>
-<html lang="en" data-color-mode="auto" data-light-theme="light" data-dark-theme="dark">
+<html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>G4F – Complete Configuration Guide</title>
-
-    <meta name="description" content="GPT4Free documentation for G4F – Complete Configuration Guide. Complete guides, examples, and API reference for free AI endpoints, code generation, and AI model integration." />
-    <meta name="keywords" content="GPT4Free, G4F, AI documentation, free AI API, OpenAI alternative, JavaScript AI client, Python AI library, AI integration, code generation, G4F – Complete Configuration Guide" />
-    <meta name="author" content="GPT4Free Team" />
-
-    <!-- Open Graph -->
-    <meta property="og:type" content="article" />
-    <meta property="og:title" content="G4F – Complete Configuration Guide | GPT4Free Documentation" />
-    <meta property="og:description" content="GPT4Free documentation for G4F – Complete Configuration Guide. Free AI endpoints, examples, and comprehensive guides." />
-    <meta property="og:url" content="https://g4f.dev/docs/config.html" />
-    <meta property="og:site_name" content="GPT4Free Documentation" />
-    <meta property="og:image" content="https://g4f.dev/dist/img/g4f.svg" />
-
-    <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="G4F – Complete Configuration Guide | GPT4Free Documentation" />
-    <meta name="twitter:description" content="Free AI endpoints and comprehensive documentation for G4F – Complete Configuration Guide." />
-    <meta name="twitter:image" content="https://g4f.dev/dist/img/g4f.svg" />
-
-    <!-- Canonical -->
-    <link rel="canonical" href="https://g4f.dev/docs/config.html" />
-
-    <link rel="apple-touch-icon" sizes="180x180" href="/dist/img/g4f.svg" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/dist/img/g4f-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/dist/img/g4f-16x16.png" />
-    <link rel="manifest" href="/dist/img/site.webmanifest" />
-
-    <!-- GitHub Primer CSS & styles -->
-    <link crossorigin="anonymous" media="all" rel="stylesheet" href="https://github.githubassets.com/assets/light-74231a1f3bbb.css" />
-    <link crossorigin="anonymous" media="all" rel="stylesheet" href="https://github.githubassets.com/assets/dark-8a995f0bacd4.css" />
-    <link crossorigin="anonymous" media="all" rel="stylesheet" href="https://github.githubassets.com/assets/primer-primitives-225433424a87.css" />
-    <link crossorigin="anonymous" media="all" rel="stylesheet" href="https://github.githubassets.com/assets/primer-b8b91660c29d.css" />
-    <link crossorigin="anonymous" media="all" rel="stylesheet" href="https://github.githubassets.com/assets/global-205098e9fedd.css" />
-    <link crossorigin="anonymous" media="all" rel="stylesheet" href="https://github.githubassets.com/assets/code-177d21388df8.css" />
-
-    
-    <style>
-        :root {
-            --accent: #8b3dff;
-            --background: #16101b;
-            --text-primary: #ddd;
-            --text-secondary: #9b7dff;
-            --card-bg: #1e152e;
-            --border-color: #333;
-            --hover-color: #a67eff;
-        }
-
-        body {
-            margin: 0;
-            padding: 0;
-            background: var(--background);
-            color: var(--text-primary);
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
-            line-height: 1.6;
-            min-height: 100vh;
-        }
-
-        .container {
-            display: flex;
-            max-width: 100%;
-            margin: 0;
-            padding: 2rem;
-            gap: 3rem;
-            min-height: calc(100vh - 4rem);
-        }
-
-        /* Enhanced main content styling */
-        main {
-            flex: 1;
-            background: var(--card-bg);
-            border-radius: 12px;
-            padding: 2.5rem;
-            box-shadow: 0 8px 30px rgba(0,0,0,0.7);
-            overflow-wrap: break-word;
-            position: relative;
-        }
-
-        /* Typography improvements */
-        .markdown-body h1 {
-            font-size: 2.8rem;
-            margin-bottom: 1rem;
-            font-weight: 700;
-            color: var(--text-primary);
-            border-bottom: 3px solid var(--accent);
-            padding-bottom: 0.5rem;
-        }
-
-        .markdown-body h2 {
-            margin-top: 3rem;
-            margin-bottom: 1rem;
-            border-bottom: 2px solid var(--accent);
-            padding-bottom: 0.25rem;
-            color: var(--text-primary);
-        }
-
-        .markdown-body h3 {
-            margin-top: 2rem;
-            margin-bottom: 0.8rem;
-            color: var(--text-primary);
-        }
-
-        .markdown-body p {
-            margin-bottom: 1.2rem;
-            color: var(--text-primary);
-        }
-
-        /* Enhanced link styling */
-        .markdown-body a {
-            color: var(--accent);
-            text-decoration: none;
-            transition: all 0.3s ease;
-            font-weight: 500;
-        }
-        
-        .markdown-body a:hover,
-        .markdown-body a:focus {
-            color: var(--hover-color);
-            outline: none;
-            text-decoration: underline;
-            text-shadow: 0 0 8px rgba(139, 61, 255, 0.3);
-        }
-
-        /* Enhanced code block styling */
-        .markdown-body pre {
-            border-radius: 12px;
-            padding: 1.5rem !important;
-            font-size: 0.95rem !important;
-            overflow-x: auto;
-            max-height: 500px;
-            box-shadow: inset 0 0 12px rgba(0,0,0,0.6), 0 4px 20px rgba(0,0,0,0.4);
-            color: #fff;
-            border: 1px solid #3d2a5c;
-            position: relative;
-        }
-
-
-        .markdown-body code {
-            font-family: 'SF Mono', 'Cascadia Code', 'Roboto Mono', Consolas, Liberation Mono, Menlo, monospace;
-            background: rgba(139, 61, 255, 0.1);
-            padding: 0.2em 0.4em;
-            border-radius: 4px;
-            color: #e6ccff;
-            font-size: 0.9em;
-        }
-
-        .markdown-body pre code {
-            background: transparent;
-            padding: 0;
-            color: var(--fgColor-default, var(--color-fg-default))
-        }
-
-        /* Table styling */
-        .markdown-body table {
-            border-collapse: collapse;
-            width: 100%;
-            margin: 2rem 0;
-            border-radius: 8px;
-            overflow: hidden;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-        }
-
-        .markdown-body table th,
-        .markdown-body table td {
-            padding: 1rem;
-            text-align: left;
-            border: 1px solid var(--border-color);
-        }
-
-        .markdown-body table th {
-            background: var(--accent);
-            color: white;
-            font-weight: 600;
-        }
-
-        .markdown-body table tr:nth-child(even) {
-            background: rgba(139, 61, 255, 0.05);
-        }
-
-        .markdown-body table tr {
-            background-color: transparent;
-        }
-
-        /* List styling */
-        .markdown-body ul, 
-        .markdown-body ol {
-            margin-bottom: 1.5rem;
-            padding-left: 2rem;
-        }
-
-        .markdown-body li {
-            margin-bottom: 0.5rem;
-            color: var(--text-primary);
-        }
-
-        /* Blockquote styling */
-        .markdown-body blockquote {
-            border-left: 4px solid var(--accent);
-            background: rgba(139, 61, 255, 0.1);
-            margin: 2rem 0;
-            padding: 1rem 1.5rem;
-            border-radius: 0 8px 8px 0;
-        }
-
-        /* HR styling */
-        .markdown-body hr {
-            border: none;
-            border-top: 2px solid var(--accent);
-            margin: 3rem 0;
-            opacity: 0.6;
-        }
-
-        /* Sticky table of contents */
-        nav#toc {
-            flex: 0 0 280px;
-            position: sticky;
-            top: 2rem;
-            background: var(--card-bg);
-            padding: 1.5rem;
-            border-radius: 12px;
-            box-shadow: 0 8px 30px rgba(0,0,0,0.7);
-            max-height: calc(100vh - 4rem);
-            overflow-y: auto;
-            font-size: 0.9rem;
-            line-height: 1.5;
-            border: 1px solid rgba(139, 61, 255, 0.2);
-        }
-
-        nav#toc h2 {
-            font-size: 1.4rem;
-            margin: 0 0 1.5rem 0;
-            border-bottom: 2px solid var(--accent);
-            padding-bottom: 0.5rem;
-            color: var(--text-primary);
-        }
-
-        nav#toc ul {
-            list-style: none;
-            padding-left: 0;
-            margin: 0;
-        }
-
-        nav#toc li {
-            margin-bottom: 0.8rem;
-        }
-
-        nav#toc a {
-            color: var(--text-secondary);
-            text-decoration: none;
-            display: block;
-            padding: 0.3rem 0.5rem;
-            border-radius: 6px;
-            transition: all 0.3s ease;
-        }
-
-        nav#toc a:hover, 
-        nav#toc a:focus {
-            background: rgba(139, 61, 255, 0.1);
-            color: var(--hover-color);
-            text-decoration: none;
-            transform: translateX(4px);
-        }
-
-        /* Responsive design */
-        @media (max-width: 1024px) {
-            .container {
-                flex-direction: column;
-                padding: 1rem;
-                gap: 2rem;
-            }
-
-            nav#toc {
-                position: relative;
-                max-height: none;
-                order: -1;
-                flex: none;
-            }
-
-            .markdown-body h1 {
-                font-size: 2.2rem;
-            }
-        }
-
-        @media (max-width: 768px) {
-            .container {
-                padding: 0.5rem;
-            }
-
-            main {
-                padding: 1.5rem;
-            }
-
-            .markdown-body h1 {
-                font-size: 1.8rem;
-            }
-
-            .markdown-body pre {
-                padding: 1rem !important;
-                font-size: 0.85rem !important;
-            }
-        }
-
-        /* Accessibility improvements */
-        @media (prefers-reduced-motion: reduce) {
-            * {
-                animation-duration: 0.01ms !important;
-                animation-iteration-count: 1 !important;
-                transition-duration: 0.01ms !important;
-            }
-        }
-
-        /* Focus indicators */
-        *:focus {
-            outline: 2px solid var(--accent);
-            outline-offset: 2px;
-        }
-
-        /* Print styles */
-        @media print {
-            .container {
-                display: block;
-            }
-            
-            nav#toc {
-                display: none;
-            }
-            
-            main {
-                box-shadow: none;
-                background: white;
-                color: black;
-            }
-        }
-
-        /* Loading animation for syntax highlighting */
-        .highlight-loading {
-            position: relative;
-            opacity: 0.7;
-        }
-
-        .highlight-loading::after {
-            content: 'Loading syntax highlighting...';
-            position: absolute;
-            top: 1rem;
-            right: 1rem;
-            font-size: 0.8rem;
-            color: rgba(255, 255, 255, 0.6);
-        }
-
-        /* Translate Button Style */
-        #translate-toggle {
-            display: block;
-            background: var(--accent);
-            color: #fff;
-            text-align: center;
-            padding: 0.5rem;
-            border-radius: 6px;
-            margin-bottom: 1rem;
-            cursor: pointer;
-            font-size: 0.9rem;
-            border: none;
-        }
-        #google_translate_element {
-            margin-bottom: 1rem;
-        }
-    </style>
-
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "TechArticle",
-      "headline": "G4F – Complete Configuration Guide",
-      "description": "GPT4Free documentation for G4F – Complete Configuration Guide. Complete guides, examples, and API reference for free AI endpoints.",
-      "author": {
-        "@type": "Organization",
-        "@id": "https://g4f.dev/#organization",
-        "name": "GPT4Free",
-        "url": "https://g4f.dev",
-        "logo": {
-          "@type": "ImageObject",
-          "url": "https://g4f.dev/dist/img/g4f.svg"
-        }
-      },
-      "publisher": {
-        "@type": "Organization",
-        "@id": "https://g4f.dev/#organization"
-      },
-      "mainEntityOfPage": {
-        "@type": "WebPage",
-        "@id": "https://g4f.dev/docs/config.html"
-      },
-      "datePublished": "2024-01-01T00:00:00Z",
-      "dateModified": "2024-01-01T00:00:00Z",
-      "inLanguage": "en",
-      "isAccessibleForFree": true,
-      "keywords": "GPT4Free, AI documentation, free AI API, code generation",
-      "articleSection": "Documentation"
-    }
-    </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>G4F – Complete Configuration Guide · GPT4Free Docs</title>
+  <meta name="description" content="G4F – Complete Configuration Guide — GPT4Free documentation: guides, examples and API reference.">
+  <link rel="canonical" href="https://g4f.dev/docs/config.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="GPT4Free Docs">
+  <meta property="og:title" content="G4F – Complete Configuration Guide · GPT4Free Docs">
+  <meta property="og:description" content="G4F – Complete Configuration Guide — GPT4Free documentation: guides, examples and API reference.">
+  <meta property="og:url" content="https://g4f.dev/docs/config.html">
+  <meta property="og:image" content="https://g4f.dev/dist/img/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
+  <link rel="icon" href="/dist/img/g4f-32x32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/dist/img/g4f-180x180.png">
+  <link rel="manifest" href="/dist/img/site.webmanifest">
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/site.css">
+  <link rel="stylesheet" href="/dist/css/docs.css">
+  <script>try{var t=localStorage.getItem("g4f-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+  <script src="/dist/js/site.js" defer></script>
+  <script src="/dist/js/docs.js" defer></script>
+  <script src="/dist/js/framework.js" defer></script>
 </head>
-<body>
-    <div class="container">
-        <nav id="toc" aria-label="Table of contents" role="navigation">
-            <!-- Translation Button -->
-            <button id="translate-toggle">🌐 Translate Page</button>
-            <div id="google_translate_element" style="display:none;"></div>
-            <h2>Contents</h2>
-            <ul id="toc-list">
-                <!-- Table of contents will be generated here -->
-            </ul>
-            <hr style="margin: 1.5rem 0; opacity: 0.3;">
-            <ul>
-                <li><a href="/docs/" aria-label="Return to documentation home">📚 Documentation Hub</a></li>
-                <li><a href="/" aria-label="Return to main site">🏠 G4F Home</a></li>
-            </ul>
-        </nav>
-
-        <main role="main" class="markdown-body entry-content" itemprop="text" itemscope itemtype="https://schema.org/TechArticle">
+<body class="translate docs">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header is-solid">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="GPT4Free home"><img src="/dist/img/g4f.svg" alt="" width="24" height="24"><span>GPT4Free</span></a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="/chat/">Chat</a>
+      <a href="/docs/">Docs</a>
+      <a href="/docs/ready_to_use.html">API</a>
+      <a href="/home.html">Tools</a>
+      <a href="/apps/">Apps</a>
+      <a href="/community.html">Community</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener" aria-label="GPT4Free on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg></a>
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme"><svg class="i-moon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M15 10.6A6.3 6.3 0 0 1 7.4 3a6.3 6.3 0 1 0 7.6 7.6Z"/></svg><svg class="i-sun" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M9 1.8v1.6M9 14.6v1.6M1.8 9h1.6M14.6 9h1.6M3.9 3.9 5 5M13 13l1.1 1.1M3.9 14.1 5 13M13 5l1.1-1.1"/></svg></button>
+      <a class="btn btn-ghost btn-sm" href="/members.html">Sign in</a>
+      <a class="btn btn-primary btn-sm" href="/chat/">Open chat</a>
+      <button class="icon-btn menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg></button>
+    </div>
+  </div>
+</header>
+<div class="docs-shell wrap">
+  <aside class="docs-sidebar" aria-label="Documentation">
+    <button class="docs-nav-toggle" type="button" aria-expanded="false" aria-controls="docs-nav"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg><span>Documentation menu</span></button>
+    <nav class="docs-nav" id="docs-nav" aria-label="Documentation pages">
+        <div class="docs-nav-group">
+          <h2>Get started</h2>
+          <ul>
+            <li><a href="/docs/">Overview</a></li>
+            <li><a href="/docs/ready_to_use.html">Hosted endpoints</a></li>
+            <li><a href="/docs/requirements.html">Requirements</a></li>
+            <li><a href="/docs/git.html">Install from Git</a></li>
+            <li><a href="/docs/docker.html">Docker</a></li>
+            <li><a href="/docs/local.html">Run locally</a></li>
+            <li><a href="/docs/selecting_a_provider.html">Selecting a provider</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Clients</h2>
+          <ul>
+            <li><a href="/docs/client.html">Python client</a></li>
+            <li><a href="/docs/async_client.html">Async client</a></li>
+            <li><a href="/docs/client_js.html">JavaScript client</a></li>
+            <li><a href="/docs/client_cli.html">Command line</a></li>
+            <li><a href="/docs/requests.html">HTTP requests</a></li>
+            <li><a href="/docs/interference-api.html">Inference API</a></li>
+            <li><a href="/docs/pydantic_ai.html">Pydantic AI</a></li>
+            <li><a href="/docs/legacy.html">Legacy API</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Features</h2>
+          <ul>
+            <li><a href="/docs/file.html">Files</a></li>
+            <li><a href="/docs/media.html">Media</a></li>
+            <li><a href="/docs/vision.html">Vision</a></li>
+            <li><a href="/docs/image_editing.html">Image editing</a></li>
+            <li><a href="/docs/authentication.html">Authentication</a></li>
+            <li><a href="/docs/mcp-integration.html">MCP integration</a></li>
+            <li><a href="/docs/mcp-usage-guide.html">MCP usage guide</a></li>
+            <li><a href="/docs/reasoning-standardization.html">Reasoning fields</a></li>
+            <li><a href="/docs/challenge-cakes.html">Challenge cakes</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Configure & deploy</h2>
+          <ul>
+            <li><a href="/docs/config.html">Configuration</a></li>
+            <li><a href="/docs/config-yaml-routing.html">config.yaml routing</a></li>
+            <li><a href="/docs/proxy.html">Proxy server</a></li>
+            <li><a href="/docs/gui.html">GUI</a></li>
+            <li><a href="/docs/gui-locales.html">GUI locales</a></li>
+            <li><a href="/docs/webview.html">Webview</a></li>
+            <li><a href="/docs/sandbox-desktop.html">Sandbox desktop</a></li>
+            <li><a href="/docs/build-workflow.html">Build workflow</a></li>
+            <li><a href="/docs/aarch64-compatibility.html">ARM64 compatibility</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Providers</h2>
+          <ul>
+            <li><a href="/docs/providers/">All providers</a></li>
+            <li><a href="/docs/providers-and-models.html">Providers and models</a></li>
+            <li><a href="/docs/guides/create_provider.html">Create a provider</a></li>
+            <li><a href="/docs/qwen-sessions.html">Qwen sessions</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="/docs/backend_api_documentation.html">Backend API</a></li>
+            <li><a href="/docs/api-route.html">API route</a></li>
+            <li><a href="/api-docs.html">REST reference</a></li>
+            <li><a href="/docs/guides/help_me.html">Help and FAQ</a></li>
+            <li><a href="/docs/guides/phone.html">Run on a phone</a></li>
+            <li><a href="/docs/guides/openclaw.html">OpenClaw</a></li>
+            <li><a href="/docs/review/">Integration reviews</a></li>
+            <li><a href="/docs/powered-by.html">Powered by G4F</a></li>
+          </ul>
+        </div>
+    </nav>
+  </aside>
+  <main id="main" class="docs-main">
+    <article class="prose docs-article" id="docs-article">
 <h1>G4F – Complete Configuration Guide</h1>
 <p>This is the <strong>all-in-one reference</strong> for configuring <strong>GPT4Free</strong>:<br>
 Authentication, API Keys, Cookies, <code class="notranslate">.har</code> files, Debug Mode, Proxy Setup, and GUI Authentication.</p>
@@ -543,122 +253,63 @@ Cookies added: 16 from .google.com
 </ul>
 <hr>
 <p><a href="/docs/">Return to Documentation</a></p>
-</main>
+    </article>
+    <footer class="docs-foot">
+      <a class="arrow-link" href="https://github.com/xtekky/gpt4free/tree/main/docs" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg> Edit on GitHub</a>
+      <a class="arrow-link" href="https://github.com/xtekky/gpt4free/issues/new" target="_blank" rel="noopener">Report a problem <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+    </footer>
+  </main>
+  <aside class="docs-toc" aria-label="On this page">
+    <h2>On this page</h2>
+    <ol id="docs-toc-list"></ol>
+  </aside>
+</div>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/"><img src="/dist/img/g4f.svg" alt="" width="24" height="24" loading="lazy"><span>GPT4Free</span></a>
+        <p class="footer-note">An open-source project that makes AI models reachable through one free, OpenAI-compatible interface. Not affiliated with OpenAI.</p>
+      </div>
+      <div>
+        <h2>Product</h2>
+        <ul>
+          <li><a href="/chat/">Chat</a></li>
+          <li><a href="/playground/">Playground</a></li>
+          <li><a href="/search.html">Search</a></li>
+          <li><a href="/home.html">Tools</a></li>
+          <li><a href="/apps/">Apps</a></li>
+          <li><a href="/#download">Downloads</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Developers</h2>
+        <ul>
+          <li><a href="/docs/">Documentation</a></li>
+          <li><a href="/docs/ready_to_use.html">Hosted endpoints</a></li>
+          <li><a href="/api-docs.html">API reference</a></li>
+          <li><a href="/docs/providers/">Providers</a></li>
+          <li><a href="/status.html">Status</a></li>
+          <li><a href="/stats.html">Usage stats</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <ul>
+          <li><a href="/manifesto.html">Manifesto</a></li>
+          <li><a href="/community.html">Community</a></li>
+          <li><a href="/members.html">Members</a></li>
+          <li><a href="/transparency.html">Transparency</a></li>
+          <li><a href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener">GitHub</a></li>
+          <li><a href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener">Discord</a></li>
+        </ul>
+      </div>
     </div>
-
-    
-    <script>
-        // Toggle Translation Widget
-        document.getElementById("translate-toggle").addEventListener("click", function() {
-            const el = document.getElementById("google_translate_element");
-            el.style.display = (el.style.display === "none") ? "block" : "none";
-        });
-
-        function googleTranslateElementInit() {
-            new google.translate.TranslateElement({
-                pageLanguage: 'en',
-                layout: google.translate.TranslateElement.InlineLayout.SIMPLE
-            }, 'google_translate_element');
-        }
-    </script>
-    <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
-
-    <script>
-        // Enhanced syntax highlighting with error handling
-        document.addEventListener('DOMContentLoaded', function() {
-            try {
-                // Generate table of contents
-                generateTableOfContents();
-            } catch (error) {
-                console.error('Error generating table of contents:', error);
-            }
-        });
-
-        function generateTableOfContents() {
-            const headings = document.querySelectorAll('main h2, main h3');
-            const tocList = document.getElementById('toc-list');
-            
-            if (!tocList || headings.length === 0) return;
-            
-            tocList.innerHTML = '';
-            
-            headings.forEach(function(heading, index) {
-                const id = heading.id || `heading-${index}`;
-                if (!heading.id) {
-                    heading.id = id;
-                }
-                
-                const li = document.createElement('li');
-                const a = document.createElement('a');
-                a.href = `#${id}`;
-                a.textContent = heading.textContent;
-                a.setAttribute('aria-label', `Jump to ${heading.textContent}`);
-                
-                if (heading.tagName === 'H3') {
-                    li.style.marginLeft = '1rem';
-                    li.style.fontSize = '0.9em';
-                }
-                
-                li.appendChild(a);
-                tocList.appendChild(li);
-            });
-        }
-
-        // Smooth scrolling for anchor links
-        document.addEventListener('click', function(e) {
-            if (e.target.tagName === 'A' && e.target.getAttribute('href').startsWith('#')) {
-                e.preventDefault();
-                const target = document.querySelector(e.target.getAttribute('href'));
-                if (target) {
-                    target.scrollIntoView({
-                        behavior: 'smooth',
-                        block: 'start'
-                    });
-                }
-            }
-        });
-
-        // Add copy button to code blocks
-        document.querySelectorAll('pre code, .highlight pre').forEach(function(block) {
-            const button = document.createElement('button');
-            button.textContent = 'Copy';
-            button.className = 'copy-button';
-            button.style.cssText = `
-                position: absolute;
-                top: 0.5rem;
-                right: 0.5rem;
-                background: rgba(139, 61, 255, 0.8);
-                color: white;
-                border: none;
-                padding: 0.25rem 0.5rem;
-                border-radius: 4px;
-                cursor: pointer;
-                font-size: 0.8rem;
-                opacity: 0;
-                transition: opacity 0.3s ease;
-            `;
-            
-            const pre = block.parentElement;
-            pre.style.position = 'relative';
-            pre.appendChild(button);
-            
-            pre.addEventListener('mouseenter', function() {
-                button.style.opacity = '1';
-            });
-            
-            pre.addEventListener('mouseleave', function() {
-                button.style.opacity = '0';
-            });
-            
-            button.addEventListener('click', function() {
-                navigator.clipboard.writeText(block.textContent).then(function() {
-                    button.textContent = 'Copied!';
-                    setTimeout(function() {
-                        button.textContent = 'Copy';
-                    }, 2000);
-                });
-            });
-        });
-    </script>
+    <div class="footer-bottom">
+      <span>&copy; <span data-year>2026</span> GPT4Free contributors</span>
+      <span class="cluster" style="--gap:18px"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="https://github.com/gpt4free/g4f.dev" target="_blank" rel="noopener">Site source</a></span>
+    </div>
+  </div>
+</footer>
 </body>
 </html>

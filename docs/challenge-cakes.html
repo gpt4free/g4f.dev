@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Challenge Cakes — earn cake credit with the browser LanguageModel · GPT4Free Docs</title>
+  <meta name="description" content="Challenge Cakes — earn cake credit with the browser LanguageModel — GPT4Free documentation: guides, examples and API reference.">
+  <link rel="canonical" href="https://g4f.dev/docs/challenge-cakes.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="GPT4Free Docs">
+  <meta property="og:title" content="Challenge Cakes — earn cake credit with the browser LanguageModel · GPT4Free Docs">
+  <meta property="og:description" content="Challenge Cakes — earn cake credit with the browser LanguageModel — GPT4Free documentation: guides, examples and API reference.">
+  <meta property="og:url" content="https://g4f.dev/docs/challenge-cakes.html">
+  <meta property="og:image" content="https://g4f.dev/dist/img/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
+  <link rel="icon" href="/dist/img/g4f-32x32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/dist/img/g4f-180x180.png">
+  <link rel="manifest" href="/dist/img/site.webmanifest">
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/site.css">
+  <link rel="stylesheet" href="/dist/css/docs.css">
+  <script>try{var t=localStorage.getItem("g4f-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+  <script src="/dist/js/site.js" defer></script>
+  <script src="/dist/js/docs.js" defer></script>
+  <script src="/dist/js/framework.js" defer></script>
+</head>
+<body class="translate docs">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header is-solid">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="GPT4Free home"><img src="/dist/img/g4f.svg" alt="" width="24" height="24"><span>GPT4Free</span></a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="/chat/">Chat</a>
+      <a href="/docs/">Docs</a>
+      <a href="/docs/ready_to_use.html">API</a>
+      <a href="/home.html">Tools</a>
+      <a href="/apps/">Apps</a>
+      <a href="/community.html">Community</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener" aria-label="GPT4Free on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg></a>
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme"><svg class="i-moon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M15 10.6A6.3 6.3 0 0 1 7.4 3a6.3 6.3 0 1 0 7.6 7.6Z"/></svg><svg class="i-sun" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M9 1.8v1.6M9 14.6v1.6M1.8 9h1.6M14.6 9h1.6M3.9 3.9 5 5M13 13l1.1 1.1M3.9 14.1 5 13M13 5l1.1-1.1"/></svg></button>
+      <a class="btn btn-ghost btn-sm" href="/members.html">Sign in</a>
+      <a class="btn btn-primary btn-sm" href="/chat/">Open chat</a>
+      <button class="icon-btn menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg></button>
+    </div>
+  </div>
+</header>
+<div class="docs-shell wrap">
+  <aside class="docs-sidebar" aria-label="Documentation">
+    <button class="docs-nav-toggle" type="button" aria-expanded="false" aria-controls="docs-nav"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg><span>Documentation menu</span></button>
+    <nav class="docs-nav" id="docs-nav" aria-label="Documentation pages">
+        <div class="docs-nav-group">
+          <h2>Get started</h2>
+          <ul>
+            <li><a href="/docs/">Overview</a></li>
+            <li><a href="/docs/ready_to_use.html">Hosted endpoints</a></li>
+            <li><a href="/docs/requirements.html">Requirements</a></li>
+            <li><a href="/docs/git.html">Install from Git</a></li>
+            <li><a href="/docs/docker.html">Docker</a></li>
+            <li><a href="/docs/local.html">Run locally</a></li>
+            <li><a href="/docs/selecting_a_provider.html">Selecting a provider</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Clients</h2>
+          <ul>
+            <li><a href="/docs/client.html">Python client</a></li>
+            <li><a href="/docs/async_client.html">Async client</a></li>
+            <li><a href="/docs/client_js.html">JavaScript client</a></li>
+            <li><a href="/docs/client_cli.html">Command line</a></li>
+            <li><a href="/docs/requests.html">HTTP requests</a></li>
+            <li><a href="/docs/interference-api.html">Inference API</a></li>
+            <li><a href="/docs/pydantic_ai.html">Pydantic AI</a></li>
+            <li><a href="/docs/legacy.html">Legacy API</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Features</h2>
+          <ul>
+            <li><a href="/docs/file.html">Files</a></li>
+            <li><a href="/docs/media.html">Media</a></li>
+            <li><a href="/docs/vision.html">Vision</a></li>
+            <li><a href="/docs/image_editing.html">Image editing</a></li>
+            <li><a href="/docs/authentication.html">Authentication</a></li>
+            <li><a href="/docs/mcp-integration.html">MCP integration</a></li>
+            <li><a href="/docs/mcp-usage-guide.html">MCP usage guide</a></li>
+            <li><a href="/docs/reasoning-standardization.html">Reasoning fields</a></li>
+            <li><a href="/docs/challenge-cakes.html">Challenge cakes</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Configure & deploy</h2>
+          <ul>
+            <li><a href="/docs/config.html">Configuration</a></li>
+            <li><a href="/docs/config-yaml-routing.html">config.yaml routing</a></li>
+            <li><a href="/docs/proxy.html">Proxy server</a></li>
+            <li><a href="/docs/gui.html">GUI</a></li>
+            <li><a href="/docs/gui-locales.html">GUI locales</a></li>
+            <li><a href="/docs/webview.html">Webview</a></li>
+            <li><a href="/docs/sandbox-desktop.html">Sandbox desktop</a></li>
+            <li><a href="/docs/build-workflow.html">Build workflow</a></li>
+            <li><a href="/docs/aarch64-compatibility.html">ARM64 compatibility</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Providers</h2>
+          <ul>
+            <li><a href="/docs/providers/">All providers</a></li>
+            <li><a href="/docs/providers-and-models.html">Providers and models</a></li>
+            <li><a href="/docs/guides/create_provider.html">Create a provider</a></li>
+            <li><a href="/docs/qwen-sessions.html">Qwen sessions</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="/docs/backend_api_documentation.html">Backend API</a></li>
+            <li><a href="/docs/api-route.html">API route</a></li>
+            <li><a href="/api-docs.html">REST reference</a></li>
+            <li><a href="/docs/guides/help_me.html">Help and FAQ</a></li>
+            <li><a href="/docs/guides/phone.html">Run on a phone</a></li>
+            <li><a href="/docs/guides/openclaw.html">OpenClaw</a></li>
+            <li><a href="/docs/review/">Integration reviews</a></li>
+            <li><a href="/docs/powered-by.html">Powered by G4F</a></li>
+          </ul>
+        </div>
+    </nav>
+  </aside>
+  <main id="main" class="docs-main">
+    <article class="prose docs-article" id="docs-article">
+<h1>Challenge Cakes — earn cake credit with the browser LanguageModel</h1>
+<p>An alternative to proof-of-work hashing (<code>/cake/bake</code>): instead of burning CPU on
+hash loops, the client solves small AI tasks locally with Chrome's built-in
+<code>LanguageModel</code> (Gemini Nano / Prompt API). It is typically <strong>faster</strong> to the
+first cakes, since one solved challenge credits more than one PoW bake.</p>
+<pre><code>Client                          Worker (/challenge)                    KV (CAKE_KV)
+  │  GET /challenge/issue?lang=de-DE  │                                   │
+  │──────────────────────────────────▶│ create payload, AES-GCM seal      │
+  │  ◀── {id, ciphertext, iv, kind} ──│ store challenge:&lt;id&gt; (TTL 300s)   │
+  │                                   │──────────────────────────────────▶│
+  │  decrypt with CHALLENGE_SECRET    │                                   │
+  │  session.prompt(payload.prompt)   │   (local Gemini Nano, offline)    │
+  │  seal(answer)                     │                                   │
+  │  POST /challenge/solve            │                                   │
+  │──────────────────────────────────▶│ unseal, validate, burn challenge  │
+  │  ◀──────── {token (JWT), credit_cents} ───▶│ mark solved, dedup hash  │
+  │  POST /challenge/redeem {token}   │                                   │
+  │──────────────────────────────────▶│ verify HS256, IP-bound, replay    │
+  │                                   │   proxy → cake worker /cake/redeem│
+  │  ◀──────── {credited, total_credits} ────│ cakes:credit:&lt;ip&gt; += cents │</code></pre>
+<p>The same infrastructure powers <strong>community UI translations</strong> and the
+<strong>community follow-ups pool</strong>: solved batch challenges translate the chat UI
+snippets, solved followup challenges feed a per-language pool of follow-up
+questions, and both are served back to every visitor — see
+<a href="#community-ui-translations">Community UI translations</a> and
+<a href="#community-follow-ups">Community follow-ups</a>.</p>
+<h2>Endpoints</h2>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Path</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GET</td>
+<td><code>/challenge/issue?lang=&lt;lang&gt;&amp;kind=followup|translation|translations|any</code></td>
+<td>Returns an encrypted challenge. The plaintext prompt is <strong>never</strong> sent in cleartext.</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/challenge/solve</code></td>
+<td>Body: <code>{id, ciphertext, iv, language}</code> (answer sealed with AES-GCM). Returns <code>{token, credit_cents}</code>.</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/challenge/redeem</code></td>
+<td>Body: <code>{token}</code> (or <code>Authorization: Bearer &lt;token&gt;</code>). Proxy — verifies locally, then credits via the cake worker's <code>POST /cake/redeem</code> (<code>CAKE_WORKER_URL</code>).</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/challenge/translations?lang=&lt;lang&gt;</code></td>
+<td>Serves the community translation store for the UI (<code>Cache-Control: public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400</code>), plus progress fields: <code>total</code> (catalog size), <code>remaining</code>, <code>percent</code> translated.</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/challenge/translations/languages</code></td>
+<td>Lists every language in the store: <code>{languages: [{language, count, total, remaining, percent}], total_snippets}</code>, sorted by count descending (same <code>Cache-Control</code> as above).</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/challenge/translations/check[?lang=&lt;lang&gt;][&amp;remove=1]</code></td>
+<td>Audits sources that are no longer in the snippet catalog (renamed or removed UI copy). The same stale entries are pruned automatically whenever a store is read or solved; <code>remove=1</code> remains available for an explicit admin audit.</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/challenge/translations[?lang=&lt;lang&gt;]</code></td>
+<td>Clears the community store — one language, or all when <code>lang</code> is omitted. Admin only (<code>Authorization: Bearer &lt;ADMIN_API_KEY&gt;</code>).</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/challenge/followups?lang=&lt;lang&gt;&amp;count=&lt;n&gt;</code></td>
+<td>Serves random follow-up questions from the community pool (same <code>Cache-Control</code> as above; 404 <code>{error: &quot;no_followups&quot;}</code> when empty).</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/challenge/status</code></td>
+<td>Current IP's <code>solved_today</code>, <code>credit_cents</code>, limits.</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/challenge/health</code></td>
+<td>Liveness probe. Returns 503 with <code>{ok: false, kv_ok: false}</code> when the challenge KV (Upstash) is unreachable. When Upstash reports a plan/quota error it also returns <code>quota_exceeded: true</code> and <code>retry_after_s</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>When <code>CAKE_KV</code> is offline, <code>/challenge/issue</code>, <code>/challenge/solve</code>, and
+<code>/challenge/redeem</code> are paused with <code>503 {error: &quot;kv_unavailable&quot;}</code> — handing
+out challenges that cannot be stored or credited only wastes client work. The
+client sees this 503, stops the challenge loop, and leaves the PoW cake baker
+running. Translation reads keep working through the dedicated Blob store
+described below, which is read before <code>CAKE_KV</code>. If neither store can be read,
+the worker hydrates the missing language from the bundled seed files (see
+<a href="#restored-translations">Restored translations</a>). If neither store nor seed can
+be read, the translation GETs return <code>503 {error: &quot;translations_unavailable&quot;}</code>
+with <code>Retry-After</code> and <code>Cache-Control: no-store</code>, so an outage is never cached
+as an empty store. Writes that would overwrite an unreadable store are rejected
+too, so a quota error cannot erase existing translations.</p>
+<h3>Upstash Fixed plan limits</h3>
+<p>Upstash returns `ERR This database has reached current Fixed plan limits.
+Please upgrade manually or enable auto upgrade on Upstash Console` once the
+database exceeds its plan. Every command (<code>GET</code>, <code>SET</code>, <code>SCAN</code>, <code>PING</code>) fails
+until the database is upgraded, auto-upgrade is enabled in the Upstash console,
+or the billing window resets. The Upstash-backed KV treats this as a quota error:
+<code>/challenge/health</code> reports <code>quota_exceeded: true</code>, command retries back off for
+five minutes per isolate, and the challenge lifecycle pauses. The operator must
+restore the Upstash database; code cannot recover data that the provider is
+refusing to serve.</p>
+<h3>Restored translations</h3>
+<p>The community translation stores were recovered from the Upstash RDB dump and
+committed as static seed files under <code>dist/js/translations/&lt;lang&gt;.json</code>
+(plus <code>index.json</code> with the entry count per language). They are served by the
+static site, so they remain available even while the database is over its
+plan limit.</p>
+<p>When <code>challenge:translations:&lt;lang&gt;</code> is missing from both Blob and Upstash, the
+worker fetches <code>&lt;seed base&gt;/&lt;lang&gt;.json</code>, writes it to the translation store
+(Blob first), and serves it. This lazy hydration restores a language on its
+first request; <code>/challenge/translations/languages</code> reports seed counts before a
+language has been hydrated.</p>
+<p>To populate Blob in one step instead of on demand, export a Blob read-write
+token and run:</p>
+<pre><code class="language-bash">BLOB_READ_WRITE_TOKEN=vercel_blob_rw_... BLOB_STORE_ID=store_... \
+  npm run restore:translations -- --clean --verify</code></pre>
+<p><code>scripts/restore-translations-blob.mjs</code> uploads every seed with the same TTL
+envelope (<code>{&quot;v&quot;: ..., &quot;e&quot;: ...}</code>) and deterministic pathname the worker uses.
+Use <code>--dry-run</code> to list the uploads, <code>--lang &lt;code&gt;</code> to restore one language,
+<code>--clean</code> to delete existing translation blobs first, and <code>--verify</code> to read
+each store back (with retries for Blob's eventual consistency). Private stores
+are the default; pass <code>--access public</code> for a public store. Do not commit Redis
+dump files; <code>*.rdb</code> is ignored.</p>
+<h3>Caching to control cloud cost</h3>
+<p>The three public GETs above are cached on three levels:</p>
+<ul><li><p><strong>Cloudflare edge cache</strong> (Cache API, fresh 1 hour / stale 24 hours) — the
+Worker stores the built response and serves it across isolates without any
+KV read. A stale hit is returned immediately and refreshed in the background
+with <code>ctx.waitUntil</code>, so a cache stampede collapses into one KV read. Cache
+keys ignore query-parameter order.</p></li><li><p><strong>Per-isolate memory cache</strong> (1 hour TTL, invalidated in-process when the
+translation store or the follow-up pool is written) — removes the
+Upstash/Blob round-trips inside the same isolate, including the per-language
+KV fan-out of <code>/challenge/translations/languages</code>.</p></li><li><p><strong>HTTP <code>Cache-Control</code></strong> (<code>max-age</code>, <code>s-maxage</code> and
+<code>stale-while-revalidate</code>) for browsers and any CDN in front of the Worker.</p></li></ul>
+<p><code>/challenge/health</code>, <code>/challenge/issue</code>, <code>/challenge/solve</code>,
+<code>/challenge/redeem</code>, <code>/challenge/status</code>, and admin endpoints are sent with
+<code>Cache-Control: no-store</code>, since those responses are per-IP or mutations.
+The KV health probe used by issue/solve/redeem is memoized for 30 seconds
+(5 seconds after a failure) so a healthy backend costs no extra KV read per
+challenge round.</p>
+<p>The cake worker caches <code>/cake/users</code> for 60 seconds (edge + per-isolate) and
+<code>/cake/status</code> for 5 seconds per IP. Both caches are invalidated locally on a
+bake or challenge redemption, which removes most polling reads from the
+shared KV namespace.</p>
+<h3>Starter credits and bot detection</h3>
+<p>On first load the cake client requests <code>GET https://cake.g4f.space/start</code>.
+The worker returns a short-lived nonce (180s TTL), the minimum human delay
+(<code>CAKE_START_MIN_DELAY_MS</code>, default 1200ms), and the starter credit amount
+(<code>CAKE_START_CREDIT_CENTS</code>, default 10 = <code>$0.10</code>). The client waits and posts
+<code>{id, elapsed_ms, signals}</code> back to <code>POST /start</code>. A successful claim is
+credited once per IP per UTC day and the result is dispatched as
+<code>g4f:cake:accepted</code>, so every credits UI updates immediately.</p>
+<p>The claim is scored from server-side properties a casual script cannot easily
+fake:</p>
+<ul><li><p><strong>Header count and values</strong> — too few/many headers, missing <code>User-Agent</code>,
+<code>Accept</code>, or <code>Accept-Language</code>, automation user agents (curl, headless,
+puppeteer, scrapy, …), Worker/loopback headers, and proxy headers.</p></li><li><p><strong>TLS / HTTP fingerprint</strong> — <code>request.cf.tlsVersion</code> must be TLS 1.2/1.3,
+<code>tlsCipher</code> should be present, <code>httpProtocol</code> should be HTTP/2 or HTTP/3,
+and <code>verifiedBot</code> is rejected.</p></li><li><p><strong>Cloudflare Bot Management</strong> — when the zone has a score
+(<code>request.cf.botManagement.score</code>), low scores are rejected and borderline
+scores are penalized.</p></li><li><p><strong>Origin/referer</strong> — POST claims must come from an allowed g4f.dev /
+g4f.space origin.</p></li><li><p><strong>Timing</strong> — the server measures the delay from challenge issue to claim,
+requires the minimum delay, rejects stale challenges, and checks the
+client-reported elapsed time against its own clock.</p></li><li><p><strong>Client hints</strong> — <code>navigator.webdriver</code>, languages, hardware concurrency,
+timezone, screen, touch support, and visibility state refine the score.</p></li></ul>
+<p>If any stage detects a bot, the worker writes a <code>cake:start:blocked:&lt;ip&gt;:&lt;day&gt;</code>
+marker, so that IP cannot claim starter credits again that day — even if it
+retries later with better-looking headers. Once the daily credit is booked,
+the worker short-circuits with <code>already_claimed</code> and no longer runs bot
+detection for that IP/day; the bonus decision is already final.</p>
+<p>The endpoint is conservative on purpose: obvious bots get <code>403 bot_detected</code>
+with scoring reasons; real browsers pass. Challenge issuance is also capped at
+10 nonces/IP/day. When the claim fails or the browser is offline, the client
+silently continues baking.</p>
+<p>Challenge kinds:</p>
+<ul><li><p><strong>followup</strong> — "Ask 3 first-person follow-up questions about <code>&lt;random topic&gt;</code>",
+answer <code>{&quot;q&quot;: [&quot;...&quot;, &quot;...&quot;, &quot;...&quot;]}</code> (2–8 questions, 3–500 chars each).</p></li><li><p><strong>translation</strong> — translate a random English snippet, answer <code>{&quot;text&quot;: &quot;...&quot;}</code>
+(5–2000 chars, must differ from the source).</p></li><li><p><strong>translations</strong> — batch mode: translate up to <code>TRANSLATIONS_BATCH</code> real UI
+snippets from the catalog, answer <code>{&quot;translations&quot;: {&quot;&lt;source&gt;&quot;: &quot;&lt;translation&gt;&quot;}}</code>.
+The sealed items are plain strings, led by the section headline as translation
+context. Snippets that already have a community translation are skipped; if
+none are left, the issue returns <code>{error: &quot;all_translated&quot;}</code>.</p></li></ul>
+<h2>Community UI translations</h2>
+<p>Each page ships a snippet catalog grouped by section headline
+(<code>dist/js/snippets/&lt;page&gt;.json</code> — <code>chat</code>, <code>index</code>, <code>home</code>,
+<code>members</code>, <code>manifesto</code>, <code>community</code>, <code>playground</code>, <code>stats</code>,
+<code>language-selection</code>, and the generated <code>meta</code>). The worker fetches and merges
+all catalogs:</p>
+<pre><code class="language-json">{
+  &quot;_meta&quot;: {&quot;comment&quot;: &quot;headline: [texts] — headline is the translation context&quot;},
+  &quot;Message Input&quot;: [&quot;Send&quot;, &quot;Attach file&quot;, &quot;Type a message…&quot;],
+  &quot;Settings&quot;:      [&quot;Appearance&quot;, &quot;Language&quot;]
+}</code></pre>
+<p>The flow closes a loop where clients earn cakes for translating the UI they
+use, and every visitor benefits:</p>
+<ol><li><p><code>GET /challenge/issue?kind=translations&amp;lang=de-DE</code> samples untranslated
+snippets from the raw catalog and seals them (headline first, as context)
+into the challenge.</p></li><li><p>The client's local <code>LanguageModel</code> translates the batch; the sealed answer
+is validated server-side and earns a JWT.</p></li><li><p>Redeeming the JWT credits the ledger. The store is fed **directly in
+<code>/challenge/solve</code>** — a valid <code>translations</code> answer is merged into the
+per-language store at solve time (no separate submit endpoint, failures
+are non-fatal).</p></li><li><p><code>framework.translateAll()</code> uses only the <strong>global translations store</strong>
+(<code>framework.globalTranslations</code>, persisted in localStorage under
+<code>globalTranslations</code>) — populated via <code>framework.loadGlobalTranslations(lang)</code>
+from <code>GET /challenge/translations?lang=…</code>. There is no model fallback:
+snippets missing from the community store stay untranslated.
+<code>framework.listGlobalTranslations()</code> returns
+the per-language listing with translated percent;
+<code>framework.clearTranslations([lang][, clearLocal])</code> clears the client-side
+store (server-side clearing is the admin <code>DELETE</code> above).</p></li></ol>
+<p>Submissions are filtered (non-empty strings, must differ from the source,
+≤100 entries, <code>en</code> excluded) and merged into the per-language store. Before
+merging, and whenever a translation store is served by
+<code>GET /challenge/translations</code> or listed by <code>/challenge/translations/languages</code>,
+sources that are no longer in the snippet catalog are removed automatically so
+the store never grows with dead snippets. The admin
+<code>/challenge/translations/check?remove=1</code> endpoint remains available to audit
+those removals explicitly.</p>
+<h2>Community follow-ups</h2>
+<p>Solved <strong>followup</strong> challenges feed a per-language pool of follow-up
+questions (<code>challenge:followups:&lt;lang&gt;</code>, TTL 30 days, max 100 topics —
+re-solving the same topic refreshes its entry):</p>
+<ul><li><p><code>GET /challenge/followups?lang=de-DE&amp;count=3</code> picks a random topic from the
+pool and returns up to <code>count</code> (1–8, default 3) shuffled questions:
+<code>{ok: true, language, topic, q: [&quot;…&quot;, &quot;…&quot;, &quot;…&quot;]}</code>.</p></li><li><p>The chat UI uses these to pre-seed the "follow-up questions" suggestions
+shown under a response, before falling back to generating them locally.</p></li><li><p>An empty pool returns <code>404 {error: &quot;no_followups&quot;, language}</code>.</p></li></ul>
+<h2>Security model</h2>
+<ul><li><p><strong>Sealing</strong>: AES-256-GCM, key = <code>SHA-256(CHALLENGE_SECRET)</code>, random 12-byte IV,
+base64url ciphertext. The client needs the secret to decrypt — it is shipped
+in the page (<code>window.G4F_CHALLENGE_SECRET</code>), so this is obfuscation against
+casual scrapers, not secrecy from a determined attacker. Server-side answer
+validation is the real gate.</p></li><li><p><strong>JWT</strong>: HS256 signed with <code>CHALLENGE_JWT_SECRET</code>, TTL 600s, payload
+<code>{sub: &quot;challenge:&lt;ip&gt;&quot;, kind, language, credit_cents, challenge_id}</code>.
+Bound to the solver's IP; redeeming from another IP returns 403.</p></li><li><p><strong>Replay protection</strong>: challenges burn on solve (<code>challenge:&lt;id&gt;</code> deleted,
+answer-hash dedup with daily TTL); tokens get a <code>challenge:redeemed:&lt;hash&gt;</code>
+KV marker (TTL 900s &gt; token TTL) checked before crediting.</p></li><li><p><strong>Rate limits</strong>: <code>CHALLENGE_PER_IP_PER_DAY</code> issues per IP (default 100),
+<code>CHALLENGE_MAX_PER_DAY</code> global (default 150).</p></li></ul>
+<h2>Environment variables</h2>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CAKE_KV</code></td>
+<td>—</td>
+<td>KV namespace (shared with the cake worker). On Cloudflare: a KV binding. On the optional Vercel adapter: Upstash REST credentials.</td>
+</tr>
+<tr>
+<td><code>BLOB_READ_WRITE_TOKEN</code></td>
+<td>—</td>
+<td>Optional Vercel Blob token. Community translations are stored in Blob first and read from it before <code>CAKE_KV</code>. Without Upstash, Blob becomes the primary KV.</td>
+</tr>
+<tr>
+<td><code>BLOB_STORE_ID</code></td>
+<td>—</td>
+<td>Blob store id (set automatically by the Vercel integration). Required to read private stores.</td>
+</tr>
+<tr>
+<td><code>BLOB_ACCESS</code></td>
+<td>auto</td>
+<td><code>private</code> or <code>public</code>. Detected automatically from the store on the first read or write; set it to skip the probe.</td>
+</tr>
+<tr>
+<td><code>TRANSLATIONS_SEED_URL</code></td>
+<td><code>https://g4f.dev/dist/js/translations</code></td>
+<td>Static seed directory with one <code>&lt;lang&gt;.json</code> per language plus <code>index.json</code>. Missing stores are hydrated from here and written to Blob. Set to <code>off</code> to disable hydration.</td>
+</tr>
+<tr>
+<td><code>CHALLENGE_SECRET</code></td>
+<td>—</td>
+<td>AES sealing key material (required).</td>
+</tr>
+<tr>
+<td><code>CHALLENGE_JWT_SECRET</code></td>
+<td>—</td>
+<td>HS256 signing secret (required).</td>
+</tr>
+<tr>
+<td><code>CAKE_CREDIT_CENTS</code></td>
+<td><code>5</code></td>
+<td>Credit per solved challenge (0.05¢).</td>
+</tr>
+<tr>
+<td><code>CAKE_START_CREDIT_CENTS</code></td>
+<td><code>10</code></td>
+<td>One starter credit per IP/day (<code>$0.10</code>).</td>
+</tr>
+<tr>
+<td><code>CAKE_START_MIN_DELAY_MS</code></td>
+<td><code>1200</code></td>
+<td>Minimum delay between starter nonce issue and claim.</td>
+</tr>
+<tr>
+<td><code>CHALLENGE_PER_IP_PER_DAY</code></td>
+<td><code>100</code></td>
+<td>Per-IP issue limit.</td>
+</tr>
+<tr>
+<td><code>CHALLENGE_MAX_PER_DAY</code></td>
+<td><code>150</code></td>
+<td>Global issue limit.</td>
+</tr>
+<tr>
+<td><code>CHALLENGE_TTL_SEC</code></td>
+<td><code>300</code></td>
+<td>Challenge validity after issue.</td>
+</tr>
+<tr>
+<td><code>CAKE_WORKER_URL</code></td>
+<td><code>https://cake.g4f.space</code></td>
+<td>Cake worker base URL the redeem proxy forwards to.</td>
+</tr>
+<tr>
+<td><code>SNIPPETS_URL</code></td>
+<td><code>/dist/js/snippets/chat.context.json</code></td>
+<td>Overrides all snippet catalogs with a single URL (cached 1h). By default the worker loads every per-page catalog (<code>chat</code>, <code>index</code>, <code>home</code>, <code>members</code>, <code>manifesto</code>, <code>community</code>, <code>playground</code>, <code>stats</code>, <code>language-selection</code>, <code>meta</code>) and merges them.</td>
+</tr>
+<tr>
+<td><code>TRANSLATIONS_BATCH</code></td>
+<td><code>8</code></td>
+<td>Snippets per translations challenge.</td>
+</tr>
+<tr>
+<td><code>ADMIN_API_KEY</code></td>
+<td>—</td>
+<td>Optional, for admin endpoints.</td>
+</tr>
+</tbody>
+</table>
+<h2>KV keys (all in <code>CAKE_KV</code>; translations also stored in Blob)</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>TTL</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>challenge:&lt;id&gt;</code></td>
+<td>300s</td>
+<td>Sealed challenge record (kind, language, issued_at).</td>
+</tr>
+<tr>
+<td><code>challenge:seen:&lt;hash&gt;</code></td>
+<td>24h</td>
+<td>Answer dedup — same answer never double-credits.</td>
+</tr>
+<tr>
+<td><code>challenge:rate:&lt;ip&gt;</code></td>
+<td>24h</td>
+<td>Per-IP issue counter.</td>
+</tr>
+<tr>
+<td><code>challenge:solved:&lt;ip&gt;</code></td>
+<td>24h</td>
+<td>Per-IP solve counter (shown in <code>/status</code>).</td>
+</tr>
+<tr>
+<td><code>challenge:redeemed:&lt;hash&gt;</code></td>
+<td>900s</td>
+<td>Token replay marker (written by both workers — the cake worker computes the identical hash for <code>/cake/redeem</code>).</td>
+</tr>
+<tr>
+<td><code>challenge:translations:&lt;lang&gt;</code></td>
+<td>365d</td>
+<td>Community translation store per base language, served to the UI.</td>
+</tr>
+<tr>
+<td><code>challenge:followups:&lt;lang&gt;</code></td>
+<td>30d</td>
+<td>Community follow-up pool per base language (<code>[{topic, q, at}]</code>, max 100 topics), served via <code>/challenge/followups</code>.</td>
+</tr>
+<tr>
+<td><code>cake:start:&lt;id&gt;</code></td>
+<td>180s</td>
+<td>Starter bot-detection nonce bound to the issuing IP.</td>
+</tr>
+<tr>
+<td><code>cake:start:awarded:&lt;ip&gt;:&lt;day&gt;</code></td>
+<td>2d</td>
+<td>One starter credit per IP per UTC day.</td>
+</tr>
+<tr>
+<td><code>cake:start:blocked:&lt;ip&gt;:&lt;day&gt;</code></td>
+<td>2d</td>
+<td>Bot detected: starter credits disabled for this IP/day.</td>
+</tr>
+<tr>
+<td><code>cake:start:rate:&lt;ip&gt;:&lt;day&gt;</code></td>
+<td>2d</td>
+<td>Starter nonce issuance counter (max 10/IP/day).</td>
+</tr>
+<tr>
+<td><code>cakes:credit:&lt;ip&gt;</code></td>
+<td>—</td>
+<td><strong>Shared cake ledger</strong> — same key <code>cake-worker.js</code> writes on PoW bakes and <code>api-worker.js</code> reads for anonymous usage gating.</td>
+</tr>
+</tbody>
+</table>
+<h2>Deployment</h2>
+<p><strong>Cloudflare (primary):</strong> both services are part of the <code>g4f.space</code> router
+Worker. <code>workers/g4f-space-router.js</code> imports <code>challenge-worker.js</code> and
+<code>cake-worker.js</code>, so one deploy serves:</p>
+<pre><code class="language-text">https://g4f.space/challenge/*      challenge worker
+https://g4f.space/cake/*           cake worker
+https://challenge.g4f.space/*      challenge worker (bare paths)
+https://cake.g4f.space/*           cake worker (bare paths)</code></pre>
+<pre><code class="language-bash">npx wrangler deploy</code></pre>
+<p>Create the shared <code>CAKE_KV</code> namespace once and put its id in the root
+<code>wrangler.toml</code> (the split <code>workers/wrangler-cake.toml</code> uses the same id):</p>
+<pre><code class="language-bash">npx wrangler kv namespace create CAKE_KV
+npx wrangler secret put CHALLENGE_SECRET
+npx wrangler secret put CHALLENGE_JWT_SECRET
+npx wrangler secret put ADMIN_API_KEY</code></pre>
+<p>The challenge worker redeems through the cake module in the same Worker
+(<code>env.CAKE_WORKER</code>) instead of a public subrequest, so a redemption is not
+billed as a second request.</p>
+<p><strong>Vercel (redirect only):</strong> <code>vercel.json</code> redirects the old
+<code>g4f.dev/challenge/*</code> and <code>g4f.dev/cake/*</code> URLs to <code>g4f.space</code> (308, so POST
+bodies are preserved). <code>api/challenge.js</code> remains as an optional rollback /
+standalone adapter for the Vercel edge runtime, but it is no longer wired into
+the public routes. If you use it, set <code>CHALLENGE_SECRET</code> and
+<code>CHALLENGE_JWT_SECRET</code> in the Vercel project env vars, plus the Upstash REST
+vars used for <code>CAKE_KV</code>. If <code>BLOB_READ_WRITE_TOKEN</code> is also set, Blob becomes
+the primary store for <code>challenge:translations:&lt;lang&gt;</code>: reads prefer Blob,
+writes update Blob before Upstash, and Upstash keeps a secondary copy. Missing
+languages are hydrated from the static seed files, so translations survive an
+Upstash plan-limit outage.</p>
+<h2>Client integration</h2>
+<p><code>dist/js/challenge-client.js</code> exposes <code>window.G4FChallenge</code>:</p>
+<pre><code class="language-js">G4FChallenge.isSupported();          // LanguageModel available?
+G4FChallenge.solveOnce();            // one full issue→solve→redeem round
+G4FChallenge.start();                // polling loop (5s interval, max 50 rounds)
+G4FChallenge.stop();
+G4FChallenge.status();</code></pre>
+<ul><li><p>Auto-starts on chat/members pages (same detection as <code>cake-baker.js</code>);
+opt out with <code>&lt;body data-challenge-client=&quot;off&quot;&gt;</code>.</p></li><li><p>On successful redeem it dispatches
+<code>window.dispatchEvent(new CustomEvent(&quot;g4f:cake:accepted&quot;, {detail: {...}}))</code>,
+which <code>addon-baked-credits.js</code> already listens for — no extra wiring needed.</p></li><li><p>For <code>translations</code> challenges the answer is donated to the community store
+automatically in <code>/challenge/solve</code> (failures are non-fatal); <code>followup</code>
+answers feed the follow-ups pool the same way.</p></li><li><p>Stops polling on 429 (rate limit) or when <code>LanguageModel</code> is unavailable
+(non-Chrome browsers simply fall back to PoW baking).</p></li></ul>
+<h2>Smoke test</h2>
+<pre><code class="language-bash">cd g4f.dev
+node dist/js/challenge-client.smoke.test.cjs</code></pre>
+<p>78 checks covering: issue (encrypted, no plaintext leak), client-side decrypt
+via the real client code path, solve, token issuance, replay rejection,
+redeem + ledger credit (both via the <code>/challenge/redeem</code> proxy and directly
+on the cake worker's <code>/cake/redeem</code>, sharing one in-memory KV), double-redeem
+rejection, tampered-token rejection, invalid-answer rejection, status
+reporting — the follow-ups round (solve feeds the pool, <code>/challenge/followups</code>
+serves shuffled questions, <code>count</code> respected, empty pool 404) — plus the full
+translations round: batch issue from the raw catalog (headline-led string
+items), solve with store feeding, serving via
+<code>GET /challenge/translations?lang=…</code>, skip-already-translated on the next
+batch, automatic removal of stale snippet sources, and rejection of the <code>en</code>
+store.</p>
+    </article>
+    <footer class="docs-foot">
+      <a class="arrow-link" href="https://github.com/xtekky/gpt4free/tree/main/docs" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg> Edit on GitHub</a>
+      <a class="arrow-link" href="https://github.com/xtekky/gpt4free/issues/new" target="_blank" rel="noopener">Report a problem <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+    </footer>
+  </main>
+  <aside class="docs-toc" aria-label="On this page">
+    <h2>On this page</h2>
+    <ol id="docs-toc-list"></ol>
+  </aside>
+</div>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/"><img src="/dist/img/g4f.svg" alt="" width="24" height="24" loading="lazy"><span>GPT4Free</span></a>
+        <p class="footer-note">An open-source project that makes AI models reachable through one free, OpenAI-compatible interface. Not affiliated with OpenAI.</p>
+      </div>
+      <div>
+        <h2>Product</h2>
+        <ul>
+          <li><a href="/chat/">Chat</a></li>
+          <li><a href="/playground/">Playground</a></li>
+          <li><a href="/search.html">Search</a></li>
+          <li><a href="/home.html">Tools</a></li>
+          <li><a href="/apps/">Apps</a></li>
+          <li><a href="/#download">Downloads</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Developers</h2>
+        <ul>
+          <li><a href="/docs/">Documentation</a></li>
+          <li><a href="/docs/ready_to_use.html">Hosted endpoints</a></li>
+          <li><a href="/api-docs.html">API reference</a></li>
+          <li><a href="/docs/providers/">Providers</a></li>
+          <li><a href="/status.html">Status</a></li>
+          <li><a href="/stats.html">Usage stats</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <ul>
+          <li><a href="/manifesto.html">Manifesto</a></li>
+          <li><a href="/community.html">Community</a></li>
+          <li><a href="/members.html">Members</a></li>
+          <li><a href="/transparency.html">Transparency</a></li>
+          <li><a href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener">GitHub</a></li>
+          <li><a href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener">Discord</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>&copy; <span data-year>2026</span> GPT4Free contributors</span>
+      <span class="cluster" style="--gap:18px"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="https://github.com/gpt4free/g4f.dev" target="_blank" rel="noopener">Site source</a></span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

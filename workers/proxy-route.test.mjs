@@ -109,7 +109,7 @@ console.log("PASS: non-JSON POST bodies are rejected");
 const user = { id: "proxy-rate-user", username: "proxy-rate-user", tier: "new" };
 const kv = {
   async get(key) {
-    if (key === "session:proxy-test-session") {
+    if (key === "session:gfs_proxy-test-session") {
       return JSON.stringify({
         user_id: user.id,
         expires_at: new Date(Date.now() + 60_000).toISOString()
@@ -126,7 +126,7 @@ const kv = {
 };
 response = await getProxyResponse(
   "https://g4f.space/proxy/https://example.com/v1/models",
-  { headers: { Cookie: "g4f_session=proxy-test-session" } },
+  { headers: { Cookie: "g4f_session=gfs_proxy-test-session" } },
   { MEMBERS_KV: kv }
 );
 assert.equal(response.status, 429, "exhausted user should be rate limited");
@@ -142,7 +142,7 @@ response = await getProxyResponse(
   {
     headers: {
       Authorization: "Bearer upstream-key",
-      Cookie: "g4f_session=proxy-test-session"
+      Cookie: "g4f_session=gfs_proxy-test-session"
     }
   },
   { MEMBERS_KV: kv }

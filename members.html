@@ -9,17 +9,14 @@
     <link rel="shortcut icon" href="/dist/img/g4f.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/dist/img/g4f.svg">
     <link rel="manifest" href="/dist/img/site.webmanifest">
-    <meta name="theme-color" content="#101411" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-    <script src="https://cdn.jsdelivr.net/npm/jsencrypt/bin/jsencrypt.min.js"></script>
+    <meta name="theme-color" content="#0a0a0b">
+    <script src="/dist/js/vendor/jsencrypt.min.js"></script>
     <style>
         :root {
-            --primary: #6e48aa;
-            --secondary: #9d50bb;
-            --accent: #4776E6;
-            --dark: #1a1a2e;
+            --primary: #ff5a1f;
+            --secondary: #ff7340;
+            --accent: #ff5a1f;
+            --dark: #0a0a0b;
             --light: #f8f9fa;
             --success: #28a745;
             --warning: #ffc107;
@@ -38,13 +35,13 @@
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             margin: 0;
             padding: 0;
-            background: linear-gradient(135deg, var(--dark), #16213e);
+            background: linear-gradient(135deg, var(--dark), #0a0a0b);
             color: var(--light);
             min-height: 100vh;
         }
         
         .navbar {
-            background: rgba(26, 26, 46, 0.95);
+            background: rgba(19, 19, 21, 0.95);
             backdrop-filter: blur(10px);
             padding: 1rem 2rem;
             display: flex;
@@ -182,7 +179,7 @@
         }
 
         .oauth-btn.airforce {
-            background: linear-gradient(135deg, #1e88ff, #6a5cff);
+            background: linear-gradient(135deg, #ff5a1f, #ff5a1f);
             color: white;
         }
 
@@ -192,7 +189,7 @@
         }
 
         .oauth-btn.passkey {
-            background: linear-gradient(135deg, #1e88ff, #6a5cff);
+            background: linear-gradient(135deg, #ff5a1f, #ff5a1f);
             color: white;
         }
 
@@ -421,10 +418,10 @@
             padding: 1.25rem 1.5rem;
             margin-bottom: 1.5rem;
             border-radius: 16px;
-            border: 1px solid rgba(157, 80, 187, 0.55);
+            border: 1px solid rgba(255, 90, 31, 0.55);
             background:
-                radial-gradient(circle at top right, rgba(157, 80, 187, 0.28), transparent 45%),
-                rgba(110, 72, 170, 0.1);
+                radial-gradient(circle at top right, rgba(255, 90, 31, 0.28), transparent 45%),
+                rgba(255, 90, 31, 0.1);
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
         }
 
@@ -559,7 +556,7 @@
         
         .btn:hover {
             transform: translateY(-2px);
-            box-shadow: 0 5px 20px rgba(110, 72, 170, 0.4);
+            box-shadow: 0 5px 20px rgba(255, 90, 31, 0.4);
         }
         
         .btn-secondary {
@@ -668,7 +665,7 @@
         }
         
         .activity-icon.chat {
-            background: rgba(110, 72, 170, 0.2);
+            background: rgba(255, 90, 31, 0.2);
         }
         
         .activity-icon.image {
@@ -912,7 +909,7 @@
             position: fixed;
             bottom: 2rem;
             right: 2rem;
-            background: rgba(26, 26, 46, 0.95);
+            background: rgba(19, 19, 21, 0.95);
             color: var(--light);
             padding: 1rem 1.5rem;
             border-radius: 8px;
@@ -1003,7 +1000,7 @@
         }
         
         .modal-content {
-            background: linear-gradient(135deg, var(--dark), #16213e);
+            background: linear-gradient(135deg, var(--dark), #0a0a0b);
             border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 16px;
             width: 90%;
@@ -1231,7 +1228,7 @@
         }
         
         .model-tag {
-            background: rgba(110, 72, 170, 0.2);
+            background: rgba(255, 90, 31, 0.2);
             color: var(--secondary);
             padding: 0.2rem 0.6rem;
             border-radius: 12px;
@@ -1380,9 +1377,9 @@
     <link rel="stylesheet" href="/dist/css/social-links.css">
     <script src="/dist/js/social-links.js" defer></script>
     <script src="/dist/js/framework.js" defer></script>
-    <script src="/dist/js/cake-baker.js?v={{ v }}" defer></script>
-    <script src="/dist/js/challenge-client.js?v={{ v }}" defer></script>
-    <script src="/dist/js/oauth-client.js?v={{ v }}" defer></script>
+    <script src="/dist/js/cake-baker.js?v=2026.12.09" defer></script>
+    <script src="/dist/js/challenge-client.js?v=2026.12.09" defer></script>
+    <script src="/dist/js/oauth-client.js?v=2026.12.09" defer></script>
     <script type="importmap">
         {
             "imports": {
@@ -1390,12 +1387,35 @@
             }
         }
     </script>
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/app.css">
+  <script src="/dist/js/site.js" defer></script>
 </head>
 <body class="translate noads">
+<header class="site-header is-solid">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="GPT4Free home"><img src="/dist/img/g4f.svg" alt="" width="24" height="24"><span>GPT4Free</span></a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="/chat/">Chat</a>
+      <a href="/docs/">Docs</a>
+      <a href="/docs/ready_to_use.html">API</a>
+      <a href="/home.html">Tools</a>
+      <a href="/apps/">Apps</a>
+      <a href="/community.html">Community</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener" aria-label="GPT4Free on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg></a>
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme"><svg class="i-moon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M15 10.6A6.3 6.3 0 0 1 7.4 3a6.3 6.3 0 1 0 7.6 7.6Z"/></svg><svg class="i-sun" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M9 1.8v1.6M9 14.6v1.6M1.8 9h1.6M14.6 9h1.6M3.9 3.9 5 5M13 13l1.1 1.1M3.9 14.1 5 13M13 5l1.1-1.1"/></svg></button>
+      <a class="btn btn-ghost btn-sm" href="/members.html">Sign in</a>
+      <a class="btn btn-primary btn-sm" href="/chat/">Open chat</a>
+      <button class="icon-btn menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg></button>
+    </div>
+  </div>
+</header>
     <!-- Starfield background (index.html look) -->
     <canvas id="starfield"></canvas>
 
-    <header class="navbar" role="banner" id="navbar">
+    <header data-legacy-nav class="navbar" role="banner" id="navbar">
         <a href="/" class="logo">G4<span>F</span></a>
         <nav class="nav-links" role="navigation">
             <a href="/">Home</a>
@@ -1419,10 +1439,10 @@
             
             <div class="login-buttons">
                 <button class="oauth-btn g4f" id="redirectLoginG4f">
-                    🔮 Sign in with G4F Account
+                    Sign in with G4F Account
                 </button>
                 <button class="oauth-btn passkey" id="redirectLoginPasskey">
-                    🔑 Sign in with a passkey
+                    Sign in with a passkey
                 </button>
             </div>
         </section>
@@ -1434,10 +1454,10 @@
             
             <div class="login-buttons">
                 <button class="oauth-btn g4f" id="loginG4f">
-                    🔮 Sign in with G4F Account
+                    Sign in with G4F Account
                 </button>
                 <button class="oauth-btn passkey" id="loginPasskey">
-                    🔑 Sign in with a passkey
+                    Sign in with a passkey
                 </button>
             </div>
 
@@ -1514,7 +1534,7 @@
         <section class="dashboard" id="dashboard">
             <div class="welcome-header">
                 <div>
-                    <h1>Welcome back, <span id="userName">User</span>! 👋</h1>
+                    <h1>Welcome back, <span id="userName">User</span>! </h1>
                     <p style="margin: 0; color: rgba(255,255,255,0.6);">Manage your API keys and monitor your usage</p>
                 </div>
                 <button class="logout-btn" id="logoutBtn">
@@ -1525,7 +1545,7 @@
             <div class="dashboard-grid">
                 <!-- Usage Stats Card -->
                 <div class="card">
-                    <h2><span class="icon">📊</span> Usage Statistics</h2>
+                    <h2>Usage Statistics</h2>
                     <div class="stats-grid">
                         <div class="stat-item">
                             <div class="stat-value" id="statRequests">0</div>
@@ -1563,7 +1583,7 @@
                 
                 <!-- API Key Card -->
                 <div class="card">
-                    <h2><span class="icon">🔑</span> API Key</h2>
+                    <h2>API Key</h2>
                     <p style="color: rgba(255,255,255,0.6); margin-bottom: 1rem; font-size: 0.9rem;">
                         Use this key to authenticate your API requests
                     </p>
@@ -1588,7 +1608,7 @@
                 
                 <!-- Account Info Card -->
                 <div class="card">
-                    <h2><span class="icon">👤</span> Account Information</h2>
+                    <h2>Account Information</h2>
                     <div class="account-info">
                         <div class="info-row">
                             <span class="info-label">Username</span>
@@ -1630,10 +1650,10 @@
                 
                 <!-- Recent Activity Card -->
                 <div class="card">
-                    <h2><span class="icon">⚡</span> Recent Activity</h2>
+                    <h2>Recent Activity</h2>
                     <ul class="activity-list" id="activityList">
                         <li class="activity-item">
-                            <div class="activity-icon chat">💬</div>
+                            <div class="activity-icon chat"></div>
                             <div class="activity-details">
                                 <div class="activity-title">Chat session started</div>
                                 <div class="activity-time">No activity yet</div>
@@ -1644,7 +1664,7 @@
                 
                 <!-- Custom Servers Card -->
                 <div class="card" style="grid-column: 1 / -1;">
-                    <h2><span class="icon">🖥️</span> Custom Servers</h2>
+                    <h2>Custom Servers</h2>
                     <p style="color: rgba(255,255,255,0.6); margin-bottom: 1rem; font-size: 0.9rem;">
                         Add your own AI servers for model routing. Tokens are counted per server.
                     </p>
@@ -1662,7 +1682,7 @@
                             <i class="fas fa-plus"></i> Add Server
                         </button>
                         <button class="oauth-btn puter" id="addPuterServerBtn" style="flex: 1;">
-                            🤖 Add Puter
+                            Add Puter
                         </button>
                     </div>
                 </div>
@@ -1722,7 +1742,7 @@
                 <!-- API Keys Management Card -->
                 <div class="card" style="grid-column: 1 / -1;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
-                        <h2 style="margin: 0;"><span class="icon">🗝️</span> Manage API Keys</h2>
+                        <h2 style="margin: 0;">Manage API Keys</h2>
                         <button class="btn btn-small" id="addApiKeyBtn">
                             <i class="fas fa-plus"></i> New Key
                         </button>
@@ -1787,7 +1807,7 @@
                 <!-- Passkeys / Security Card -->
                 <div class="card" style="grid-column: 1 / -1;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
-                        <h2 style="margin: 0;"><span class="icon">🔑</span> Passkeys</h2>
+                        <h2 style="margin: 0;">Passkeys</h2>
                         <button class="btn btn-small" id="addPasskeyBtn">
                             <i class="fas fa-plus"></i> Add Passkey
                         </button>
@@ -1802,7 +1822,7 @@
 
                 <!-- Quick Links Card -->
                 <div class="card" style="grid-column: 1 / -1;">
-                    <h2><span class="icon">🚀</span> Quick Actions</h2>
+                    <h2>Quick Actions</h2>
                     <div style="display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1rem;">
                         <button class="btn">
                             <i class="fas fa-comments"></i> <a href="/chat/">Open Chat</a>
@@ -1821,7 +1841,7 @@
 
                 <!-- Cross-Device Secret Sync Card -->
                 <div class="card" style="grid-column: 1 / -1;">
-                    <h2><span class="icon">🔐</span> Cross-Device Secret Sync</h2>
+                    <h2>Cross-Device Secret Sync</h2>
                     <p style="color: rgba(255,255,255,0.6); margin-bottom: 1rem; font-size: 0.9rem;">
                         Your workspace secret enables encrypted conversation sync across devices. This device automatically confirms requests from your other logged-in devices.
                     </p>
@@ -1835,10 +1855,10 @@
 
                 <!-- Danger Zone Card -->
                 <div class="card" style="grid-column: 1 / -1;">
-                    <h2><span class="icon">⚠️</span> Danger Zone</h2>
+                    <h2>Danger Zone</h2>
                     <div id="dangerZoneContent" class="danger-zone">
                         <div id="scheduledDeletionNotice" class="deletion-countdown" style="display: none;">
-                            <strong>⏳ Account deletion scheduled</strong>
+                            <strong>Account deletion scheduled</strong>
                             <span id="deletionCountdownText">Your account will be deleted in...</span>
                         </div>
                         <h3>Delete Account</h3>
@@ -1869,7 +1889,7 @@
             <a href="/terms.html">Terms of Service</a>
         </div>
         <social-links placement="top" aria-label="G4F social media"></social-links>
-        <p>© 2026 GPT4Free Project. All rights reserved.</p>
+        <p>2026 GPT4Free Project. All rights reserved.</p>
     </footer>
 
     <!-- Toast Notification -->

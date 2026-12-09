@@ -237,6 +237,9 @@
             workers: clampInt(saved.workers, 1, MAX_WORKERS, DEFAULT_WORKERS),
             throttleMs: clampInt(saved.throttleMs, 0, THROTTLE_MAX_MS, POLL_INTERVAL_MS),
             useGPU: saved.useGPU === true, // default false until GPU detected
+            // The panel starts as a compact pill so it never covers page
+            // controls (it used to sit on top of the chat send button).
+            collapsed: saved.collapsed !== false,
             pos:
                 saved.pos &&
                 typeof saved.pos.x === "number" &&
@@ -1425,131 +1428,98 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
     const PANEL_CSS = `
         #g4f-cake-panel {
             position: fixed; right: 16px; bottom: 16px; z-index: 2147483000;
-            font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+            font-family: "Mona Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
             color-scheme: dark;
         }
+        @media (max-width: 640px) {
+            #g4f-cake-panel { right: 10px; bottom: auto; top: 60px; }
+            /* On phones the collapsed pill shrinks to a status dot. */
+            #g4f-cake-panel.minimized .g4f-cake-title,
+            #g4f-cake-panel.minimized .g4f-cake-toggle { display: none; }
+            #g4f-cake-panel.minimized .g4f-cake-card { padding: 8px 10px; }
+        }
         #g4f-cake-panel .g4f-cake-card {
-            width: 224px; padding: 10px 12px;
-            background: rgba(15, 17, 23, 0.95);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            border-radius: 12px; color: #e5e7eb;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-            backdrop-filter: blur(8px);
+            width: 232px; padding: 10px 12px 12px;
+            background: rgba(17, 17, 19, 0.96);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px; color: #e4e4e7;
+            box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.6);
+            -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
             user-select: none;
-            transition: border-radius 0.2s, padding 0.2s, width 0.2s;
         }
-        #g4f-cake-panel.g4f-cake-dragging .g4f-cake-card {
-            transition: none; opacity: 0.9;
-        }
+        #g4f-cake-panel.g4f-cake-dragging .g4f-cake-card { opacity: 0.92; }
         #g4f-cake-panel .g4f-cake-head {
-            display: flex; align-items: center; justify-content: space-between;
-            margin-bottom: 8px;
-            cursor: grab;
-            touch-action: none;          /* drag on touch instead of scrolling */
+            display: flex; align-items: center; gap: 8px;
+            margin-bottom: 10px; cursor: grab; touch-action: none;
             -webkit-user-select: none; user-select: none;
         }
         #g4f-cake-panel.g4f-cake-dragging .g4f-cake-head { cursor: grabbing; }
-        #g4f-cake-panel .g4f-cake-title {
-            font-weight: 600; font-size: 11px; letter-spacing: 0.06em;
-            text-transform: uppercase; color: #9ca3af;
+        #g4f-cake-panel .g4f-cake-expand {
+            display: inline-flex; align-items: center; gap: 7px; flex: 1; min-width: 0;
+            padding: 0; border: 0; background: none; color: #a1a1aa; cursor: pointer;
+            font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: 0.05em; text-transform: uppercase;
         }
+        #g4f-cake-panel .g4f-cake-expand:hover { color: #f4f4f5; }
+        #g4f-cake-panel .g4f-cake-dot { width: 6px; height: 6px; border-radius: 50%; background: #52525b; flex: none; }
+        #g4f-cake-panel.running .g4f-cake-dot { background: #3fcf8e; box-shadow: 0 0 0 3px rgba(63, 207, 142, 0.18); }
+        #g4f-cake-panel .g4f-cake-chevron { width: 10px; height: 10px; flex: none; transition: transform 0.15s; transform: rotate(180deg); }
+        #g4f-cake-panel.minimized .g4f-cake-chevron { transform: none; }
         #g4f-cake-panel .g4f-cake-toggle {
-            border: 0; border-radius: 999px; padding: 3px 12px;
-            font-size: 11px; font-weight: 700; cursor: pointer;
-            letter-spacing: 0.04em; transition: background 0.15s, color 0.15s;
+            border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px; padding: 3px 10px;
+            font-family: inherit; font-size: 10.5px; font-weight: 600; line-height: 1.2; cursor: pointer; letter-spacing: 0.04em;
+            background: transparent; transition: background 0.15s, color 0.15s, border-color 0.15s;
         }
-        #g4f-cake-panel .g4f-cake-toggle.on {
-            background: rgba(34, 197, 94, 0.18); color: #4ade80;
-        }
-        #g4f-cake-panel .g4f-cake-toggle.off {
-            background: rgba(239, 68, 68, 0.18); color: #f87171;
-        }
-        #g4f-cake-panel .g4f-cake-row { margin: 7px 0; }
+        #g4f-cake-panel .g4f-cake-toggle.on { color: #3fcf8e; border-color: rgba(63, 207, 142, 0.35); }
+        #g4f-cake-panel .g4f-cake-toggle.off { color: #a1a1aa; }
+        #g4f-cake-panel .g4f-cake-toggle:focus-visible, #g4f-cake-panel .g4f-cake-expand:focus-visible { outline: 2px solid #ff5a1f; outline-offset: 2px; }
+        #g4f-cake-panel .g4f-cake-row { margin: 8px 0; }
         #g4f-cake-panel .g4f-cake-row label {
             display: flex; align-items: center; justify-content: space-between;
-            font-size: 11px; color: #d1d5db; margin-bottom: 3px;
+            font-size: 11.5px; color: #d4d4d8; margin-bottom: 4px;
         }
         #g4f-cake-panel .g4f-cake-val {
-            font-variant-numeric: tabular-nums; color: #a1a1aa;
-            font-size: 10px; background: rgba(255, 255, 255, 0.06);
-            border-radius: 4px; padding: 1px 5px;
+            font: 500 10.5px/1.4 "JetBrains Mono", ui-monospace, monospace; color: #a1a1aa;
+            background: rgba(255, 255, 255, 0.06); border-radius: 4px; padding: 0 5px;
         }
-        #g4f-cake-panel input[type="range"] {
-            width: 100%; height: 4px; margin: 0; cursor: pointer;
-            accent-color: #22c55e;
-        }
+        #g4f-cake-panel input[type="range"] { width: 100%; height: 4px; margin: 0; cursor: pointer; accent-color: #ff5a1f; }
         #g4f-cake-panel .g4f-cake-status {
-            font-size: 10px; color: #6b7280; margin-top: 8px;
-            display: flex; justify-content: space-between; gap: 6px;
-            overflow: hidden; white-space: nowrap;
+            font: 10.5px/1.4 "JetBrains Mono", ui-monospace, monospace; color: #71717a; margin-top: 10px;
+            display: flex; justify-content: space-between; gap: 6px; overflow: hidden; white-space: nowrap;
         }
-        /* Daily limit banner — shown while the server returns 429 */
         #g4f-cake-panel .g4f-cake-limit {
-            display: flex; align-items: center; gap: 6px;
-            margin-top: 8px; padding: 5px 8px;
-            font-size: 10px; line-height: 1.35; color: #fbbf24;
-            background: rgba(251, 191, 36, 0.1);
-            border: 1px solid rgba(251, 191, 36, 0.3);
-            border-radius: 6px;
-            overflow: hidden;
+            display: flex; align-items: center; gap: 6px; margin-top: 8px; padding: 6px 8px;
+            font-size: 10.5px; line-height: 1.35; color: #f5b84a;
+            background: rgba(245, 184, 74, 0.08); border: 1px solid rgba(245, 184, 74, 0.25); border-radius: 6px; overflow: hidden;
         }
         #g4f-cake-panel .g4f-cake-limit[hidden] { display: none; }
         #g4f-cake-panel .g4f-cake-limit-icon { flex: 0 0 auto; }
-        #g4f-cake-panel.minimized .g4f-cake-limit { display: none; }
-        /* Minimized pill — collapsed when baking is off */
-        #g4f-cake-panel.minimized .g4f-cake-card {
-            width: auto; min-width: 0; padding: 5px 10px;
-            border-radius: 999px;
-            transition: border-radius 0.2s, padding 0.2s, width 0.2s;
-        }
+        #g4f-cake-panel.minimized .g4f-cake-card { width: auto; padding: 6px 6px 6px 12px; border-radius: 999px; }
         #g4f-cake-panel.minimized .g4f-cake-head { margin-bottom: 0; }
         #g4f-cake-panel.minimized .g4f-cake-row,
-        #g4f-cake-panel.minimized .g4f-cake-status { display: none; }
-        /* GPU toggle row */
+        #g4f-cake-panel.minimized .g4f-cake-status,
+        #g4f-cake-panel.minimized .g4f-cake-limit,
+        #g4f-cake-panel.minimized .g4f-cake-gpu-row { display: none; }
         #g4f-cake-panel .g4f-cake-gpu-row {
             display: flex; align-items: center; justify-content: space-between;
-            margin: 7px 0; padding: 5px 8px;
-            font-size: 11px; color: #d1d5db;
-            background: rgba(167, 139, 250, 0.08);
-            border: 1px solid rgba(167, 139, 250, 0.2);
-            border-radius: 6px;
+            margin: 8px 0; padding: 6px 8px; font-size: 11.5px; color: #d4d4d8;
+            background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px;
         }
-        #g4f-cake-panel .g4f-cake-gpu-row.disabled {
-            opacity: 0.5; cursor: not-allowed;
-        }
-        #g4f-cake-panel .g4f-cake-gpu-label {
-            display: flex; align-items: center; gap: 5px;
-        }
-        #g4f-cake-panel .g4f-cake-gpu-badge {
-            font-size: 9px; font-weight: 700; padding: 1px 5px;
-            border-radius: 4px; letter-spacing: 0.04em;
-        }
-        #g4f-cake-panel .g4f-cake-gpu-badge.on {
-            background: rgba(167, 139, 250, 0.25); color: #a78bfa;
-        }
-        #g4f-cake-panel .g4f-cake-gpu-badge.off {
-            background: rgba(156, 163, 175, 0.15); color: #9ca3af;
-        }
-        #g4f-cake-panel .g4f-cake-gpu-badge.na {
-            background: rgba(239, 68, 68, 0.15); color: #f87171;
-        }
+        #g4f-cake-panel .g4f-cake-gpu-row.disabled { opacity: 0.5; cursor: not-allowed; }
+        #g4f-cake-panel .g4f-cake-gpu-label { display: flex; align-items: center; gap: 6px; }
+        #g4f-cake-panel .g4f-cake-gpu-badge { font: 600 9.5px/1.4 "JetBrains Mono", ui-monospace, monospace; padding: 0 5px; border-radius: 4px; }
+        #g4f-cake-panel .g4f-cake-gpu-badge.on { background: rgba(255, 90, 31, 0.15); color: #ff7a45; }
+        #g4f-cake-panel .g4f-cake-gpu-badge.off { background: rgba(161, 161, 170, 0.12); color: #a1a1aa; }
+        #g4f-cake-panel .g4f-cake-gpu-badge.na { background: rgba(161, 161, 170, 0.08); color: #71717a; }
         #g4f-cake-panel .g4f-cake-gpu-switch {
-            position: relative; width: 32px; height: 18px;
-            background: rgba(255, 255, 255, 0.12); border-radius: 999px;
-            cursor: pointer; transition: background 0.15s; flex-shrink: 0;
+            position: relative; width: 30px; height: 18px; flex-shrink: 0;
+            background: rgba(255, 255, 255, 0.12); border-radius: 999px; cursor: pointer; transition: background 0.15s;
         }
-        #g4f-cake-panel .g4f-cake-gpu-switch.on {
-            background: rgba(167, 139, 250, 0.4);
-        }
+        #g4f-cake-panel .g4f-cake-gpu-switch.on { background: #ff5a1f; }
         #g4f-cake-panel .g4f-cake-gpu-switch::after {
-            content: ""; position: absolute; top: 2px; left: 2px;
-            width: 14px; height: 14px; border-radius: 50%;
-            background: #e5e7eb; transition: transform 0.15s;
+            content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+            background: #f4f4f5; transition: transform 0.15s;
         }
-        #g4f-cake-panel .g4f-cake-gpu-switch.on::after {
-            transform: translateX(14px); background: #a78bfa;
-        }
-        #g4f-cake-panel.minimized .g4f-cake-gpu-row { display: none; }
+        #g4f-cake-panel .g4f-cake-gpu-switch.on::after { transform: translateX(12px); }
     `;
 
     function ensureControlPanel() {
@@ -1569,8 +1539,12 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
         panelEl.innerHTML = `
             <div class="g4f-cake-card">
                 <div class="g4f-cake-head">
-                    <span class="g4f-cake-title">Cake Baker</span>
-                    <button class="g4f-cake-toggle" type="button">ON</button>
+                    <button class="g4f-cake-expand" type="button" aria-expanded="false" title="Proof-of-work credits: show details">
+                        <span class="g4f-cake-dot" aria-hidden="true"></span>
+                        <span class="g4f-cake-title">Credits</span>
+                        <svg class="g4f-cake-chevron" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m2 6.5 3-3 3 3"/></svg>
+                    </button>
+                    <button class="g4f-cake-toggle" type="button" title="Bake proof-of-work cakes to earn free credits">ON</button>
                 </div>
                 <div class="g4f-cake-row">
                     <label>Workers <span class="g4f-cake-val" data-role="workers-val"></span></label>
@@ -1603,6 +1577,11 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
         const throttleSlider = panelEl.querySelector('input[data-role="throttle"]');
 
         toggle.addEventListener("click", () => setEnabled(!settings.enabled));
+        panelEl.querySelector(".g4f-cake-expand").addEventListener("click", () => {
+            settings.collapsed = !settings.collapsed;
+            saveSettings();
+            syncControlPanel();
+        });
         // Apply the worker count on release; just preview the value while
         // dragging so we don't spawn/terminate threads on every tick.
         workersSlider.addEventListener("input", () => {
@@ -1658,7 +1637,7 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
         const w = panelEl.offsetWidth;
         const h = panelEl.offsetHeight;
         const margin = 8;
-        const maxX = Math.max(margin, window.innerWidth - w - margin) + 64;
+        const maxX = Math.max(margin, window.innerWidth - w - margin);
         const maxY = Math.max(margin, window.innerHeight - h - margin);
         return {
             x: Math.min(Math.max(x, margin), maxX),
@@ -1742,8 +1721,12 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
         const workersVal = panelEl.querySelector('[data-role="workers-val"]');
         const throttleVal = panelEl.querySelector('[data-role="throttle-val"]');
 
-        // Collapse to a small pill while off; expand when re-enabled.
-        panelEl.classList.toggle("minimized", !settings.enabled);
+        // A compact pill while off or collapsed; details on demand.
+        const minimized = !settings.enabled || settings.collapsed;
+        panelEl.classList.toggle("minimized", minimized);
+        panelEl.classList.toggle("running", Boolean(settings.enabled && state.running));
+        const expand = panelEl.querySelector(".g4f-cake-expand");
+        if (expand) expand.setAttribute("aria-expanded", String(!minimized));
 
         if (toggle) {
             toggle.textContent = settings.enabled ? "ON" : "OFF";
@@ -1786,9 +1769,10 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (!panelEl) return;
         const stateEl = panelEl.querySelector('[data-role="status-state"]');
         const rateEl = panelEl.querySelector('[data-role="status-rate"]');
+        panelEl.classList.toggle("running", Boolean(settings.enabled && state.running));
         if (stateEl) {
-            const mode = state.gpuMode ? "● baking [GPU]" : "● baking";
-            stateEl.textContent = state.running ? mode : "○ idle";
+            const mode = state.gpuMode ? "baking · gpu" : "baking";
+            stateEl.textContent = state.running ? mode : "idle";
         }
         if (rateEl) {
             rateEl.textContent = formatHashRate(state.hashRate) || "";

@@ -12,51 +12,41 @@
       actually loads:
         - cdn.jsdelivr.net / esm.run / js.puter.com: CDN scripts and ESM imports
         - www.youtube.com: YouTube IFrame API and embeds
-        - fonts.googleapis.com / fonts.gstatic.com: Google Fonts
         - connect-src https:/wss: arbitrary OpenAI-compatible provider APIs
         - 'unsafe-inline' / 'unsafe-eval': inline bootstrap scripts and the
           addon loader (new Function); removing them breaks the app
       frame-ancestors/report-uri are omitted because browsers ignore them in
       meta-delivered policies.
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://g4f.dev https://cdn.jsdelivr.net https://esm.run https://js.puter.com https://www.youtube.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; img-src 'self' data: blob: https://g4f.dev https: http://localhost:* http://127.0.0.1:*; font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; connect-src 'self' https: wss: blob: https://g4f.dev data: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; media-src 'self' data: blob: https: http://localhost:* http://127.0.0.1:*; frame-src 'self' data: blob: https://g4f.dev https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self' blob: https://g4f.dev; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://g4f.dev https://cdn.jsdelivr.net https://esm.run https://js.puter.com https://www.youtube.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://g4f.dev https: http://localhost:* http://127.0.0.1:*; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' https: wss: blob: https://g4f.dev data: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; media-src 'self' data: blob: https: http://localhost:* http://127.0.0.1:*; frame-src 'self' data: blob: https://g4f.dev https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self' blob: https://g4f.dev; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
     -->
-    <title>G4F Chat - Conversational AI that Listens, Learns, and Challenges</title>
-
-    <!-- Improved meta description with relevant keywords -->
-    <meta name="description" content="G4F Chat is an advanced conversational AI platform designed to listen, learn, and challenge your ideas effectively. Experience AI-powered chat with private conversations, customizable settings, and multiple providers." />
-
-    <!-- Open Graph / Facebook -->
-    <meta property="og:title" content="G4F Chat - Conversational AI that Listens, Learns, and Challenges" />
-    <meta property="og:description" content="Engage with G4F Chat's AI system for dynamic, private, and customizable conversations powered by cutting-edge technology." />
-    <meta property="og:image" content="/dist/img/g4f.svg" />
-    <meta property="og:url" content="https://g4f.dev" />
+    <title>Chat · GPT4Free</title>
+    <meta name="description" content="A free AI chat with many models and providers in one place: switch models, attach files and images, use voice, and keep conversations on your device." />
+    <meta property="og:title" content="Chat · GPT4Free" />
+    <meta property="og:description" content="A free AI chat with many models and providers in one place. Conversations stay on your device unless you turn on sync." />
+    <meta property="og:image" content="https://g4f.dev/dist/img/og-image.png" />
+    <meta property="og:url" content="https://g4f.dev/chat/" />
     <meta property="og:type" content="website" />
-
-    <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="G4F Chat - Conversational AI that Listens, Learns, and Challenges" />
-    <meta name="twitter:description" content="Use G4F Chat for private and customizable AI-driven chat experiences, supporting multiple AI providers and seamless communication." />
-    <meta name="twitter:image" content="/dist/img/g4f.svg" />
+    <meta name="twitter:title" content="Chat · GPT4Free" />
+    <meta name="twitter:description" content="A free AI chat with many models and providers in one place. Conversations stay on your device unless you turn on sync." />
+    <meta name="twitter:image" content="https://g4f.dev/dist/img/og-image.png" />
 
     <!-- Canonical URL to avoid duplicate content issues -->
     <link rel="canonical" href="https://g4f.dev/chat/" />
 
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://g4f.space" crossorigin />
     <link rel="preconnect" href="https://www.youtube.com" crossorigin />
 
-    <!-- style.css and chat-modern.css @import these; preloading starts the
-         requests during HTML parsing instead of after the CSS is fetched. -->
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" />
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" />
+    <!-- Self-hosted interface font: preloading starts the request during
+         HTML parsing instead of after the stylesheet is parsed. -->
+    <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
 
-    <link rel="stylesheet" href="/dist/css/style.css?v={{ v }}" />
-    <link rel="stylesheet" href="/dist/css/chat-modern.css?v={{ v }}" />
-    <link rel="stylesheet" href="/dist/css/brand-icons.css?v={{ v }}" />
-    <link rel="stylesheet" href="/dist/css/social-links.css?v={{ v }}" media="print" onload="this.media='all'" />
-    <script src="/dist/js/social-links.js?v={{ v }}" defer></script>
+    <link rel="stylesheet" href="/dist/css/style.css?v=2026.12.09" />
+    <link rel="stylesheet" href="/dist/css/chat-modern.css?v=2026.12.09" />
+    <link rel="stylesheet" href="/dist/css/brand-icons.css?v=2026.12.09" />
+    <link rel="stylesheet" href="/dist/css/social-links.css?v=2026.12.09" media="print" onload="this.media='all'" />
+    <script src="/dist/js/social-links.js?v=2026.12.09" defer></script>
     <script>
       // "Switch back to classic": disable the modern UI layer (chat-modern.css)
       // before first paint when the user turned it off in the settings.
@@ -71,7 +61,6 @@
          ~300 KiB of icon fonts before first paint, so the browser now fetches
          only the faces the page actually uses. -->
     <link rel="stylesheet" href="/dist/css/all.min.css" />
-    <link rel="stylesheet" href="/dist/css/dracula.min.css" media="print" onload="this.media='all'" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/photoswipe/dist/photoswipe.css" media="print" onload="this.media='all'" />
 
     <!-- The empty-state logo is the LCP image on a fresh visit; its markup is
@@ -81,14 +70,14 @@
     <link rel="shortcut icon" href="/dist/img/g4f.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" sizes="180x180" href="/dist/img/g4f-180x180.png">
     <link rel="manifest" href="./manifest.webmanifest">
-    <meta name="theme-color" content="#0b0a10">
+    <meta name="theme-color" content="#0a0a0b">
 
     <!-- Deferred classic scripts keep document order, so framework.js is still
          ready before the v2.js module starts loading addons. -->
-    <script src="/dist/js/web-mcp.js?v={{ v }}" defer></script>
-    <script src="/dist/js/mcp-client.js?v={{ v }}" defer></script>
-    <script src="/dist/js/oauth-client.js?v={{ v }}" defer></script>
-    <script src="/dist/js/framework.js?v={{ v }}" defer></script>
+    <script src="/dist/js/web-mcp.js?v=2026.12.09" defer></script>
+    <script src="/dist/js/mcp-client.js?v=2026.12.09" defer></script>
+    <script src="/dist/js/oauth-client.js?v=2026.12.09" defer></script>
+    <script src="/dist/js/framework.js?v=2026.12.09" defer></script>
     <script>
       // Text-rendering libraries: sanitize-html (~180 KiB) and highlight.js
       // (~116 KiB) are only needed once a message is rendered. Load them
@@ -113,11 +102,11 @@
         return renderLibsPromise;
       };
     </script>
-    <script src="/dist/js/v2.js?v={{ v }}" type="module" defer></script>
+    <script src="/dist/js/v2.js?v=2026.12.09" type="module" defer></script>
     <!-- Load the select menu explicitly as well as through v2.js so the
          provider/model controls upgrade even while an older cached v2.js
          bundle is still being served by the chat service worker. -->
-    <script src="/dist/js/addons/addon-select-menu.js?v={{ v }}" type="module" defer></script>
+    <script src="/dist/js/addons/addon-select-menu.js?v=2026.12.09" type="module" defer></script>
     <script>
       // Credit baking (proof-of-work + local challenge solving) is background
       // work that is not needed for first paint. Its two scripts are ~107 KiB
@@ -125,8 +114,8 @@
       // of competing with the critical render path.
       (function () {
         const sources = [
-          "/dist/js/cake-baker.js?v={{ v }}",
-          "/dist/js/challenge-client.js?v={{ v }}"
+          "/dist/js/cake-baker.js?v=2026.12.09",
+          "/dist/js/challenge-client.js?v=2026.12.09"
         ];
         const load = () => {
           sources.forEach((src) => {
@@ -151,10 +140,10 @@
       })();
     </script>
     <script src="/dist/js/recorder.js" async fetchpriority="low"></script>
-    <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/jsencrypt/bin/jsencrypt.min.js" defer></script>
-    <script src="/dist/js/titlebar.js?v={{ v }}" defer></script>
-    <script src="/chat/pwa.js?v={{ v }}-select-menu-2" defer></script>
+    <script src="/dist/js/vendor/markdown-it.min.js" defer></script>
+    <script src="/dist/js/vendor/jsencrypt.min.js" defer></script>
+    <script src="/dist/js/titlebar.js?v=2026.12.09" defer></script>
+    <script src="/chat/pwa.js?v=2026.12.09-select-menu-2" defer></script>
     <script type="module">
         import container from "/dist/js/providers.js";
         for (const [key, value] of Object.entries(container)) {
@@ -238,20 +227,20 @@
     </script>
 
     <script>
-      const user_image = '<img src="/dist/img/user_avatar.jpeg" alt="User avatar" />';
-      const gpt_image = '<img src="/dist/img/gpt_avatar.jpeg" alt="GPT avatar" />';
+      const user_image = '<img src="/dist/img/user.svg" alt="" width="28" height="28" />';
+      const gpt_image = '<img src="/dist/img/g4f.svg" alt="" width="28" height="28" />';
       window.conversation_id = "";
     </script>
 </head>
 <body class="noads">
     <script async>
-      if (localStorage.getItem("liquid") !== "false") {
+      if (localStorage.getItem("liquid") === "true") {
         document.body.classList.add("liquid");
       }
       if (localStorage.getItem("darkMode") === "false") {
         document.body.classList.add("white");
       }
-      if (localStorage.getItem("disableAnimations") !== "false") {
+      if (localStorage.getItem("disableAnimations") === "true") {
         document.body.classList.add("no-animations");
       }
     </script>
@@ -264,7 +253,7 @@
         <aside class="sidebar" aria-label="Primary sidebar navigation">
             <div class="sidebar-container">
                 <header class="sidebar-header">
-                    <h1 class="sidebar-logo" data-translate="true">G4F Chat</h1>
+                    <h1 class="sidebar-logo"><a href="/" class="notranslate" aria-label="GPT4Free home">GPT4Free</a></h1>
                     <button class="mobile-sidebar-toggle" aria-label="Toggle sidebar menu">
                         <i class="fa-solid fa-bars" aria-hidden="true"></i>
                     </button>
@@ -347,7 +336,7 @@
                         </span>
                     </div>
                     <div class="info" role="region" aria-label="Legal information">
-                        ⚖️
+                        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75 13.25 3.5v4.25c0 3.1-2.2 5.45-5.25 6.5-3.05-1.05-5.25-3.4-5.25-6.5V3.5Z"/></svg>
                         <span class="convo-title">
                             legal ~
                             <a href="/privacy.html" target="_blank" rel="noopener noreferrer" data-translate="true">Privacy</a> ·
@@ -507,7 +496,7 @@
                   </div>
                   <div class="field">
                       <span class="label">Enable Liquid Mode</span>
-                      <input type="checkbox" id="liquid" checked />
+                      <input type="checkbox" id="liquid" />
                       <label for="liquid" class="toogle" title="Toggle Liquid Mode"></label>
                   </div>
                   <div class="field">
@@ -517,7 +506,7 @@
                   </div>
                   <div class="field">
                       <span class="label">Disable Animations</span>
-                      <input type="checkbox" id="disableAnimations" checked />
+                      <input type="checkbox" id="disableAnimations" />
                       <label for="disableAnimations" class="toogle" title="Disable animations"></label>
                   </div>
                   <div class="field">
@@ -1332,13 +1321,11 @@ Render audio URLs as HTML: &lt;audio controls src=&quot;http://example/audio.mp3
             }
         });
 
-        // First visit (no language package picked, not dismissed before):
-        // show the language selection in the full-size iframe on load.
-        window.addEventListener("load", () => {
-            if (wasDismissed()) return;
-            if (framework.getSelectedLanguage && framework.getSelectedLanguage()) return;
-            window.open_language_selection();
-        });
+        // The language selection used to open automatically on the first
+        // visit, covering the whole chat before anyone could type. The
+        // framework already offers a small, dismissible translation prompt
+        // when the browser language differs, and the full selection stays
+        // available from Settings.
     })();
     </script>
     <script src="/chat/g4f-browsing.js?v=1" defer></script>

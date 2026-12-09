@@ -1,2367 +1,410 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GPT4Free - Next Gen AI Access</title>
-
-    <meta name="description" content="GPT4Free offers free, fast, and unrestricted access to powerful AI models with open-source API endpoints, chat demos, and developer resources." />
-    <meta name="keywords" content="GPT4Free, free AI, AI chatbot, GPT-5, DeepSeek, Claude, Gemini, chat API, open source AI, AI tools, GPT4Free.js, AI projects" />
-    <meta name="author" content="GPT4Free Team" />
-
-    <!-- Open Graph / Facebook -->
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="GPT4Free - Next Gen AI Access" />
-    <meta property="og:description" content="Access powerful AI models for free with GPT4Free. Open-source APIs, chat demos, and docs to get you started." />
-    <meta property="og:url" content="https://g4f.dev/" />
-    <meta property="og:site_name" content="GPT4Free" />
-    <meta property="og:image" content="https://g4f.space/screenshot/g4f.dev.webp" />
-
-    <!-- Twitter -->
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="GPT4Free - Next Gen AI Access" />
-    <meta name="twitter:description" content="Access powerful AI models for free with GPT4Free. Open-source APIs, chat demos, and docs." />
-    <meta name="twitter:image" content="https://g4f.space/screenshot/g4f.dev.webp" />
-
-    <!-- Canonical -->
-    <link rel="canonical" href="https://g4f.dev/" />
-
-    
-    <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
-    <link rel="shortcut icon" href="/dist/img/g4f.svg" type="image/svg+xml">
-    <link rel="apple-touch-icon" href="/dist/img/g4f.svg">
-    <link rel="manifest" href="/dist/img/site.webmanifest">
-    <link rel="stylesheet" href="/dist/css/brand-icons.css">
-    <link rel="stylesheet" href="/dist/css/social-links.css">
-    <script src="/dist/js/social-links.js" defer></script>
-    <meta name="theme-color" content="#030014" />
-
-    <!-- OAuth / OpenID Connect discovery -->
-    <link rel="oauth-authorization-server" href="/.well-known/oauth-authorization-server" />
-    <link rel="openid-configuration" href="/.well-known/openid-configuration" />
-    <link rel="webfinger" href="/.well-known/webfinger" />
-
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-
-    <style>
-        :root {
-            --primary: #00f0ff;
-            --primary-glow: rgba(0, 240, 255, 0.6);
-            --secondary: #7b2fff;
-            --secondary-glow: rgba(123, 47, 255, 0.6);
-            --accent: #ff00aa;
-            --accent-glow: rgba(255, 0, 170, 0.5);
-            --success: #00ff88;
-            --dark: #030014;
-            --dark-2: #0a0520;
-            --glass: rgba(255, 255, 255, 0.02);
-            --glass-2: rgba(255, 255, 255, 0.04);
-            --glass-border: rgba(255, 255, 255, 0.06);
-            --glass-border-hover: rgba(255, 255, 255, 0.15);
-            --text: #ffffff;
-            --text-dim: rgba(255, 255, 255, 0.65);
-            --text-faint: rgba(255, 255, 255, 0.4);
-            --radius-sm: 12px;
-            --radius: 20px;
-            --radius-lg: 28px;
-            --radius-xl: 36px;
-            --transition: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-            --transition-slow: 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-            --shadow-glow: 0 0 40px rgba(0, 240, 255, 0.15);
-            --shadow-glow-lg: 0 0 80px rgba(123, 47, 255, 0.2);
-        }
-
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        html {
-            scroll-behavior: smooth;
-        }
-
-        body {
-            font-family: 'Rajdhani', sans-serif;
-            background: var(--dark);
-            color: var(--text);
-            overflow-x: hidden;
-            line-height: 1.6;
-            cursor: default;
-        }
-
-        /* ─── CURSOR GLOW ──────────────── */
-        .cursor-glow {
-            position: fixed;
-            width: 400px;
-            height: 400px;
-            border-radius: 50%;
-            pointer-events: none;
-            z-index: -1;
-            background: radial-gradient(circle, rgba(0, 240, 255, 0.07) 0%, transparent 70%);
-            transform: translate(-50%, -50%);
-            transition: transform 0.15s ease-out;
-            will-change: transform;
-        }
-
-        /* ─── STARFIELD ──────────────── */
-        #starfield {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: -3;
-            pointer-events: none;
-        }
-
-        /* ─── GRID ──────────────── */
-        .bg-grid {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: -2;
-            pointer-events: none;
-            background-image:
-                linear-gradient(rgba(0, 240, 255, 0.025) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(0, 240, 255, 0.025) 1px, transparent 1px);
-            background-size: 60px 60px;
-            animation: gridShift 25s linear infinite;
-            mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, black 30%, transparent 70%);
-            -webkit-mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, black 30%, transparent 70%);
-        }
-
-        @keyframes gridShift {
-            0% {
-                transform: translate(0, 0);
-            }
-            100% {
-                transform: translate(60px, 60px);
-            }
-        }
-
-        /* ─── ORBS ──────────────── */
-        .orb {
-            position: fixed;
-            border-radius: 50%;
-            filter: blur(100px);
-            z-index: -1;
-            pointer-events: none;
-            opacity: 0.6;
-            will-change: transform;
-        }
-
-        .orb-1 {
-            width: 700px;
-            height: 700px;
-            background: radial-gradient(circle, rgba(123, 47, 255, 0.45) 0%, transparent 70%);
-            top: -250px;
-            left: -200px;
-            animation: orbFloat1 18s ease-in-out infinite;
-        }
-
-        .orb-2 {
-            width: 550px;
-            height: 550px;
-            background: radial-gradient(circle, rgba(0, 240, 255, 0.35) 0%, transparent 70%);
-            top: 40%;
-            right: -180px;
-            animation: orbFloat2 22s ease-in-out infinite;
-        }
-
-        .orb-3 {
-            width: 500px;
-            height: 500px;
-            background: radial-gradient(circle, rgba(255, 0, 170, 0.3) 0%, transparent 70%);
-            bottom: -150px;
-            left: 35%;
-            animation: orbFloat3 20s ease-in-out infinite;
-        }
-
-        @keyframes orbFloat1 {
-            0%,
-            100% {
-                transform: translate(0, 0) scale(1);
-            }
-            25% {
-                transform: translate(60px, -40px) scale(1.08);
-            }
-            50% {
-                transform: translate(-30px, 50px) scale(0.93);
-            }
-            75% {
-                transform: translate(40px, 30px) scale(1.05);
-            }
-        }
-
-        @keyframes orbFloat2 {
-            0%,
-            100% {
-                transform: translate(0, 0) scale(1);
-            }
-            33% {
-                transform: translate(-50px, -30px) scale(1.1);
-            }
-            66% {
-                transform: translate(30px, 40px) scale(0.9);
-            }
-        }
-
-        @keyframes orbFloat3 {
-            0%,
-            100% {
-                transform: translate(0, 0) scale(1);
-            }
-            50% {
-                transform: translate(-40px, -50px) scale(1.12);
-            }
-        }
-
-        /* ─── NAVIGATION ──────────────── */
-        nav {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            z-index: 1000;
-            padding: 1.4rem 3rem;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: rgba(3, 0, 20, 0.75);
-            backdrop-filter: blur(30px);
-            -webkit-backdrop-filter: blur(30px);
-            border-bottom: 1px solid var(--glass-border);
-            transition: all var(--transition);
-        }
-
-        nav.scrolled {
-            padding: 0.9rem 3rem;
-            background: rgba(3, 0, 20, 0.92);
-            box-shadow: 0 4px 40px rgba(0, 0, 0, 0.5);
-        }
-
-        .logo {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 2rem;
-            font-weight: 900;
-            background: linear-gradient(135deg, var(--primary), var(--secondary));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            letter-spacing: 3px;
-            position: relative;
-            filter: drop-shadow(0 0 20px rgba(0, 240, 255, 0.4));
-            transition: all var(--transition);
-        }
-
-        .logo:hover {
-            filter: drop-shadow(0 0 35px rgba(0, 240, 255, 0.7));
-            transform: scale(1.04);
-        }
-
-        .logo span {
-            color: var(--accent);
-            -webkit-text-fill-color: var(--accent);
-            filter: drop-shadow(0 0 15px rgba(255, 0, 170, 0.5));
-        }
-
-        .nav-links {
-            display: flex;
-            gap: 2.2rem;
-            align-items: center;
-        }
-
-        .nav-links a {
-            color: var(--text-dim);
-            text-decoration: none;
-            font-weight: 500;
-            font-size: 0.92rem;
-            transition: all var(--transition);
-            position: relative;
-            letter-spacing: 1.5px;
-            text-transform: uppercase;
-            padding: 0.4rem 1rem;
-        }
-
-        .nav-links a::after {
-            content: '';
-            position: absolute;
-            bottom: -2px;
-            left: 0;
-            width: 0;
-            height: 2px;
-            background: linear-gradient(90deg, var(--primary), var(--secondary));
-            border-radius: 2px;
-            transition: width var(--transition);
-            box-shadow: 0 0 10px var(--primary-glow);
-        }
-
-        .nav-links a:hover {
-            color: #fff;
-            text-shadow: 0 0 20px rgba(255, 255, 255, 0.4);
-        }
-
-        .nav-links a:hover::after {
-            width: 100%;
-        }
-
-        .nav-cta {
-            background: linear-gradient(135deg, var(--secondary), var(--accent));
-            padding: 0.65rem 1.8rem;
-            border-radius: 50px;
-            font-weight: 600;
-            transition: all var(--transition);
-            box-shadow: 0 0 25px rgba(123, 47, 255, 0.35);
-            color: #fff !important;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .nav-cta::before {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(135deg, var(--accent), var(--primary));
-            opacity: 0;
-            transition: opacity var(--transition);
-            border-radius: 50px;
-        }
-
-        .nav-cta:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 0 45px rgba(255, 0, 170, 0.5);
-        }
-
-        .nav-cta:hover::before {
-            opacity: 1;
-        }
-
-        .nav-cta span {
-            position: relative;
-            z-index: 1;
-        }
-        .nav-cta::after {
-            display: none;
-        }
-
-        /* ─── MOBILE MENU TOGGLE ──────── */
-        .menu-toggle {
-            display: none;
-            flex-direction: column;
-            gap: 6px;
-            cursor: pointer;
-            z-index: 1001;
-            padding: 8px;
-        }
-
-        .menu-toggle span {
-            width: 28px;
-            height: 2px;
-            background: #fff;
-            border-radius: 2px;
-            transition: all var(--transition);
-        }
-
-        /* ─── HERO ──────────────── */
-        .hero {
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8rem 2rem 4rem;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .hero-content {
-            text-align: center;
-            max-width: 1050px;
-            position: relative;
-            z-index: 10;
-        }
-
-        .hero-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.6rem;
-            background: var(--glass);
-            border: 1px solid rgba(0, 255, 136, 0.25);
-            padding: 0.55rem 1.4rem;
-            border-radius: 50px;
-            font-size: 0.85rem;
-            margin-bottom: 2.5rem;
-            animation: fadeInUp 0.8s ease;
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            box-shadow: 0 0 30px rgba(0, 255, 136, 0.1);
-        }
-
-        .hero-badge .dot {
-            width: 9px;
-            height: 9px;
-            background: var(--success);
-            border-radius: 50%;
-            animation: softPulse 2s ease infinite;
-            box-shadow: 0 0 12px rgba(0, 255, 136, 0.7);
-        }
-
-        @keyframes softPulse {
-            0%,
-            100% {
-                opacity: 1;
-                box-shadow: 0 0 0 0 rgba(0, 255, 136, 0.7);
-            }
-            50% {
-                opacity: 0.6;
-                box-shadow: 0 0 0 14px rgba(0, 255, 136, 0);
-            }
-        }
-
-        .hero h1 {
-            font-family: 'Orbitron', sans-serif;
-            font-size: clamp(2.8rem, 9vw, 5.5rem);
-            font-weight: 900;
-            line-height: 1.08;
-            margin-bottom: 1.5rem;
-            animation: fadeInUp 0.8s ease 0.15s backwards;
-            letter-spacing: -0.02em;
-        }
-
-        .hero h1 .gradient-text {
-            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 40%, var(--accent) 80%, var(--primary) 100%);
-            background-size: 300% 300%;
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            animation: gradientShift 6s ease infinite;
-            filter: drop-shadow(0 0 40px rgba(123, 47, 255, 0.4));
-        }
-
-        @keyframes gradientShift {
-            0%,
-            100% {
-                background-position: 0% 50%;
-            }
-            25% {
-                background-position: 100% 0%;
-            }
-            50% {
-                background-position: 100% 100%;
-            }
-            75% {
-                background-position: 0% 100%;
-            }
-        }
-
-        .hero .subtitle-glow {
-            color: #fff;
-            text-shadow: 0 0 40px rgba(0, 240, 255, 0.5);
-        }
-
-        .hero p {
-            font-size: 1.35rem;
-            color: var(--text-dim);
-            max-width: 680px;
-            margin: 0 auto 3rem;
-            animation: fadeInUp 0.8s ease 0.3s backwards;
-            font-weight: 400;
-        }
-
-        .hero-buttons {
-            display: flex;
-            gap: 1.5rem;
-            justify-content: center;
-            flex-wrap: wrap;
-            animation: fadeInUp 0.8s ease 0.5s backwards;
-        }
-
-        .btn {
-            padding: 1rem 2.6rem;
-            border-radius: 50px;
-            font-size: 0.95rem;
-            font-weight: 600;
-            text-decoration: none;
-            transition: all var(--transition);
-            display: inline-flex;
-            align-items: center;
-            gap: 0.6rem;
-            text-transform: uppercase;
-            letter-spacing: 1.5px;
-            position: relative;
-            overflow: hidden;
-            font-family: 'Rajdhani', sans-serif;
-        }
-
-        .btn-primary {
-            background: linear-gradient(135deg, var(--primary), var(--secondary));
-            color: #fff;
-            box-shadow: 0 0 35px rgba(0, 240, 255, 0.3);
-            border: none;
-        }
-
-        .btn-primary::after {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(135deg, var(--secondary), var(--accent));
-            opacity: 0;
-            transition: opacity var(--transition);
-            border-radius: 50px;
-        }
-
-        .btn-primary:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 0 60px rgba(0, 240, 255, 0.5);
-        }
-        .btn-primary:hover::after {
-            opacity: 1;
-        }
-
-        .btn-primary span {
-            position: relative;
-            z-index: 1;
-        }
-
-        .btn-secondary {
-            background: var(--glass);
-            color: #fff;
-            border: 1px solid var(--glass-border);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-        }
-
-        .btn-secondary:hover {
-            background: rgba(255, 255, 255, 0.08);
-            border-color: var(--primary);
-            box-shadow: 0 0 40px rgba(0, 240, 255, 0.2);
-            transform: translateY(-3px);
-        }
-
-        @keyframes fadeInUp {
-            from {
-                opacity: 0;
-                transform: translateY(40px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        /* ─── HERO PARTICLES ──────────── */
-        .hero-particles {
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-            z-index: 1;
-        }
-
-        .hero-particle {
-            position: absolute;
-            width: 3px;
-            height: 3px;
-            background: var(--primary);
-            border-radius: 50%;
-            animation: particleFloat linear infinite;
-            box-shadow: 0 0 10px var(--primary-glow);
-        }
-
-        @keyframes particleFloat {
-            0% {
-                transform: translateY(100vh) scale(0);
-                opacity: 0;
-            }
-            10% {
-                opacity: 1;
-            }
-            90% {
-                opacity: 1;
-            }
-            100% {
-                transform: translateY(-10vh) scale(1);
-                opacity: 0;
-            }
-        }
-
-        /* ─── STATS ──────────────── */
-        .stats {
-            display: flex;
-            justify-content: center;
-            gap: 5rem;
-            padding: 5rem 2rem;
-            flex-wrap: wrap;
-            position: relative;
-        }
-
-        .stat {
-            text-align: center;
-            position: relative;
-        }
-
-        .stat-number {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 3.8rem;
-            font-weight: 900;
-            background: linear-gradient(135deg, var(--primary), var(--secondary));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            filter: drop-shadow(0 0 25px rgba(0, 240, 255, 0.4));
-            transition: all var(--transition);
-        }
-
-        .stat:hover .stat-number {
-            filter: drop-shadow(0 0 45px rgba(123, 47, 255, 0.7));
-            transform: scale(1.08);
-        }
-
-        .stat-label {
-            color: var(--text-faint);
-            font-size: 0.85rem;
-            text-transform: uppercase;
-            letter-spacing: 3px;
-            margin-top: 0.6rem;
-            font-weight: 500;
-        }
-
-        /* ─── SECTION ──────────────── */
-        .section {
-            padding: 7rem 2rem;
-            position: relative;
-        }
-
-        .section-header {
-            text-align: center;
-            max-width: 720px;
-            margin: 0 auto 5rem;
-        }
-
-        .section-tag {
-            display: inline-block;
-            font-family: 'Orbitron', sans-serif;
-            font-size: 0.75rem;
-            color: var(--primary);
-            text-transform: uppercase;
-            letter-spacing: 4px;
-            margin-bottom: 1.2rem;
-            position: relative;
-            padding: 0.5rem 1.2rem;
-            border: 1px solid rgba(0, 240, 255, 0.2);
-            border-radius: 50px;
-            background: rgba(0, 240, 255, 0.04);
-        }
-
-        .section-header h2 {
-            font-family: 'Orbitron', sans-serif;
-            font-size: clamp(2.2rem, 5.5vw, 3.2rem);
-            font-weight: 700;
-            margin-bottom: 1rem;
-            letter-spacing: -0.01em;
-        }
-
-        .section-header p {
-            color: var(--text-dim);
-            font-size: 1.15rem;
-        }
-
-        /* ─── FEATURES GRID ──────────── */
-        .features-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-            gap: 2rem;
-            max-width: 1440px;
-            margin: 0 auto;
-        }
-
-        .feature-card {
-            background: linear-gradient(145deg, rgba(255, 255, 255, 0.015), rgba(255, 255, 255, 0.03));
-            border: 1px solid var(--glass-border);
-            border-radius: var(--radius-lg);
-            padding: 2.8rem 2.2rem;
-            transition: all var(--transition-slow);
-            position: relative;
-            overflow: hidden;
-            cursor: default;
-        }
-
-        .feature-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 2px;
-            background: linear-gradient(90deg, transparent, var(--primary), var(--secondary), var(--accent), transparent);
-            opacity: 0;
-            transition: opacity var(--transition-slow);
-        }
-
-        .feature-card::after {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background: radial-gradient(circle at 50% 0%, rgba(0, 240, 255, 0.06) 0%, transparent 60%);
-            opacity: 0;
-            transition: opacity var(--transition);
-        }
-
-        .feature-card:hover {
-            transform: translateY(-12px);
-            border-color: var(--glass-border-hover);
-            box-shadow: 0 30px 70px rgba(0, 240, 255, 0.08), 0 0 0 1px rgba(0, 240, 255, 0.1) inset;
-        }
-
-        .feature-card:hover::before,
-        .feature-card:hover::after {
-            opacity: 1;
-        }
-
-        .feature-icon {
-            width: 72px;
-            height: 72px;
-            border-radius: 18px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 2.2rem;
-            margin-bottom: 1.6rem;
-            background: linear-gradient(135deg, rgba(0, 240, 255, 0.08), rgba(123, 47, 255, 0.08));
-            border: 1px solid rgba(0, 240, 255, 0.15);
-            position: relative;
-            transition: all var(--transition);
-        }
-
-        .feature-card:hover .feature-icon {
-            border-color: rgba(0, 240, 255, 0.4);
-            box-shadow: 0 0 40px rgba(0, 240, 255, 0.2);
-            transform: scale(1.08);
-        }
-
-        .feature-card h3 {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 1.25rem;
-            font-weight: 600;
-            margin-bottom: 0.9rem;
-            letter-spacing: 0.5px;
-        }
-
-        .feature-card p {
-            color: var(--text-dim);
-            line-height: 1.75;
-            font-size: 1rem;
-        }
-
-        /* ─── MODELS ──────────────── */
-        .models-showcase {
-            max-width: 1200px;
-            margin: 0 auto;
-            text-align: center;
-        }
-
-        .model-badges {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 1rem;
-            justify-content: center;
-            margin-bottom: 3rem;
-        }
-
-        .model-badge {
-            background: var(--glass);
-            border: 1px solid var(--glass-border);
-            padding: 0.85rem 1.6rem;
-            border-radius: 50px;
-            display: flex;
-            align-items: center;
-            gap: 0.6rem;
-            transition: all var(--transition);
-            font-weight: 500;
-            letter-spacing: 0.5px;
-            cursor: default;
-        }
-
-        .model-badge .dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: var(--primary);
-            box-shadow: 0 0 10px var(--primary-glow);
-            transition: all var(--transition);
-        }
-
-        .model-badge:hover {
-            border-color: var(--primary);
-            transform: translateY(-4px);
-            box-shadow: 0 12px 40px rgba(0, 240, 255, 0.15);
-            background: rgba(0, 240, 255, 0.05);
-        }
-
-        .model-badge:hover .dot {
-            background: var(--accent);
-            box-shadow: 0 0 18px var(--accent-glow);
-        }
-
-        /* ─── DEMO CHAT ──────────────── */
-        .demo-container {
-            max-width: 900px;
-            margin: 0 auto;
-        }
-
-        .chat-box {
-            background: rgba(10, 5, 30, 0.7);
-            border: 1px solid var(--glass-border);
-            border-radius: var(--radius-xl);
-            overflow: hidden;
-            backdrop-filter: blur(30px);
-            -webkit-backdrop-filter: blur(30px);
-            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4), var(--shadow-glow-lg);
-            transition: all var(--transition);
-        }
-
-        .chat-box:hover {
-            border-color: var(--glass-border-hover);
-            box-shadow: 0 30px 100px rgba(0, 0, 0, 0.5), 0 0 100px rgba(123, 47, 255, 0.25);
-        }
-
-        .chat-header {
-            padding: 1.4rem 2.2rem;
-            background: rgba(0, 240, 255, 0.04);
-            border-bottom: 1px solid var(--glass-border);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-weight: 500;
-        }
-
-        .chat-status {
-            display: flex;
-            align-items: center;
-            gap: 0.6rem;
-            font-size: 0.9rem;
-            color: var(--success);
-        }
-
-        .chat-status .dot {
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            background: var(--success);
-            animation: softPulse 2s ease infinite;
-            box-shadow: 0 0 10px rgba(0, 255, 136, 0.6);
-        }
-
-        .chat-messages {
-            min-height: 420px;
-            max-height: 500px;
-            overflow-y: auto;
-            padding: 2.2rem;
-            display: flex;
-            flex-direction: column;
-            gap: 1.2rem;
-            scroll-behavior: smooth;
-        }
-
-        .chat-messages::-webkit-scrollbar {
-            width: 5px;
-        }
-        .chat-messages::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        .chat-messages::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 10px;
-        }
-
-        .message {
-            animation: fadeInUp 0.4s ease;
-        }
-
-        .message.bot {
-            display: flex;
-            gap: 1rem;
-            align-items: flex-start;
-        }
-
-        .message.bot .avatar {
-            width: 42px;
-            height: 42px;
-            border-radius: 14px;
-            background: linear-gradient(135deg, var(--secondary), var(--accent));
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.3rem;
-            flex-shrink: 0;
-            box-shadow: 0 0 20px rgba(123, 47, 255, 0.4);
-        }
-
-        .message.bot .content {
-            background: rgba(255, 255, 255, 0.04);
-            padding: 1.1rem 1.6rem;
-            border-radius: 4px 22px 22px 22px;
-            border: 1px solid var(--glass-border);
-            max-width: 78%;
-            line-height: 1.7;
-            color: var(--text-dim);
-        }
-
-        .message.user {
-            align-self: flex-end;
-            max-width: 78%;
-        }
-
-        .message.user .content {
-            background: linear-gradient(135deg, rgba(0, 240, 255, 0.18), rgba(123, 47, 255, 0.18));
-            padding: 1.1rem 1.6rem;
-            border-radius: 22px 4px 22px 22px;
-            border: 1px solid rgba(0, 240, 255, 0.2);
-            line-height: 1.7;
-        }
-
-        .chat-input-container {
-            padding: 1.4rem;
-            background: rgba(0, 0, 0, 0.3);
-            display: flex;
-            gap: 1rem;
-            border-top: 1px solid var(--glass-border);
-        }
-
-        .chat-input {
-            flex: 1;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid var(--glass-border);
-            border-radius: 50px;
-            padding: 1rem 1.6rem;
-            color: #fff;
-            font-size: 1rem;
-            outline: none;
-            transition: all var(--transition);
-            font-family: 'Rajdhani', sans-serif;
-            width: calc(100% - 52px);
-        }
-
-        .chat-input::placeholder {
-            color: var(--text-faint);
-        }
-
-        .chat-input:focus {
-            border-color: var(--primary);
-            box-shadow: 0 0 25px rgba(0, 240, 255, 0.15);
-            background: rgba(255, 255, 255, 0.06);
-        }
-
-        .chat-send {
-            width: 52px;
-            height: 52px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, var(--primary), var(--secondary));
-            border: none;
-            color: #fff;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all var(--transition);
-            flex-shrink: 0;
-            box-shadow: 0 0 25px rgba(0, 240, 255, 0.3);
-        }
-
-        .chat-send:hover {
-            transform: scale(1.12);
-            box-shadow: 0 0 45px rgba(0, 240, 255, 0.55);
-            background: linear-gradient(135deg, var(--secondary), var(--accent));
-        }
-
-        .chat-send:active {
-            transform: scale(0.94);
-        }
-
-        /* ─── ACCESSIBILITY ──────────── */
-        .accessibility-cards {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-            gap: 2rem;
-            max-width: 1200px;
-            margin: 0 auto;
-        }
-
-        .access-card {
-            background: linear-gradient(160deg, rgba(0, 240, 255, 0.03), rgba(123, 47, 255, 0.03));
-            border: 1px solid var(--glass-border);
-            border-radius: var(--radius-lg);
-            padding: 2.5rem 2rem;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            text-align: center;
-            transition: all var(--transition-slow);
-            position: relative;
-            overflow: hidden;
-        }
-
-        .access-card:hover {
-            transform: translateY(-8px);
-            border-color: var(--glass-border-hover);
-            box-shadow: 0 25px 60px rgba(0, 240, 255, 0.08);
-        }
-        .access-card:hover::after {
-            opacity: 1;
-        }
-
-        .access-icon {
-            width: 85px;
-            height: 85px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, rgba(0, 240, 255, 0.08), rgba(123, 47, 255, 0.08));
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 2.8rem;
-            margin-bottom: 1.6rem;
-            border: 1px solid rgba(0, 240, 255, 0.15);
-            transition: all var(--transition);
-        }
-
-        .access-card:hover .access-icon {
-            box-shadow: 0 0 50px rgba(0, 240, 255, 0.25);
-            border-color: rgba(0, 240, 255, 0.4);
-        }
-
-        .access-card h3 {
-            font-family: 'Orbitron', sans-serif;
-            margin-bottom: 0.8rem;
-            font-size: 1.2rem;
-            letter-spacing: 0.5px;
-        }
-
-        .access-card p {
-            color: var(--text-dim);
-            margin-bottom: 1.8rem;
-            line-height: 1.7;
-        }
-
-        .access-card .btn {
-            margin-top: auto;
-        }
-
-        /* ─── DOWNLOADS ──────────── */
-        .download-panel {
-            max-width: 1200px;
-            margin: 0 auto 1.5rem;
-        }
-
-        .download-recommended {
-            display: flex;
-            align-items: center;
-            gap: 1.5rem;
-            padding: 1.75rem 2rem;
-            background: linear-gradient(160deg, rgba(0, 240, 255, 0.06), rgba(123, 47, 255, 0.05));
-            border: 1px solid var(--glass-border);
-            border-radius: var(--radius-lg);
-        }
-
-        .download-rec-icon {
-            width: 64px;
-            height: 64px;
-            flex-shrink: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 2rem;
-            border-radius: 50%;
-            background: linear-gradient(135deg, rgba(0, 240, 255, 0.12), rgba(123, 47, 255, 0.12));
-            border: 1px solid rgba(0, 240, 255, 0.2);
-        }
-
-        .download-rec-copy {
-            flex: 1;
-            min-width: 0;
-        }
-
-        .download-kicker {
-            display: block;
-            margin-bottom: 0.35rem;
-            color: var(--primary);
-            font-size: 0.75rem;
-            font-weight: 700;
-            letter-spacing: 1.5px;
-            text-transform: uppercase;
-        }
-
-        .download-recommended h3 {
-            margin-bottom: 0.35rem;
-            font-family: 'Orbitron', sans-serif;
-            font-size: 1.25rem;
-        }
-
-        .download-recommended p {
-            color: var(--text-dim);
-            line-height: 1.6;
-        }
-
-        .download-meta {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
-            gap: 0.75rem;
-            padding: 0.9rem 0.25rem 0;
-            color: var(--text-faint);
-            font-size: 0.85rem;
-        }
-
-        .download-meta a {
-            color: var(--primary);
-            text-decoration: none;
-        }
-
-        .download-meta a:hover {
-            text-decoration: underline;
-        }
-
-        .download-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 1.5rem;
-            max-width: 1200px;
-            margin: 0 auto;
-        }
-
-        .download-card {
-            display: flex;
-            flex-direction: column;
-            gap: 0.7rem;
-            padding: 1.75rem;
-            background: linear-gradient(160deg, rgba(0, 240, 255, 0.03), rgba(123, 47, 255, 0.03));
-            border: 1px solid var(--glass-border);
-            border-radius: var(--radius-lg);
-            transition: all var(--transition);
-        }
-
-        .download-card:hover {
-            transform: translateY(-5px);
-            border-color: var(--glass-border-hover);
-            box-shadow: 0 25px 60px rgba(0, 240, 255, 0.08);
-        }
-
-        .download-os-icon {
-            font-size: 2rem;
-            line-height: 1;
-        }
-
-        .download-card h3 {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 1.1rem;
-        }
-
-        .download-card p {
-            color: var(--text-dim);
-            line-height: 1.6;
-            flex: 1;
-        }
-
-        .download-links {
-            display: flex;
-            flex-direction: column;
-            gap: 0.6rem;
-            margin-top: 0.4rem;
-        }
-
-        .download-link {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.45rem;
-            padding: 0.7rem 1rem;
-            border-radius: 999px;
-            border: 1px solid var(--glass-border-hover);
-            color: var(--text);
-            font-size: 0.85rem;
-            font-weight: 700;
-            text-decoration: none;
-            transition: all var(--transition);
-        }
-
-        .download-link:hover {
-            border-color: var(--primary);
-            color: var(--primary);
-        }
-
-        .download-link.primary {
-            background: linear-gradient(135deg, var(--primary), var(--secondary));
-            border-color: transparent;
-            color: #fff;
-            box-shadow: 0 0 25px rgba(0, 240, 255, 0.2);
-        }
-
-        .download-link.primary:hover {
-            color: #fff;
-            transform: translateY(-2px);
-            box-shadow: 0 0 40px rgba(0, 240, 255, 0.4);
-        }
-
-        .download-link small {
-            font-weight: 400;
-            opacity: 0.8;
-        }
-
-        .download-recommended .download-link {
-            flex-shrink: 0;
-        }
-
-        /* ─── CTA ──────────────── */
-        .cta-section {
-            padding: 8rem 2rem;
-            text-align: center;
-            position: relative;
-        }
-
-        .cta-box {
-            max-width: 920px;
-            margin: 0 auto;
-            background: linear-gradient(160deg, rgba(123, 47, 255, 0.15), rgba(0, 240, 255, 0.06));
-            border: 1px solid rgba(123, 47, 255, 0.25);
-            border-radius: var(--radius-xl);
-            padding: 4.5rem 3rem;
-            position: relative;
-            overflow: hidden;
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-        }
-
-        .cta-box::before {
-            content: '';
-            position: absolute;
-            top: -50%;
-            left: -50%;
-            width: 200%;
-            height: 200%;
-            background: radial-gradient(circle, rgba(0, 240, 255, 0.08) 0%, transparent 50%);
-            animation: rotateCta 25s linear infinite;
-        }
-
-        @keyframes rotateCta {
-            from {
-                transform: rotate(0deg);
-            }
-            to {
-                transform: rotate(360deg);
-            }
-        }
-
-        .cta-box h2 {
-            font-family: 'Orbitron', sans-serif;
-            font-size: clamp(1.9rem, 4.5vw, 2.6rem);
-            margin-bottom: 1rem;
-            position: relative;
-            letter-spacing: -0.01em;
-        }
-
-        .cta-box p {
-            color: var(--text-dim);
-            font-size: 1.2rem;
-            margin-bottom: 2.5rem;
-            position: relative;
-        }
-
-        .cta-buttons {
-            display: flex;
-            gap: 1.2rem;
-            justify-content: center;
-            flex-wrap: wrap;
-            position: relative;
-        }
-
-        /* ─── FOOTER ──────────────── */
-        footer {
-            padding: 4rem 2rem 2.5rem;
-            border-top: 1px solid var(--glass-border);
-            text-align: center;
-            background: rgba(3, 0, 20, 0.6);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-        }
-
-        .footer-content {
-            max-width: 1200px;
-            margin: 0 auto;
-        }
-
-        .footer-links {
-            display: flex;
-            justify-content: center;
-            gap: 2.5rem;
-            flex-wrap: wrap;
-            margin-bottom: 2rem;
-        }
-
-        .footer-links a {
-            color: var(--text-dim);
-            text-decoration: none;
-            transition: all var(--transition);
-            font-weight: 500;
-            letter-spacing: 0.5px;
-        }
-
-        .footer-links a:hover {
-            color: var(--primary);
-            text-shadow: 0 0 20px var(--primary-glow);
-        }
-
-        .footer-copy {
-            color: var(--text-faint);
-            font-size: 0.9rem;
-        }
-
-        /* ─── REVEAL ON SCROLL ──────── */
-        .reveal {
-            opacity: 0;
-            transform: translateY(50px);
-            transition: all 0.9s cubic-bezier(0.22, 0.61, 0.36, 1);
-        }
-
-        .reveal.visible {
-            opacity: 1;
-            transform: translateY(0);
-        }
-
-        .reveal-delay-1 {
-            transition-delay: 0.1s;
-        }
-        .reveal-delay-2 {
-            transition-delay: 0.2s;
-        }
-        .reveal-delay-3 {
-            transition-delay: 0.3s;
-        }
-        .reveal-delay-4 {
-            transition-delay: 0.4s;
-        }
-        .reveal-delay-5 {
-            transition-delay: 0.5s;
-        }
-        .reveal-delay-6 {
-            transition-delay: 0.6s;
-        }
-
-        /* ─── GLOW LINE DIVIDER ─────── */
-        .glow-divider {
-            width: 120px;
-            height: 3px;
-            margin: 0 auto 3rem;
-            border-radius: 3px;
-            background: linear-gradient(90deg, transparent, var(--primary), var(--secondary), transparent);
-            box-shadow: 0 0 20px var(--primary-glow);
-        }
-
-        /* ─── RESPONSIVE ──────────────── */
-        @media (max-width: 1024px) {
-            .nav-links {
-                gap: 1.5rem;
-            }
-            .nav-links a {
-                font-size: 0.8rem;
-                letter-spacing: 1px;
-            }
-            .stats {
-                gap: 3rem;
-            }
-            .stat-number {
-                font-size: 3rem;
-            }
-            .features-grid {
-                grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-                gap: 1.5rem;
-            }
-        }
-
-        @media (max-width: 768px) {
-            nav {
-                padding: 1rem 1.5rem;
-            }
-            .nav-links {
-                position: fixed;
-                top: 0;
-                right: -100%;
-                width: 75%;
-                max-width: 320px;
-                height: 100vh;
-                flex-direction: column;
-                background: rgba(3, 0, 20, 0.97);
-                backdrop-filter: blur(40px);
-                -webkit-backdrop-filter: blur(40px);
-                padding: 6rem 2rem 2rem;
-                gap: 1.8rem;
-                transition: right var(--transition);
-                border-left: 1px solid var(--glass-border);
-                z-index: 999;
-            }
-            .nav-links.active {
-                right: 0;
-            }
-            .nav-links a {
-                font-size: 1rem;
-            }
-            .menu-toggle {
-                display: flex;
-            }
-            .hero {
-                padding: 6rem 1.5rem 3rem;
-            }
-            .hero h1 {
-                font-size: clamp(2rem, 7vw, 3rem);
-            }
-            .hero p {
-                font-size: 1.1rem;
-            }
-            .stats {
-                gap: 2rem;
-                padding: 3rem 1.5rem;
-            }
-            .stat-number {
-                font-size: 2.4rem;
-            }
-            .section {
-                padding: 4rem 1.5rem;
-            }
-            .feature-card {
-                padding: 2rem 1.6rem;
-            }
-            .download-recommended {
-                flex-direction: column;
-                align-items: flex-start;
-            }
-            .download-recommended .download-link {
-                width: 100%;
-            }
-            .cta-box {
-                padding: 3rem 1.8rem;
-            }
-            .chat-messages {
-                min-height: 300px;
-                max-height: 350px;
-                padding: 1.5rem;
-            }
-            .footer-links {
-                gap: 1.5rem;
-            }
-        }
-
-        @media (max-width: 480px) {
-            .hero-buttons {
-                flex-direction: column;
-                align-items: center;
-                gap: 1rem;
-            }
-            .btn {
-                width: 100%;
-                justify-content: center;
-                padding: 0.9rem 1.8rem;
-            }
-            .stats {
-                gap: 1.5rem;
-            }
-            .stat-number {
-                font-size: 2rem;
-            }
-            .stat-label {
-                font-size: 0.7rem;
-                letter-spacing: 2px;
-            }
-            .section-header h2 {
-                font-size: 1.6rem;
-            }
-            .cta-buttons {
-                flex-direction: column;
-                align-items: center;
-            }
-        }
-    </style>
-
-    <style id="api-console-theme">
-        :root {
-            --primary: #c4f06c;
-            --primary-glow: rgba(196, 240, 108, 0.3);
-            --secondary: #ff816d;
-            --accent: #ff816d;
-            --success: #c4f06c;
-            --dark: #101411;
-            --dark-2: #171d18;
-            --glass: rgba(23, 29, 24, 0.88);
-            --glass-2: rgba(23, 29, 24, 0.95);
-            --glass-border: #344138;
-            --glass-border-hover: #c4f06c;
-            --text: #f5f4ed;
-            --text-dim: #a7afa4;
-            --text-faint: #788278;
-            --radius-sm: 0;
-            --radius: 0;
-            --radius-lg: 0;
-            --radius-xl: 0;
-            --transition: 0.2s ease;
-            --transition-slow: 0.35s ease;
-        }
-
-        body { background: var(--dark); color: var(--text); font-family: Georgia, serif; }
-        body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -4; opacity: .2; background-image: linear-gradient(#344138 1px, transparent 1px), linear-gradient(90deg, #344138 1px, transparent 1px); background-size: 42px 42px; mask-image: linear-gradient(#000, transparent 72%); }
-        .cursor-glow, .orb { display: none; }
-        .bg-grid { opacity: 0; }
-        nav { padding: 28px max(20px, calc((100% - 1120px) / 2)); background: rgba(16, 20, 17, .94); border-bottom: 1px solid var(--glass-border); backdrop-filter: none; }
-        nav.scrolled { padding: 18px max(20px, calc((100% - 1120px) / 2)); background: rgba(16, 20, 17, .98); box-shadow: none; }
-        .logo { color: var(--text); background: none; -webkit-text-fill-color: currentColor; filter: none; font: 700 18px/1 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: -.04em; }
-        .logo span { color: var(--primary); -webkit-text-fill-color: currentColor; filter: none; }
-        .nav-links { gap: 10px; }
-        .nav-links a { color: var(--text-dim); font: 13px ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: 0; text-transform: none; padding: 8px 10px; }
-        .nav-links a::after { height: 1px; background: var(--primary); box-shadow: none; border-radius: 0; }
-        .nav-links a:hover { color: var(--primary); text-shadow: none; }
-        .nav-cta, .nav-cta:hover { color: var(--dark) !important; background: var(--primary); padding: 10px 14px; border-radius: 0; box-shadow: none; transform: none; }
-        .nav-cta::before { display: none; }
-        .hero { min-height: 760px; justify-content: flex-start; padding: 190px max(20px, calc((100% - 1120px) / 2)) 90px; }
-        .hero-content { max-width: 780px; text-align: left; }
-        .hero-badge { color: var(--secondary); background: transparent; border: 0; border-left: 2px solid var(--primary); padding: 0 0 0 14px; border-radius: 0; font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; box-shadow: none; }
-        .hero-badge .dot { width: 7px; height: 7px; background: var(--primary); box-shadow: none; }
-        .hero h1 { margin: 20px 0; font: 400 clamp(54px, 8vw, 94px)/.94 Georgia, serif; letter-spacing: -.065em; }
-        .hero h1 .gradient-text { color: var(--text); background: none; -webkit-text-fill-color: currentColor; filter: none; animation: none; }
-        .hero .subtitle-glow { color: var(--primary); text-shadow: none; }
-        .hero p { max-width: 590px; margin: 0 0 30px; color: var(--text-dim); font-size: 20px; }
-        .hero-buttons { justify-content: flex-start; gap: 12px; }
-        .btn { border-radius: 0; font: 700 13px ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: 0; text-transform: none; padding: 11px 16px; }
-        .btn-primary { color: var(--dark); background: var(--primary); box-shadow: none; }
-        .btn-primary::after { display: none; }
-        .btn-primary:hover { color: var(--dark); background: #d8f791; box-shadow: none; transform: translateY(-2px); }
-        .btn-secondary { color: var(--primary); background: transparent; border: 1px solid var(--primary); backdrop-filter: none; }
-        .btn-secondary:hover { color: var(--dark); background: var(--primary); border-color: var(--primary); box-shadow: none; transform: translateY(-2px); }
-        .hero-particle { background: var(--primary); box-shadow: none; }
-        .stats { justify-content: flex-start; gap: 0; max-width: 1120px; margin: auto; padding: 0 20px 92px; }
-        .stat { text-align: left; min-width: 170px; padding-right: 36px; margin-right: 36px; border-right: 1px solid var(--glass-border); }
-        .stat:last-child { border-right: 0; }
-        .stat-number { color: var(--primary); background: none; -webkit-text-fill-color: currentColor; filter: none; font: 400 38px/1 Georgia, serif; }
-        .stat-label { margin-top: 8px; color: var(--text-faint); font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: 0; }
-        .section { max-width: 1160px; margin: auto; padding: 28px 20px 92px; }
-        .section-header { max-width: none; margin: 0 0 24px; text-align: left; border-bottom: 1px solid var(--glass-border); padding-bottom: 14px; }
-        .section-tag { color: var(--secondary); border: 0; padding: 0; margin-bottom: 10px; border-radius: 0; background: none; font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .08em; }
-        .section-header h2 { font: 400 28px/1.2 Georgia, serif; letter-spacing: -.04em; margin-bottom: 8px; }
-        .section-header p { max-width: 600px; color: var(--text-dim); font-size: 17px; }
-        .glow-divider { display: none; }
-        .features-grid, .accessibility-cards { grid-template-columns: repeat(3, 1fr); gap: 14px; max-width: none; }
-        .feature-card, .access-card { background: var(--glass); border: 1px solid var(--glass-border); border-radius: 0; padding: 23px; box-shadow: none; }
-        .feature-card::before, .feature-card::after { display: none; }
-        .feature-card:hover, .access-card:hover { transform: none; border-color: var(--primary); box-shadow: none; }
-        .feature-icon, .access-icon { width: auto; height: auto; justify-content: flex-start; margin-bottom: 18px; border: 0; border-radius: 0; background: none; font-size: 25px; }
-        .feature-card:hover .feature-icon, .access-card:hover .access-icon { border: 0; box-shadow: none; transform: none; }
-        .feature-card h3, .access-card h3 { color: var(--text); font: 400 21px/1.2 Georgia, serif; letter-spacing: 0; }
-        .feature-card p, .access-card p { color: var(--text-dim); line-height: 1.55; }
-        .model-badges { justify-content: flex-start; gap: 10px; margin: 0; }
-        .model-badge { color: var(--text); background: var(--glass); border: 1px solid var(--glass-border); border-radius: 0; padding: 11px 14px; font: 13px ui-monospace, SFMono-Regular, Consolas, monospace; }
-        .model-badge:hover { border-color: var(--primary); background: var(--glass); transform: none; box-shadow: none; }
-        .model-badge .dot { width: 6px; height: 6px; background: var(--primary); box-shadow: none; }
-        .chat-box { background: var(--glass); border: 1px solid var(--glass-border); border-radius: 0; box-shadow: none; backdrop-filter: none; }
-        .chat-box:hover { border-color: var(--glass-border); box-shadow: none; }
-        .chat-header { background: rgba(196, 240, 108, .04); border-bottom: 1px solid var(--glass-border); }
-        .message.bot .avatar { background: var(--primary); border-radius: 0; box-shadow: none; }
-        .message.bot .content { background: rgba(255,255,255,.04); border: 1px solid var(--glass-border); border-radius: 0; }
-        .message.user .content { background: rgba(196,240,108,.12); border: 1px solid rgba(196,240,108,.3); border-radius: 0; }
-        .chat-input-container { background: #0b0e0c; border-top: 1px solid var(--glass-border); }
-        .chat-input { background: transparent; border: 1px solid var(--glass-border); border-radius: 0; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
-        .chat-input:focus { border-color: var(--primary); box-shadow: none; }
-        .chat-send { width: 52px; height: 52px; border-radius: 0; background: var(--primary); color: var(--dark); box-shadow: none; }
-        .chat-send:hover { background: #d8f791; box-shadow: none; transform: none; }
-        .cta-section { padding: 28px 20px 92px; }
-        .cta-box { max-width: 1120px; padding: 42px 30px; background: var(--glass); border: 1px solid var(--glass-border); border-radius: 0; box-shadow: none; backdrop-filter: none; }
-        .cta-box::before { display: none; }
-        .cta-box h2 { font: 400 clamp(28px, 5vw, 44px)/1.1 Georgia, serif; }
-        footer { padding: 28px 20px 42px; background: var(--dark); border-top: 1px solid var(--glass-border); backdrop-filter: none; }
-        .footer-links a { color: var(--text-dim); font: 13px ui-monospace, SFMono-Regular, Consolas, monospace; }
-        .footer-links a:hover { color: var(--primary); text-shadow: none; }
-        .download-panel, .download-grid { max-width: none; }
-        .download-recommended, .download-card { background: var(--glass); border: 1px solid var(--glass-border); border-radius: 0; box-shadow: none; }
-        .download-recommended { padding: 24px; }
-        .download-card:hover { transform: none; border-color: var(--primary); box-shadow: none; }
-        .download-rec-icon { width: 46px; height: 46px; border: 0; border-radius: 0; background: var(--primary); color: var(--dark); font-size: 22px; }
-        .download-kicker { color: var(--secondary); font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .08em; }
-        .download-recommended h3, .download-card h3 { color: var(--text); font: 400 21px/1.2 Georgia, serif; letter-spacing: 0; }
-        .download-recommended p, .download-card p { color: var(--text-dim); line-height: 1.55; }
-        .download-os-icon { font-size: 23px; }
-        .download-link { border-radius: 0; color: var(--primary); border: 1px solid var(--primary); font: 700 12px ui-monospace, SFMono-Regular, Consolas, monospace; }
-        .download-link:hover { color: var(--dark); background: var(--primary); }
-        .download-link.primary { color: var(--dark); background: var(--primary); border-color: var(--primary); box-shadow: none; }
-        .download-link.primary:hover { color: var(--dark); background: #d8f791; box-shadow: none; transform: none; }
-        .download-meta { color: var(--text-faint); font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; }
-        .download-meta a { color: var(--primary); }
-        @media (max-width: 768px) { nav, nav.scrolled { padding: 18px 14px; } .hero { min-height: auto; padding: 150px 20px 70px; } .stats { padding: 0 20px 60px; } .stat { min-width: 50%; margin: 0 0 24px; padding-right: 16px; } .features-grid, .accessibility-cards, .download-grid { grid-template-columns: 1fr; } }
-    </style>
-
-    <script async src="/dist/js/framework.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/markdown-it@13.0.1/dist/markdown-it.min.js" async></script>
-
-    <script type="application/ld+json">
-        {
-            "@context": "https://schema.org",
-            "@graph": [
-                {
-                    "@type": "WebSite",
-                    "@id": "https://g4f.dev/#website",
-                    "url": "https://g4f.dev/",
-                    "name": "GPT4Free",
-                    "publisher": {
-                        "@type": "Organization",
-                        "name": "GPT4Free"
-                    }
-                },
-                {
-                    "@type": "WebPage",
-                    "@id": "https://g4f.dev/#webpage",
-                    "url": "https://g4f.dev/",
-                    "name": "GPT4Free - Free Access to AI Power",
-                    "isPartOf": {
-                        "@id": "https://g4f.dev/#website"
-                    },
-                    "inLanguage": "en",
-                    "primaryImageOfPage": {
-                        "@type": "ImageObject",
-                        "url": "https://g4f.dev/dist/img/g4f.svg"
-                    }
-                }
-            ]
-        }
-    </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GPT4Free — the open gateway to frontier AI</title>
+  <meta name="description" content="GPT4Free routes requests across dozens of AI providers behind one OpenAI-compatible API. Use the free web chat, the Python and JavaScript clients, or self-host it.">
+  <link rel="canonical" href="https://g4f.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="GPT4Free">
+  <meta property="og:title" content="GPT4Free — the open gateway to frontier AI">
+  <meta property="og:description" content="GPT4Free routes requests across dozens of AI providers behind one OpenAI-compatible API. Use the free web chat, the Python and JavaScript clients, or self-host it.">
+  <meta property="og:url" content="https://g4f.dev/">
+  <meta property="og:image" content="https://g4f.dev/dist/img/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="GPT4Free — the open gateway to frontier AI">
+  <meta name="twitter:description" content="GPT4Free routes requests across dozens of AI providers behind one OpenAI-compatible API. Use the free web chat, the Python and JavaScript clients, or self-host it.">
+  <meta name="twitter:image" content="https://g4f.dev/dist/img/og-image.png">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
+  <link rel="icon" href="/dist/img/g4f-32x32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/dist/img/g4f-180x180.png">
+  <link rel="manifest" href="/dist/img/site.webmanifest">
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/dist/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/site.css">
+  <script>try{var t=localStorage.getItem("g4f-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+  <script src="/dist/js/site.js" defer></script>
+  <script src="/dist/js/framework.js" defer></script>
+<style>
+.hero { position: relative; padding-block: clamp(56px, 8vw, 104px) clamp(56px, 7vw, 88px); overflow: hidden; }
+.hero::before { content: ""; position: absolute; inset: 0 0 auto; height: 620px; pointer-events: none; z-index: -1;
+  background-image: radial-gradient(circle at 1px 1px, var(--line-strong) 1px, transparent 0); background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 30%, transparent 75%); mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 30%, transparent 75%); }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 64px); align-items: center; }
+.hero-copy { display: grid; gap: 24px; justify-items: start; }
+.hero-kicker { display: inline-flex; align-items: center; gap: 10px; padding: 4px 12px 4px 4px; border: 1px solid var(--line); border-radius: 999px; color: var(--text-2); font-size: 13px; transition: border-color .15s, color .15s; }
+.hero-kicker:hover { border-color: var(--line-strong); color: var(--text); }
+.hero-kicker svg { width: 13px; height: 13px; }
+.hero .display { max-width: 14ch; }
+.hero-actions { margin-top: 4px; }
+.install { display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 6px 0 14px; border: 1px dashed var(--line-strong); border-radius: var(--radius); font: 13.5px/1 var(--font-mono); color: var(--text-2); }
+.install code { font-size: inherit; color: var(--text); }
+.install-prompt { color: var(--text-3); user-select: none; }
+.install .copy-btn { border-color: transparent; color: var(--text-3); }
+.install .copy-btn:hover { color: var(--text); border-color: transparent; }
+.console { box-shadow: var(--shadow-lg); }
+.console .code-bar { overflow-x: auto; scrollbar-width: none; }
+.console .code-tab { white-space: nowrap; flex-shrink: 0; }
+.console-pane { min-height: 320px; display: flex; flex-direction: column; }
+.console-pane pre { flex: 1; color: #e6e6e9; }
+.live-output { flex: 1; padding: 20px; max-height: 360px; overflow-y: auto; font-size: 14.5px; line-height: 1.65; color: #d4d4d8; }
+.live-hint { color: #8b8b94; font-size: 14px; }
+.live-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.chip { height: 30px; padding: 0 12px; border: 1px solid rgba(255,255,255,.1); border-radius: 999px; background: transparent; color: #c4c4cc; font-size: 13px; transition: border-color .15s, color .15s, background-color .15s; }
+.chip:hover { border-color: rgba(255,255,255,.22); color: #fff; background: rgba(255,255,255,.03); }
+.live-turn + .live-turn { margin-top: 18px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.06); }
+.live-q { color: #fff; font-weight: 550; margin-bottom: 8px; }
+.live-q::before { content: "\203A  "; color: var(--accent); font-family: var(--font-mono); }
+.live-a { white-space: pre-wrap; overflow-wrap: anywhere; }
+.live-a.is-streaming::after { content: ""; display: inline-block; width: .55em; height: 1.05em; margin-left: 2px; vertical-align: -0.15em; background: var(--accent); animation: caret 1s steps(2) infinite; }
+.live-a.is-error { color: #f2a0a3; }
+@keyframes caret { 50% { opacity: 0; } }
+.live-form { display: flex; align-items: center; gap: 10px; margin: 0 12px; padding: 8px 8px 8px 14px; border: 1px solid rgba(255,255,255,.1); border-radius: 10px; background: rgba(255,255,255,.02); transition: border-color .15s; }
+.live-form:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.live-caret { color: var(--accent); font: 600 16px/1 var(--font-mono); }
+.live-form input { flex: 1; min-width: 0; height: 32px; border: 0; background: transparent; color: #f4f4f5; font-size: 14.5px; outline: none; }
+.live-form input::placeholder { color: #6e6e78; }
+.live-form kbd { border: 0; background: rgba(0,0,0,.18); color: inherit; padding: 0 4px; min-width: 0; font-size: 11px; }
+.live-status { display: flex; align-items: center; gap: 8px; padding: 12px 20px 14px; color: #6e6e78; font-size: 12px; }
+.live-dot { width: 6px; height: 6px; border-radius: 50%; background: #4b4b53; }
+.live-status.is-busy .live-dot { background: var(--accent); animation: caret 1s steps(2) infinite; }
+.live-status.is-done .live-dot { background: var(--ok); }
+.live-status.is-error .live-dot { background: var(--danger); }
+.provider-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.provider-grid li { display: grid; gap: 4px; padding: 20px 22px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.provider-name { font-weight: 600; font-size: 15px; letter-spacing: -.01em; }
+.provider-note { color: var(--text-3); font: 12.5px/1.4 var(--font-mono); }
+.providers-foot { margin-top: 24px; }
+.cell code { font-size: 12.5px; padding: 1px 5px; border-radius: 4px; background: var(--surface-2); color: var(--text); }
+.showcase-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(32px, 5vw, 72px); align-items: center; }
+.showcase-copy { display: grid; gap: 20px; justify-items: start; }
+.spec-list { margin: 8px 0; display: grid; width: 100%; border-top: 1px solid var(--line); }
+.spec-list div { display: grid; grid-template-columns: 96px 1fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+.spec-list dt { color: var(--text-3); font: 12.5px/1.7 var(--font-mono); }
+.spec-list dd { margin: 0; color: var(--text-2); }
+.showcase-shot { margin: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--bg-raised); box-shadow: var(--shadow-lg); aspect-ratio: 16 / 10; }
+.showcase-shot img { width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+.download-rec { display: grid; grid-template-columns: auto 1fr auto; gap: 20px; align-items: center; padding: 22px 24px; margin-bottom: 16px; }
+.download-rec-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; background: var(--accent); color: var(--on-accent); }
+.download-rec-icon svg { width: 20px; height: 20px; }
+.download-rec-copy { display: grid; gap: 6px; }
+.download-grid .cell { padding: 24px; }
+.download-meta { margin-top: 16px; color: var(--text-3); font-size: 12.5px; }
+.oss-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: end; }
+.oss-grid .eyebrow { margin-bottom: 14px; }
+.oss-copy { display: grid; gap: 20px; }
+.gh-stars { color: var(--text-3); font-size: 12.5px; padding-left: 8px; margin-left: 2px; border-left: 1px solid var(--line-strong); }
+@media (max-width: 960px) {
+  .hero .wrap, .showcase-grid, .oss-grid { grid-template-columns: minmax(0, 1fr); }
+  .provider-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .download-rec { grid-template-columns: auto 1fr; }
+  .download-rec .btn { grid-column: 1 / -1; }
+  .console-pane { min-height: 300px; }
+  .install { max-width: 100%; }
+}
+</style>
+<script src="/dist/js/landing.js" type="module"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"GPT4Free","url":"https://g4f.dev/","publisher":{"@type":"Organization","name":"GPT4Free","logo":"https://g4f.dev/dist/img/g4f-512x512.png"}}</script>
 </head>
 <body class="translate">
-
-    <!-- Cursor Glow -->
-    <div class="cursor-glow" id="cursorGlow"></div>
-
-    <!-- Starfield -->
-    <canvas id="starfield"></canvas>
-
-    <!-- Background Grid -->
-    <div class="bg-grid"></div>
-
-    <!-- Floating Orbs -->
-    <div class="orb orb-1"></div>
-    <div class="orb orb-2"></div>
-    <div class="orb orb-3"></div>
-
-    <!-- Navigation -->
-    <nav id="navbar">
-        <div class="logo">G4<span>F</span></div>
-        <div class="nav-links" id="navLinks">
-            <a href="#features">Features</a>
-            <a href="#models">Models</a>
-            <a href="#downloads">Download</a>
-            <a href="#accessibility">Accessibility</a>
-            <a href="#demo">Demo</a>
-            <a href="/playground/">Playground</a>
-            <a href="/docs/">Docs</a>
-            <a href="/chat/" class="nav-cta"><span>Get Started</span></a>
-        </div>
-        <div class="menu-toggle" id="menuToggle">
-            <span></span>
-            <span></span>
-            <span></span>
-        </div>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="GPT4Free home"><img src="/dist/img/g4f.svg" alt="" width="24" height="24"><span>GPT4Free</span></a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="/chat/">Chat</a>
+      <a href="/docs/">Docs</a>
+      <a href="/docs/ready_to_use.html">API</a>
+      <a href="/home.html">Tools</a>
+      <a href="/apps/">Apps</a>
+      <a href="/community.html">Community</a>
     </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener" aria-label="GPT4Free on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg></a>
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme"><svg class="i-moon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M15 10.6A6.3 6.3 0 0 1 7.4 3a6.3 6.3 0 1 0 7.6 7.6Z"/></svg><svg class="i-sun" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M9 1.8v1.6M9 14.6v1.6M1.8 9h1.6M14.6 9h1.6M3.9 3.9 5 5M13 13l1.1 1.1M3.9 14.1 5 13M13 5l1.1-1.1"/></svg></button>
+      <a class="btn btn-ghost btn-sm" href="/members.html">Sign in</a>
+      <a class="btn btn-primary btn-sm" href="/chat/">Open chat</a>
+      <button class="icon-btn menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg></button>
+    </div>
+  </div>
+</header>
+<main id="main">
+<section class="hero">
+  <div class="wrap">
+    <div class="hero-copy">
+      <a class="hero-kicker" href="#download"><span class="tag tag-accent">Download</span><span>Desktop and Android builds are out</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+      <h1 class="display">Open access<br>to frontier AI.</h1>
+      <p class="lede">GPT4Free routes your requests across dozens of providers behind a single OpenAI-compatible API. Use it in the browser, from Python or JavaScript, or run the whole stack on your own machine.</p>
+      <div class="hero-actions cluster">
+        <a class="btn btn-primary btn-lg" href="/chat/">Open chat <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+        <a class="btn btn-lg" href="/docs/">Read the docs</a>
+      </div>
+      <div class="install" data-copy-scope>
+        <span class="install-prompt" aria-hidden="true">$</span><code>pip install -U g4f</code>
+        <button class="copy-btn" type="button" data-copy="pip install -U g4f" aria-label="Copy install command"><svg class="i-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg></button>
+      </div>
+    </div>
 
-    <!-- Hero Section -->
-    <section class="hero" id="hero">
-        <div class="hero-particles" id="heroParticles"></div>
-        <div class="hero-content">
-            <div class="hero-badge reveal">
-                <span class="dot"></span>
-                Now Free & Unlimited
-            </div>
-            <h1 class="reveal reveal-delay-1">
-                <span class="gradient-text">Next Generation</span><br>
-                <span class="subtitle-glow">AI Access</span>
-            </h1>
-            <p class="reveal reveal-delay-2">Experience the most powerful AI models without barriers. Open-source, unrestricted, and built for everyone.</p>
-            <div class="hero-buttons reveal reveal-delay-3">
-                <a href="/chat/" class="btn btn-primary">
-                    <span>🚀</span><span>Start Chatting Free</span>
-                </a>
-                <a href="/playground/" class="btn btn-secondary">
-                    <span>🎮</span><span>Playground</span>
-                </a>
-                <a href="/docs/" class="btn btn-secondary">
-                    <span>📚</span><span>View Documentation</span>
-                </a>
-            </div>
-            <social-links placement="top" aria-label="G4F social media"></social-links>
+    <div class="console code-window" data-copy-scope>
+      <div class="code-bar" role="tablist" aria-label="Examples" data-tabs>
+        <button class="code-tab" role="tab" id="tab-live" aria-controls="pane-live" aria-selected="true">Live</button>
+        <button class="code-tab" role="tab" id="tab-py" aria-controls="pane-py" aria-selected="false" tabindex="-1">Python</button>
+        <button class="code-tab" role="tab" id="tab-js" aria-controls="pane-js" aria-selected="false" tabindex="-1">JavaScript</button>
+        <button class="code-tab" role="tab" id="tab-curl" aria-controls="pane-curl" aria-selected="false" tabindex="-1">cURL</button>
+        <button class="code-tab" role="tab" id="tab-openai" aria-controls="pane-openai" aria-selected="false" tabindex="-1">OpenAI SDK</button>
+        <button class="copy-btn" type="button" data-copy aria-label="Copy code"><svg class="i-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg><span data-copy-label>Copy</span></button>
+      </div>
+      <div class="console-pane" id="pane-live" role="tabpanel" aria-labelledby="tab-live">
+        <div class="live-output" id="live-output" aria-live="polite">
+          <p class="live-hint">Send a prompt to a free model. The response streams straight from <span class="mono">g4f.space</span> into this page.</p>
+          <div class="live-chips">
+            <button type="button" class="chip" data-prompt="Write a haiku about network latency.">Haiku about latency</button>
+            <button type="button" class="chip" data-prompt="Explain CORS to a junior developer in three sentences.">Explain CORS</button>
+            <button type="button" class="chip" data-prompt="Write a regular expression that matches ISO 8601 dates and explain it briefly.">ISO date regex</button>
+          </div>
         </div>
-    </section>
+        <form class="live-form" id="live-form" autocomplete="off">
+          <label class="sr-only" for="live-input">Prompt</label>
+          <span class="live-caret" aria-hidden="true">&rsaquo;</span>
+          <input id="live-input" name="prompt" type="text" maxlength="2000" placeholder="Ask anything" required>
+          <button class="btn btn-primary btn-sm" type="submit" id="live-submit">Run</button>
+        </form>
+        <div class="live-status mono" id="live-status"><span class="live-dot" aria-hidden="true"></span><span id="live-status-text">Ready</span></div>
+      </div>
+      <div class="console-pane" id="pane-py" role="tabpanel" aria-labelledby="tab-py" hidden><pre><code><span class="tok-k">from</span> g4f.client <span class="tok-k">import</span> Client
 
-    <!-- Stats -->
-    <section class="stats">
-        <div class="stat reveal reveal-delay-1">
-            <div class="stat-number" data-target="50">50M+</div>
-            <div class="stat-label">API Requests</div>
-        </div>
-        <div class="stat reveal reveal-delay-2">
-            <div class="stat-number" data-target="100">100+</div>
-            <div class="stat-label">AI Models</div>
-        </div>
-        <div class="stat reveal reveal-delay-3">
-            <div class="stat-number">100%</div>
-            <div class="stat-label">Free Access</div>
-        </div>
-        <div class="stat reveal reveal-delay-4">
-            <div class="stat-number">24/7</div>
-            <div class="stat-label">Availability</div>
-        </div>
-    </section>
+client = Client()
+response = client.chat.completions.create(
+    model=<span class="tok-s">"gpt-4o-mini"</span>,
+    messages=[{<span class="tok-s">"role"</span>: <span class="tok-s">"user"</span>, <span class="tok-s">"content"</span>: <span class="tok-s">"Explain recursion in one sentence."</span>}],
+)
+<span class="tok-f">print</span>(response.choices[<span class="tok-n">0</span>].message.content)</code></pre></div>
+      <div class="console-pane" id="pane-js" role="tabpanel" aria-labelledby="tab-js" hidden><pre><code><span class="tok-k">import</span> { Pollinations } <span class="tok-k">from</span> <span class="tok-s">"https://g4f.dev/dist/js/client.js"</span>;
 
-    <!-- Features Section -->
-    <section class="section" id="features">
-        <div class="section-header reveal">
-            <span class="section-tag">✦ Features</span>
-            <h2>Built for the Future</h2>
-            <p>Cutting-edge technology designed to democratize AI access for developers and users worldwide.</p>
-            <div class="glow-divider"></div>
-        </div>
-        <div class="features-grid">
-            <div class="feature-card reveal reveal-delay-1">
-                <div class="feature-icon">⚡</div>
-                <h3>Lightning Fast</h3>
-                <p>Optimized infrastructure delivers responses in milliseconds. No waiting, no buffering—just instant AI power at your fingertips.</p>
-            </div>
-            <div class="feature-card reveal reveal-delay-2">
-                <div class="feature-icon">🔓</div>
-                <h3>Unrestricted Access</h3>
-                <p>No paywalls, no rate limits, no hidden fees. Get full access to premium AI capabilities completely free, forever.</p>
-            </div>
-            <div class="feature-card reveal reveal-delay-3">
-                <div class="feature-icon">🔌</div>
-                <h3>Easy Integration</h3>
-                <p>Simple REST API with SDKs for Python, JavaScript, and more. Integrate AI into your projects in minutes.</p>
-            </div>
-            <div class="feature-card reveal reveal-delay-5">
-                <div class="feature-icon">🌐</div>
-                <h3>Global Community</h3>
-                <p>Join thousands of developers and enthusiasts building the future of open-source AI together.</p>
-            </div>
-            <div class="feature-card reveal reveal-delay-6">
-                <div class="feature-icon">🛠️</div>
-                <h3>Customizable</h3>
-                <p>Tailor your AI experience with custom personas, system prompts, and advanced configuration options.</p>
-            </div>
-            <div class="feature-card reveal reveal-delay-5">
-                <div class="feature-icon">🌐</div>
-                <h3>Open Source</h3>
-                <p>Fully transparent codebase on GitHub. Audit, contribute, or fork—community driven development for everyone.</p>
-            </div>
-            <div class="feature-card reveal reveal-delay-6">
-                <div class="feature-icon">🎯</div>
-                <h3>Multi-Model Support</h3>
-                <p>Access GPT-5, Claude, DeepSeek, Gemini, and more—all through a single unified interface with zero friction.</p>
-            </div>
-        </div>
-    </section>
+<span class="tok-k">const</span> client = <span class="tok-k">new</span> <span class="tok-f">Pollinations</span>();
+<span class="tok-k">const</span> stream = <span class="tok-k">await</span> client.chat.completions.<span class="tok-f">create</span>({
+  messages: [{ role: <span class="tok-s">"user"</span>, content: <span class="tok-s">"Explain recursion in one sentence."</span> }],
+  stream: <span class="tok-k">true</span>,
+});
+<span class="tok-k">for await</span> (<span class="tok-k">const</span> chunk <span class="tok-k">of</span> stream) {
+  document.body.<span class="tok-f">append</span>(chunk.choices[<span class="tok-n">0</span>]?.delta?.content ?? <span class="tok-s">""</span>);
+}</code></pre></div>
+      <div class="console-pane" id="pane-curl" role="tabpanel" aria-labelledby="tab-curl" hidden><pre><code>curl https://g4f.space/api/pollinations/chat/completions \
+  -H <span class="tok-s">"Content-Type: application/json"</span> \
+  -d <span class="tok-s">'{
+    "messages": [{"role": "user", "content": "Explain recursion in one sentence."}]
+  }'</span></code></pre></div>
+      <div class="console-pane" id="pane-openai" role="tabpanel" aria-labelledby="tab-openai" hidden><pre><code><span class="tok-k">from</span> openai <span class="tok-k">import</span> OpenAI
 
-    <!-- Models Section -->
-    <section class="section" id="models">
-        <div class="section-header reveal">
-            <span class="section-tag">✦ Models</span>
-            <h2>Powered by Leading AI</h2>
-            <p>Access multiple state-of-the-art AI models through our unified API.</p>
-            <div class="glow-divider"></div>
-        </div>
-        <div class="models-showcase">
-            <div class="model-badges">
-                <div class="model-badge reveal reveal-delay-1"><span class="dot"></span> GPT-5</div>
-                <div class="model-badge reveal reveal-delay-2"><span class="dot"></span> Claude 4.6</div>
-                <div class="model-badge reveal reveal-delay-3"><span class="dot"></span> DeepSeek V3</div>
-                <div class="model-badge reveal reveal-delay-2"><span class="dot"></span> Gemini Pro</div>
-                <div class="model-badge reveal reveal-delay-4"><span class="dot"></span> Kimi K2.5</div>
-                <div class="model-badge reveal reveal-delay-3"><span class="dot"></span> Grok</div>
-                <div class="model-badge reveal reveal-delay-1"><span class="dot"></span> Mistral</div>
-            </div>
-        </div>
-    </section>
+<span class="tok-c"># Any OpenAI SDK works: point it at a GPT4Free endpoint.</span>
+client = OpenAI(base_url=<span class="tok-s">"https://g4f.space/api/pollinations"</span>, api_key=<span class="tok-s">"none"</span>)
+reply = client.chat.completions.create(
+    model=<span class="tok-s">"openai"</span>,
+    messages=[{<span class="tok-s">"role"</span>: <span class="tok-s">"user"</span>, <span class="tok-s">"content"</span>: <span class="tok-s">"Hello"</span>}],
+)</code></pre></div>
+    </div>
+  </div>
+</section>
 
-    <!-- Downloads Section -->
-    <section class="section" id="downloads">
-        <div class="section-header reveal">
-            <span class="section-tag">✦ Downloads</span>
-            <h2>Run G4F Anywhere</h2>
-            <p>Get the self-contained g4f-go launcher for desktop or the native G4F app for Android. We pick the right build for your device automatically.</p>
-            <div class="glow-divider"></div>
-        </div>
+<section class="section providers" aria-labelledby="providers-title">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Providers</span>
+      <h2 class="h2" id="providers-title">One schema, many backends.</h2>
+      <p>Requests are routed to the provider that can serve the model you ask for, with fallbacks when one is down. The routed provider is always shown, so you know where a prompt went.</p>
+    </div>
+    <ul class="provider-grid" role="list">
+      <li><span class="provider-name">Pollinations</span><span class="provider-note">Text, image, audio</span></li>
+      <li><span class="provider-name">Puter</span><span class="provider-note">Hosted frontier models</span></li>
+      <li><span class="provider-name">Gemini</span><span class="provider-note">Google Flash models</span></li>
+      <li><span class="provider-name">OpenRouter</span><span class="provider-note">Free-tier routing</span></li>
+      <li><span class="provider-name">Ollama</span><span class="provider-note">Open-weight models</span></li>
+      <li><span class="provider-name">Groq</span><span class="provider-note">Low-latency inference</span></li>
+      <li><span class="provider-name">NVIDIA NIM</span><span class="provider-note">Hosted open models</span></li>
+      <li><span class="provider-name">Hugging Face</span><span class="provider-note">Inference router</span></li>
+      <li><span class="provider-name">DeepInfra</span><span class="provider-note">Open models at scale</span></li>
+      <li><span class="provider-name">Together</span><span class="provider-note">Open-model API</span></li>
+      <li><span class="provider-name">Cloudflare</span><span class="provider-note">Workers AI</span></li>
+      <li><span class="provider-name">Your browser</span><span class="provider-note">WebGPU, on-device</span></li>
+    </ul>
+    <p class="providers-foot"><a class="arrow-link" href="/docs/providers/">All providers and their models <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a></p>
+  </div>
+</section>
 
-        <div class="download-panel reveal">
-            <div class="download-recommended" id="downloadRecommended">
-                <div class="download-rec-icon" id="downloadRecIcon" aria-hidden="true">⬇️</div>
-                <div class="download-rec-copy">
-                    <span class="download-kicker" id="downloadRecKicker">Recommended for your device</span>
-                    <h3 id="downloadRecTitle">Finding the right G4F download…</h3>
-                    <p id="downloadRecDesc">Detecting your operating system and architecture.</p>
-                </div>
-                <a class="download-link primary" id="downloadRecButton" href="https://github.com/xtekky/gpt4free/releases/latest" target="_blank" rel="noopener">
-                    All releases ↗
-                </a>
-            </div>
-            <div class="download-meta">
-                <span id="downloadRelease">Latest release from GitHub</span>
-                <a href="https://github.com/xtekky/gpt4free/releases" target="_blank" rel="noopener">Browse every build ↗</a>
-            </div>
-        </div>
+<section class="section" aria-labelledby="ways-title">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Ways to use it</span>
+      <h2 class="h2" id="ways-title">From a browser tab to your own servers.</h2>
+    </div>
+    <div class="cells grid-3">
+      <a class="cell" href="/chat/">
+        <span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H7l-3 2.5V11h-.5a1 1 0 0 1-1-1Z"/></svg></span>
+        <h3>Web chat</h3>
+        <p>A full chat client with model switching, file and image input, voice, and local-first history.</p>
+        <span class="cell-foot arrow-link">Open chat <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
+      </a>
+      <a class="cell" href="/docs/ready_to_use.html">
+        <span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 2.5H5A1.5 1.5 0 0 0 3.5 4v2.2c0 .7-.6 1.3-1.3 1.3h0c.7 0 1.3.6 1.3 1.3V11A1.5 1.5 0 0 0 5 12.5h.5M10.5 2.5h.5A1.5 1.5 0 0 1 12.5 4v2.2c0 .7.6 1.3 1.3 1.3h0c-.7 0-1.3.6-1.3 1.3V11a1.5 1.5 0 0 1-1.5 1.5h-.5"/></svg></span>
+        <h3>OpenAI-compatible API</h3>
+        <p>Drop-in base URLs for any OpenAI SDK. Streaming, tools and vision follow the same schema.</p>
+        <span class="cell-foot arrow-link">See endpoints <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
+      </a>
+      <a class="cell" href="/docs/client.html">
+        <span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="m4.5 6 2 2-2 2M8.5 10.5h3"/></svg></span>
+        <h3>Python package</h3>
+        <p><code>pip install -U g4f</code> for a client, a local API server and the GUI in one package.</p>
+        <span class="cell-foot arrow-link">Python client <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
+      </a>
+      <a class="cell" href="/docs/client_js.html">
+        <span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 4.5-3.5 3.5L5 11.5M11 4.5l3.5 3.5-3.5 3.5M9.25 2.5l-2.5 11"/></svg></span>
+        <h3>JavaScript client</h3>
+        <p><code>npm i @gpt4free/g4f.dev</code> or import it straight from a CDN. No backend required.</p>
+        <span class="cell-foot arrow-link">JS client <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
+      </a>
+      <a class="cell" href="/docs/docker.html">
+        <span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="4.5" rx="1"/><rect x="2" y="9" width="12" height="4.5" rx="1"/><path d="M4.5 4.75h.01M4.5 11.25h.01"/></svg></span>
+        <h3>Self-hosted</h3>
+        <p>Run the API and GUI on your own hardware with Docker or the single-binary launcher.</p>
+        <span class="cell-foot arrow-link">Run with Docker <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
+      </a>
+      <a class="cell" href="/chat/">
+        <span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1"/><path d="M6.5 1.5V4M9.5 1.5V4M6.5 12v2.5M9.5 12v2.5M1.5 6.5H4M1.5 9.5H4M12 6.5h2.5M12 9.5h2.5"/></svg></span>
+        <h3>On-device models</h3>
+        <p>Small models run entirely in the browser via WebGPU, so prompts never leave the device.</p>
+        <span class="cell-foot arrow-link">Try in chat <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
+      </a>
+    </div>
+  </div>
+</section>
 
-        <div class="download-grid">
-            <article class="download-card reveal reveal-delay-1">
-                <div class="download-os-icon" aria-hidden="true">🪟</div>
-                <h3>Windows</h3>
-                <p>The g4f-go launcher downloads its own CPython runtime on first run. No system Python required.</p>
-                <div class="download-links">
-                    <a class="download-link primary" data-download="g4f-go-windows-amd64" href="https://github.com/xtekky/gpt4free/releases/latest" target="_blank" rel="noopener">g4f-go <small>· Windows x64</small></a>
-                </div>
-            </article>
+<section class="section showcase" aria-labelledby="showcase-title">
+  <div class="wrap showcase-grid">
+    <div class="showcase-copy">
+      <span class="eyebrow">Chat</span>
+      <h2 class="h2" id="showcase-title">A chat client that stays out of the way.</h2>
+      <p class="muted">Pick a model or let it choose one, attach files and images, talk to it, and keep every conversation on your device unless you turn on sync.</p>
+      <dl class="spec-list">
+        <div><dt>Models</dt><dd>Text, vision, image, audio and video models in one picker</dd></div>
+        <div><dt>Input</dt><dd>Files, images, camera, voice and pasted links</dd></div>
+        <div><dt>Tools</dt><dd>Web search, code mode and MCP servers</dd></div>
+        <div><dt>Storage</dt><dd>Local by default, encrypted cloud sync when you opt in</dd></div>
+      </dl>
+      <a class="btn" href="/chat/">Open chat <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+    </div>
+    <figure class="showcase-shot">
+      <img src="/dist/img/screenshots/chat.webp" alt="The GPT4Free chat interface with a conversation and the model picker" width="1600" height="1000" loading="lazy" decoding="async">
+    </figure>
+  </div>
+</section>
 
-            <article class="download-card reveal reveal-delay-2">
-                <div class="download-os-icon" aria-hidden="true">🍎</div>
-                <h3>macOS</h3>
-                <p>Choose the build for your Mac. The launcher sets up g4f and its runtime automatically.</p>
-                <div class="download-links">
-                    <a class="download-link primary" data-download="g4f-go-darwin-arm64" href="https://github.com/xtekky/gpt4free/releases/latest" target="_blank" rel="noopener">g4f-go <small>· Apple Silicon</small></a>
-                    <a class="download-link" data-download="g4f-go-darwin-amd64" href="https://github.com/xtekky/gpt4free/releases/latest" target="_blank" rel="noopener">g4f-go <small>· Intel</small></a>
-                </div>
-            </article>
+<section class="section" id="download" aria-labelledby="download-title">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Download</span>
+      <h2 class="h2" id="download-title">Run it on your machine.</h2>
+      <p>The g4f-go launcher fetches its own Python runtime on first start, so there is nothing else to install. On Android, the native app runs the server and the chat UI on the phone.</p>
+    </div>
+    <div class="download-rec panel" id="download-rec">
+      <span class="download-rec-icon" id="download-rec-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8.5M4.5 7 8 10.5 11.5 7M2.5 13.5h11"/></svg></span>
+      <div class="download-rec-copy">
+        <span class="eyebrow" id="download-rec-kicker">Detecting your device</span>
+        <h3 class="h3" id="download-rec-title">Finding the right build</h3>
+        <p class="muted" id="download-rec-desc">Every release is published on GitHub.</p>
+      </div>
+      <a class="btn btn-primary" id="download-rec-button" href="https://github.com/xtekky/gpt4free/releases/latest" target="_blank" rel="noopener">All releases</a>
+    </div>
+    <div class="cells grid-4 download-grid">
+      <div class="cell"><span class="cell-icon"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 2.6 6.6 1.8v5.4H1Zm6.4-.9L15 .6v6.6H7.4ZM1 8h5.6v5.4L1 12.6Zm6.4 0H15v6.6l-7.6-1.1Z"/></svg></span><h3>Windows</h3><p>x64 launcher. No system Python required.</p><div class="cell-foot cluster" style="--gap:8px"><a class="btn btn-sm" data-download="g4f-go-windows-amd64" href="https://github.com/xtekky/gpt4free/releases/latest" target="_blank" rel="noopener">Windows x64</a></div></div>
+      <div class="cell"><span class="cell-icon"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M11.2 8.5c0-1.6 1.3-2.4 1.4-2.4-.8-1.1-2-1.3-2.4-1.3-1-.1-2 .6-2.5.6s-1.3-.6-2.2-.6C4.4 4.8 3.3 5.5 2.7 6.6c-1.2 2.1-.3 5.2.9 6.9.6.8 1.2 1.7 2.1 1.7.9 0 1.2-.5 2.2-.5 1 0 1.3.5 2.2.5.9 0 1.5-.8 2-1.7.6-.9.9-1.8.9-1.9-.1 0-1.8-.7-1.8-3.1ZM9.6 3.6c.5-.6.8-1.4.7-2.2-.7 0-1.5.5-2 1.1-.4.5-.8 1.3-.7 2.1.8.1 1.5-.4 2-1Z"/></svg></span><h3>macOS</h3><p>Builds for Apple silicon and Intel Macs.</p><div class="cell-foot cluster" style="--gap:8px"><a class="btn btn-sm" data-download="g4f-go-darwin-arm64" href="https://github.com/xtekky/gpt4free/releases/latest" target="_blank" rel="noopener">Apple silicon</a><a class="btn btn-sm btn-ghost" data-download="g4f-go-darwin-amd64" href="https://github.com/xtekky/gpt4free/releases/latest" target="_blank" rel="noopener">Intel</a></div></div>
+      <div class="cell"><span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="m4.5 6 2 2-2 2M8.5 10.5h3"/></svg></span><h3>Linux</h3><p>x64 and ARM64, including servers and single-board computers.</p><div class="cell-foot cluster" style="--gap:8px"><a class="btn btn-sm" data-download="g4f-go-linux-amd64" href="https://github.com/xtekky/gpt4free/releases/latest" target="_blank" rel="noopener">Linux x64</a><a class="btn btn-sm btn-ghost" data-download="g4f-go-linux-arm64" href="https://github.com/xtekky/gpt4free/releases/latest" target="_blank" rel="noopener">ARM64</a></div></div>
+      <div class="cell"><span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="1.5" width="8" height="13" rx="1.75"/><path d="M7 12.25h2"/></svg></span><h3>Android</h3><p>Native APK, or the launcher inside Termux.</p><div class="cell-foot cluster" style="--gap:8px"><a class="btn btn-sm" data-download="android-apk" href="https://github.com/xtekky/gpt4free/releases/latest" target="_blank" rel="noopener">APK</a><a class="btn btn-sm btn-ghost" data-download="g4f-go-android-arm64" href="https://github.com/xtekky/gpt4free/releases/latest" target="_blank" rel="noopener">Termux</a></div></div>
+    </div>
+    <p class="download-meta mono"><span id="download-release">Latest release on GitHub</span> &middot; <a class="link" href="https://github.com/xtekky/gpt4free/releases" target="_blank" rel="noopener">Browse every build</a></p>
+  </div>
+</section>
 
-            <article class="download-card reveal reveal-delay-3">
-                <div class="download-os-icon" aria-hidden="true">🐧</div>
-                <h3>Linux</h3>
-                <p>Portable launcher for x64 and ARM64 Linux systems, including ARM servers and single-board computers.</p>
-                <div class="download-links">
-                    <a class="download-link primary" data-download="g4f-go-linux-amd64" href="https://github.com/xtekky/gpt4free/releases/latest" target="_blank" rel="noopener">g4f-go <small>· Linux x64</small></a>
-                    <a class="download-link" data-download="g4f-go-linux-arm64" href="https://github.com/xtekky/gpt4free/releases/latest" target="_blank" rel="noopener">g4f-go <small>· Linux ARM64</small></a>
-                </div>
-            </article>
+<section class="section" aria-labelledby="a11y-title">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Accessibility</span>
+      <h2 class="h2" id="a11y-title">Interfaces for every way of working.</h2>
+    </div>
+    <div class="cells grid-3">
+      <a class="cell" href="/chat/sr.html"><span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.5h2l3-3v9l-3-3h-2a.5.5 0 0 1-.5-.5V7a.5.5 0 0 1 .5-.5ZM10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.3 6.3 0 0 1 0 9"/></svg></span><h3>Screen reader chat</h3><p>A lean chat page with landmarks, live regions and keyboard-first controls.</p><span class="cell-foot arrow-link">Open <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></a>
+      <a class="cell" href="/apps/mute.html"><span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.75" y="3.75" width="12.5" height="8.5" rx="1.5"/><path d="M4.5 6.5h.01M7 6.5h.01M9.5 6.5h.01M12 6.5h.01M5 9.5h6"/></svg></span><h3>Speech assistant</h3><p>Type and have it spoken aloud, for conversations without using your voice.</p><span class="cell-foot arrow-link">Open <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></a>
+      <a class="cell" href="/apps/voice_assistant.html"><span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.75" y="1.75" width="4.5" height="8" rx="2.25"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.25"/></svg></span><h3>Voice assistant</h3><p>Hands-free conversations with speech recognition and spoken answers.</p><span class="cell-foot arrow-link">Open <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></a>
+    </div>
+  </div>
+</section>
 
-            <article class="download-card reveal reveal-delay-4">
-                <div class="download-os-icon" aria-hidden="true">🤖</div>
-                <h3>Android</h3>
-                <p>Install the native G4F app, or run the g4f-go launcher inside Termux on ARM64 devices.</p>
-                <div class="download-links">
-                    <a class="download-link primary" data-download="android-apk" href="https://github.com/xtekky/gpt4free/releases/latest" target="_blank" rel="noopener">G4F app <small>· APK</small></a>
-                    <a class="download-link" data-download="g4f-go-android-arm64" href="https://github.com/xtekky/gpt4free/releases/latest" target="_blank" rel="noopener">g4f-go <small>· Termux ARM64</small></a>
-                </div>
-            </article>
-        </div>
-    </section>
-
-    <!-- Accessibility Section -->
-    <section class="section" id="accessibility">
-        <div class="section-header reveal">
-            <span class="section-tag">✦ Inclusive AI</span>
-            <h2>AI for Everyone</h2>
-            <p>Specialized tools designed to ensure AI accessibility for all users.</p>
-            <div class="glow-divider"></div>
-        </div>
-        <div class="accessibility-cards">
-            <div class="access-card reveal reveal-delay-1">
-                <div class="access-icon">🗣️</div>
-                <h3>Screen Reader Chat</h3>
-                <p>Fully accessible AI chat optimized for screen readers and visual impairments.</p>
-                <a href="/chat/sr.html" class="btn btn-secondary">Try Now →</a>
-            </div>
-            <div class="access-card reveal reveal-delay-2">
-                <div class="access-icon">✍️</div>
-                <h3>Speech Assistant</h3>
-                <p>Text-to-speech tool for non-verbal communication with AI assistants.</p>
-                <a href="/apps/mute.html" class="btn btn-secondary">Try Now →</a>
-            </div>
-            <div class="access-card reveal reveal-delay-3">
-                <div class="access-icon">🎤</div>
-                <h3>Voice Assistant</h3>
-                <p>Hands-free AI interaction with speech recognition and audio responses.</p>
-                <a href="/apps/voice_assistant.html" class="btn btn-secondary">Try Now →</a>
-            </div>
-        </div>
-    </section>
-
-    <!-- Demo Section -->
-    <section class="section" id="demo">
-        <div class="section-header reveal">
-            <span class="section-tag">✦ Live Demo</span>
-            <h2>Try It Now</h2>
-            <p>Experience the power of GPT4Free directly in your browser.</p>
-            <div class="glow-divider"></div>
-        </div>
-        <div class="demo-container reveal">
-            <div class="chat-box">
-                <div class="chat-header">
-                    <div class="chat-status">
-                        <span class="dot"></span>
-                        Online — Ready
-                    </div>
-                    <span style="color:var(--text-dim);">🤖 G4F Assistant</span>
-                </div>
-                <div class="chat-messages" id="chatMessages">
-                    <div class="message bot">
-                        <div class="avatar">🤖</div>
-                        <div class="content">
-                            👋 Hello! I'm your <strong>G4F assistant</strong>. Ask me anything and I'll help you explore the power of free AI! Try asking about coding, creative writing, or problem-solving.
-                        </div>
-                    </div>
-                </div>
-                <div class="chat-input-container">
-                    <input type="text" class="chat-input" id="chatInput" placeholder="Type your message and press Enter..." />
-                    <button class="chat-send" id="chatSendBtn" aria-label="Send message">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
-                        </svg>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- CTA Section -->
-    <section class="cta-section">
-        <div class="cta-box reveal">
-            <h2>Ready to Unlock AI Power?</h2>
-            <p>Join millions of users accessing cutting-edge AI models for free. No signup required — just start chatting.</p>
-            <div class="cta-buttons">
-                <a href="/chat/" class="btn btn-primary"><span>🚀</span><span>Start for Free</span></a>
-                <a href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener" class="btn btn-secondary">
-                    <span>⭐</span><span>Star on GitHub</span>
-                </a>
-            </div>
-        </div>
-    </section>
-
-    <!-- Footer -->
-    <footer>
-        <div class="footer-content">
-            <div class="footer-links">
-                <a href="/docs/">Documentation</a>
-                <a href="/chat/">Chat</a>
-                <a href="/members.html">Members</a>
-                <a href="/manifesto">Manifesto</a>
-                <a href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener">GitHub</a>
-                <a href="/community">Community</a>
-                <a href="/privacy.html">Privacy Policy</a>
-                <a href="/terms.html">Terms of Service</a>
-            </div>
-            <social-links placement="top" aria-label="G4F social media"></social-links>
-            <p class="footer-copy">© 2026 GPT4Free Project. Open source and free forever. ✨</p>
-        </div>
-    </footer>
-
-    <script>
-        (function() {
-            // ─── STARFIELD ──────────────────
-            const canvas = document.getElementById('starfield');
-            const ctx = canvas.getContext('2d');
-            let stars = [];
-            let w, h;
-
-            function resizeCanvas() {
-                w = canvas.width = window.innerWidth;
-                h = canvas.height = window.innerHeight;
-            }
-
-            function createStars() {
-                stars = [];
-                const count = Math.floor((w * h) / 2500);
-                for (let i = 0; i < count; i++) {
-                    stars.push({
-                        x: Math.random() * w,
-                        y: Math.random() * h,
-                        r: Math.random() * 1.6 + 0.3,
-                        speed: Math.random() * 0.3 + 0.05,
-                        opacity: Math.random() * 0.7 + 0.3,
-                        twinkleSpeed: Math.random() * 0.02 + 0.005,
-                        twinkleOffset: Math.random() * Math.PI * 2,
-                    });
-                }
-            }
-
-            function drawStars(time) {
-                ctx.clearRect(0, 0, w, h);
-                stars.forEach(s => {
-                    const twinkle = Math.sin(time * s.twinkleSpeed + s.twinkleOffset) * 0.3 + 0.7;
-                    const alpha = s.opacity * twinkle;
-                    ctx.beginPath();
-                    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-                    ctx.fillStyle = `rgba(180,210,255,${alpha})`;
-                    ctx.fill();
-                    // Glow
-                    if (s.r > 1.0) {
-                        ctx.beginPath();
-                        ctx.arc(s.x, s.y, s.r * 3, 0, Math.PI * 2);
-                        ctx.fillStyle = `rgba(0,240,255,${alpha * 0.12})`;
-                        ctx.fill();
-                    }
-                });
-            }
-
-            function animateStars(time) {
-                drawStars(time);
-                requestAnimationFrame(animateStars);
-            }
-
-            resizeCanvas();
-            createStars();
-            requestAnimationFrame(animateStars);
-            window.addEventListener('resize', () => {
-                resizeCanvas();
-                createStars();
-            });
-
-            // ─── CURSOR GLOW ──────────────
-            const cursorGlow = document.getElementById('cursorGlow');
-            let mouseX = -500;
-            let mouseY = -500;
-            let currentX = -500;
-            let currentY = -500;
-
-            document.addEventListener('mousemove', (e) => {
-                mouseX = e.clientX;
-                mouseY = e.clientY;
-            });
-
-            function animateCursor() {
-                currentX += (mouseX - currentX) * 0.08;
-                currentY += (mouseY - currentY) * 0.08;
-                cursorGlow.style.left = currentX + 'px';
-                cursorGlow.style.top = currentY + 'px';
-                requestAnimationFrame(animateCursor);
-            }
-            requestAnimationFrame(animateCursor);
-
-            // ─── HERO PARTICLES ────────────
-            const heroParticlesContainer = document.getElementById('heroParticles');
-            for (let i = 0; i < 35; i++) {
-                const particle = document.createElement('div');
-                particle.classList.add('hero-particle');
-                particle.style.left = Math.random() * 100 + '%';
-                particle.style.animationDuration = (Math.random() * 12 + 8) + 's';
-                particle.style.animationDelay = (Math.random() * 10) + 's';
-                particle.style.width = (Math.random() * 3 + 1.5) + 'px';
-                particle.style.height = particle.style.width;
-                const colors = ['#00f0ff', '#7b2fff', '#ff00aa', '#ffffff'];
-                particle.style.background = colors[Math.floor(Math.random() * colors.length)];
-                particle.style.boxShadow = `0 0 ${Math.random() * 12 + 4}px ${particle.style.background}`;
-                heroParticlesContainer.appendChild(particle);
-            }
-
-            // ─── MOBILE MENU ───────────────
-            const menuToggle = document.getElementById('menuToggle');
-            const navLinks = document.getElementById('navLinks');
-            menuToggle.addEventListener('click', () => {
-                navLinks.classList.toggle('active');
-                menuToggle.classList.toggle('active');
-            });
-            navLinks.querySelectorAll('a').forEach(link => {
-                link.addEventListener('click', () => {
-                    navLinks.classList.remove('active');
-                    menuToggle.classList.remove('active');
-                });
-            });
-
-            // ─── NAVBAR SCROLL ─────────────
-            const navbar = document.getElementById('navbar');
-            window.addEventListener('scroll', () => {
-                navbar.classList.toggle('scrolled', window.scrollY > 50);
-            });
-
-            // ─── SCROLL REVEAL ─────────────
-            const reveals = document.querySelectorAll('.reveal');
-            const observer = new IntersectionObserver((entries) => {
-                entries.forEach(entry => {
-                    if (entry.isIntersecting) {
-                        entry.target.classList.add('visible');
-                        observer.unobserve(entry.target);
-                    }
-                });
-            }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
-
-            reveals.forEach(el => observer.observe(el));
-
-            // ─── DOWNLOADS ─────────────────
-            const RELEASES_PAGE = 'https://github.com/xtekky/gpt4free/releases/latest';
-            const RELEASE_API = 'https://api.github.com/repos/xtekky/gpt4free/releases/latest';
-            const downloadReleaseEl = document.getElementById('downloadRelease');
-            const recIconEl = document.getElementById('downloadRecIcon');
-            const recKickerEl = document.getElementById('downloadRecKicker');
-            const recTitleEl = document.getElementById('downloadRecTitle');
-            const recDescEl = document.getElementById('downloadRecDesc');
-            const recButtonEl = document.getElementById('downloadRecButton');
-            let latestRelease = null;
-
-            function translateDownload(text) {
-                return window.framework && typeof window.framework.translate === 'function'
-                    ? window.framework.translate(text, false)
-                    : text;
-            }
-
-            const downloadCopy = {
-                windows: {
-                    icon: '🪟',
-                    kicker: 'Recommended for Windows',
-                    title: 'g4f-go for Windows (x64)',
-                    desc: 'A small launcher that downloads CPython and installs g4f on first run. No system Python required.',
-                    button: 'Download for Windows'
-                },
-                macos: {
-                    icon: '🍎',
-                    kicker: 'Recommended for macOS',
-                    title: 'g4f-go for macOS',
-                    desc: 'Download the launcher and it will set up CPython and g4f automatically. Intel builds are listed below.',
-                    button: 'Download for macOS'
-                },
-                linux: {
-                    icon: '🐧',
-                    kicker: 'Recommended for Linux',
-                    title: 'g4f-go for Linux',
-                    desc: 'A portable launcher for your Linux desktop, server, or single-board computer. No system Python required.',
-                    button: 'Download for Linux'
-                },
-                android: {
-                    icon: '🤖',
-                    kicker: 'Recommended for Android',
-                    title: 'G4F app for Android',
-                    desc: 'Install the native APK to run the g4f server and chat UI on your phone. The Termux launcher is available below.',
-                    button: 'Download Android APK'
-                },
-                ios: {
-                    icon: '🌐',
-                    kicker: 'No install needed on iOS',
-                    title: 'Use G4F in your browser',
-                    desc: 'The G4F web app works in Safari. Open it now, or browse the desktop and Android builds below.',
-                    button: 'Open G4F Chat'
-                },
-                unknown: {
-                    icon: '⬇️',
-                    kicker: 'Choose your download',
-                    title: 'Find the right G4F build',
-                    desc: 'Pick g4f-go for desktop or the native app for Android. Every release is hosted on GitHub.',
-                    button: 'Browse downloads'
-                }
-            };
-
-            function detectMacAppleSilicon(ua, uaData) {
-                const arch = (uaData.architecture || '').toLowerCase();
-                if (arch.includes('arm')) return true;
-                if (arch.includes('x86')) return false;
-                try {
-                    const gl = document.createElement('canvas').getContext('webgl');
-                    const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
-                    const renderer = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
-                    if (/intel|amd|radeon/i.test(renderer)) return false;
-                } catch (e) {
-                    // WebGL can be unavailable; fall back to the common Apple Silicon default.
-                }
-                return true;
-            }
-
-            function detectDownloadTarget() {
-                const ua = navigator.userAgent || '';
-                const uaData = navigator.userAgentData || {};
-                const platform = (uaData.platform || navigator.platform || '').toLowerCase();
-                const arch = `${uaData.architecture || ''} ${uaData.bitness || ''}`.toLowerCase();
-                const isArm = /arm|aarch/.test(arch) || /aarch64|arm64/.test(ua);
-                const isAppleTouch = platform.includes('mac') && navigator.maxTouchPoints > 1;
-
-                if (/android/i.test(ua)) return { os: 'android', key: 'android-apk' };
-                if (/iphone|ipad|ipod/i.test(ua) || isAppleTouch) return { os: 'ios' };
-                if (platform.includes('win') || /windows/i.test(ua)) return { os: 'windows', key: 'g4f-go-windows-amd64' };
-                if (platform.includes('mac') || /mac os x/i.test(ua)) {
-                    return { os: 'macos', key: detectMacAppleSilicon(ua, uaData) ? 'g4f-go-darwin-arm64' : 'g4f-go-darwin-amd64' };
-                }
-                if (platform.includes('linux') || /linux/i.test(ua)) {
-                    return { os: 'linux', key: isArm ? 'g4f-go-linux-arm64' : 'g4f-go-linux-amd64' };
-                }
-                return { os: 'unknown' };
-            }
-
-            function findDownloadAsset(key, assets) {
-                if (!assets || !assets.length) return null;
-                if (key === 'android-apk') {
-                    return assets.find(asset => /^g4f-.*\.apk$/i.test(asset.name)) || null;
-                }
-                const suffix = key.replace(/^g4f-go-/, '-') + '.zip';
-                return assets.find(asset => asset.name.toLowerCase().endsWith(suffix)) || null;
-            }
-
-            function applyDownloadLinks(assets) {
-                document.querySelectorAll('[data-download]').forEach(link => {
-                    const asset = findDownloadAsset(link.dataset.download, assets);
-                    if (asset) {
-                        link.href = asset.browser_download_url;
-                        link.title = `${asset.name} (${Math.round(asset.size / 1024 / 1024)} MB)`;
-                    } else {
-                        link.href = RELEASES_PAGE;
-                    }
-                });
-            }
-
-            function renderRecommendedDownload() {
-                const target = detectDownloadTarget();
-                const copy = downloadCopy[target.os] || downloadCopy.unknown;
-                const asset = latestRelease && target.key
-                    ? findDownloadAsset(target.key, latestRelease.assets)
-                    : null;
-
-                recIconEl.textContent = copy.icon;
-                recKickerEl.textContent = translateDownload(copy.kicker);
-                recTitleEl.textContent = translateDownload(copy.title);
-                recDescEl.textContent = translateDownload(copy.desc);
-                recButtonEl.textContent = translateDownload(copy.button) + (target.os === 'ios' ? '' : ' ↗');
-
-                if (target.os === 'ios') {
-                    recButtonEl.href = '/chat/';
-                    recButtonEl.removeAttribute('target');
-                    recButtonEl.removeAttribute('rel');
-                } else {
-                    recButtonEl.href = asset ? asset.browser_download_url : RELEASES_PAGE;
-                    recButtonEl.target = '_blank';
-                    recButtonEl.rel = 'noopener';
-                }
-
-                if (latestRelease) {
-                    downloadReleaseEl.textContent = translateDownload('Latest release {0} · g4f-go + Android app')
-                        .replace('{0}', latestRelease.tag_name);
-                }
-            }
-
-            applyDownloadLinks();
-            renderRecommendedDownload();
-
-            fetch(RELEASE_API, { headers: { Accept: 'application/vnd.github+json' } })
-                .then(response => response.ok ? response.json() : null)
-                .then(release => {
-                    if (!release) return;
-                    latestRelease = release;
-                    applyDownloadLinks(release.assets || []);
-                    renderRecommendedDownload();
-                })
-                .catch(() => {});
-
-            // ─── CHAT DEMO ─────────────────
-            const chatInput = document.getElementById('chatInput');
-            const chatSendBtn = document.getElementById('chatSendBtn');
-            const chatMessages = document.getElementById('chatMessages');
-
-            function sendMessage() {
-                const message = chatInput.value.trim();
-                if (!message) return;
-
-                // User message
-                const userDiv = document.createElement('div');
-                userDiv.className = 'message user';
-                userDiv.innerHTML = `<div class="content">${escapeHtml(message)}</div>`;
-                chatMessages.appendChild(userDiv);
-                chatInput.value = '';
-                chatMessages.scrollTop = chatMessages.scrollHeight;
-
-                // Bot typing indicator
-                const typingDiv = document.createElement('div');
-                typingDiv.className = 'message bot';
-                typingDiv.id = 'typingIndicator';
-                typingDiv.innerHTML = `
-                    <div class="avatar">🤖</div>
-                    <div class="content" style="display:flex;gap:6px;align-items:center;padding:1.1rem 1.6rem;">
-                        <span class="typing-dot" style="width:8px;height:8px;border-radius:50%;background:var(--text-faint);animation:softPulse 1.2s ease infinite;"></span>
-                        <span class="typing-dot" style="width:8px;height:8px;border-radius:50%;background:var(--text-faint);animation:softPulse 1.2s ease infinite 0.2s;"></span>
-                        <span class="typing-dot" style="width:8px;height:8px;border-radius:50%;background:var(--text-faint);animation:softPulse 1.2s ease infinite 0.4s;"></span>
-                    </div>`;
-                chatMessages.appendChild(typingDiv);
-                chatMessages.scrollTop = chatMessages.scrollHeight;
-
-                // Query API
-                setTimeout(async () => {
-                    const typingIndicator = document.getElementById('typingIndicator');
-                    if (typingIndicator) typingIndicator.remove();
-
-                    try {
-                        const response = await framework.query(message);
-                        const text = await response.text();
-                        const botDiv = document.createElement('div');
-                        botDiv.className = 'message bot';
-                        botDiv.innerHTML = `
-                            <div class="avatar">🤖</div>
-                            <div class="content">${framework.markdown(text)}</div>`;
-                        chatMessages.appendChild(botDiv);
-                    } catch (e) {
-                        const botDiv = document.createElement('div');
-                        botDiv.className = 'message bot';
-                        botDiv.innerHTML = `
-                            <div class="avatar">⚠️</div>
-                            <div class="content">Sorry, I encountered an error. Please try again in a moment.</div>`;
-                        chatMessages.appendChild(botDiv);
-                    }
-                    chatMessages.scrollTop = chatMessages.scrollHeight;
-                }, 300);
-            }
-
-            function escapeHtml(text) {
-                const div = document.createElement('div');
-                div.textContent = text;
-                return div.innerHTML;
-            }
-
-            chatSendBtn.addEventListener('click', sendMessage);
-            chatInput.addEventListener('keypress', (e) => {
-                if (e.key === 'Enter') sendMessage();
-            });
-
-            // ─── DUPLICATE DEMO HANDLER ─────
-            const demoSection = document.getElementById('demo');
-            const demoButton = demoSection.querySelector('button');
-            const demoInput = demoSection.querySelector('input');
-
-            demoButton.addEventListener('click', async (e) => {
-                e.preventDefault();
-                const prompt = demoInput.value.trim();
-                if (!prompt) return;
-                demoInput.value = '';
-
-                const userMsg = document.createElement('div');
-                userMsg.className = 'message user';
-                userMsg.innerHTML = `<div class="content">${escapeHtml(prompt)}</div>`;
-                chatMessages.appendChild(userMsg);
-
-                const typingDiv = document.createElement('div');
-                typingDiv.className = 'message bot';
-                typingDiv.id = 'typingIndicator2';
-                typingDiv.innerHTML = `
-                    <div class="avatar">🤖</div>
-                    <div class="content" style="display:flex;gap:6px;align-items:center;padding:1.1rem 1.6rem;">
-                        <span class="typing-dot" style="width:8px;height:8px;border-radius:50%;background:var(--text-faint);animation:softPulse 1.2s ease infinite;"></span>
-                        <span class="typing-dot" style="width:8px;height:8px;border-radius:50%;background:var(--text-faint);animation:softPulse 1.2s ease infinite 0.2s;"></span>
-                        <span class="typing-dot" style="width:8px;height:8px;border-radius:50%;background:var(--text-faint);animation:softPulse 1.2s ease infinite 0.4s;"></span>
-                    </div>`;
-                chatMessages.appendChild(typingDiv);
-                chatMessages.scrollTop = chatMessages.scrollHeight;
-
-                setTimeout(async () => {
-                    const ti = document.getElementById('typingIndicator2');
-                    if (ti) ti.remove();
-                    try {
-                        const response = await framework.query(prompt);
-                        const text = await response.text();
-                        const botMsg = document.createElement('div');
-                        botMsg.className = 'message bot';
-                        botMsg.innerHTML = `
-                            <div class="avatar">🤖</div>
-                            <div class="content">${framework.markdown(text)}</div>`;
-                        chatMessages.appendChild(botMsg);
-                    } catch (e) {
-                        const botMsg = document.createElement('div');
-                        botMsg.className = 'message bot';
-                        botMsg.innerHTML = `
-                            <div class="avatar">⚠️</div>
-                            <div class="content">Sorry, I encountered an error. Please try again.</div>`;
-                        chatMessages.appendChild(botMsg);
-                    }
-                    chatMessages.scrollTop = chatMessages.scrollHeight;
-                }, 300);
-            });
-        })();
-    </script>
+<section class="section oss" aria-labelledby="oss-title">
+  <div class="wrap oss-grid">
+    <div>
+      <span class="eyebrow">Open source</span>
+      <h2 class="h2" id="oss-title">Built in the open, by the people who use it.</h2>
+    </div>
+    <div class="oss-copy">
+      <p class="muted">The code for the library, the API workers and this site is public. Read it, report what is broken, or add the provider you are missing.</p>
+      <div class="cluster">
+        <a class="btn" href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg> xtekky/gpt4free <span class="gh-stars mono" id="gh-stars" hidden></span></a>
+        <a class="btn btn-ghost" href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M13.55 3.03A13.2 13.2 0 0 0 10.3 2l-.16.32a12.2 12.2 0 0 1 2.9 1.38 10.6 10.6 0 0 0-10.08 0A12.2 12.2 0 0 1 5.86 2.3L5.7 2a13.2 13.2 0 0 0-3.25 1.03C.4 6.1-.16 9.1.12 12.05A13.3 13.3 0 0 0 4.1 14l.85-1.38a8.6 8.6 0 0 1-1.34-.65l.33-.25a9.5 9.5 0 0 0 8.12 0l.33.25c-.43.25-.88.47-1.34.65l.85 1.38a13.2 13.2 0 0 0 3.98-1.95c.33-3.42-.56-6.4-2.33-9.02ZM5.35 10.25c-.78 0-1.42-.72-1.42-1.6s.62-1.6 1.42-1.6c.79 0 1.43.72 1.42 1.6 0 .88-.63 1.6-1.42 1.6Zm5.3 0c-.78 0-1.42-.72-1.42-1.6s.62-1.6 1.42-1.6c.79 0 1.43.72 1.42 1.6 0 .88-.63 1.6-1.42 1.6Z"/></svg> Discord</a>
+        <a class="btn btn-ghost" href="/manifesto.html">Read the manifesto</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/"><img src="/dist/img/g4f.svg" alt="" width="24" height="24" loading="lazy"><span>GPT4Free</span></a>
+        <p class="footer-note">An open-source project that makes AI models reachable through one free, OpenAI-compatible interface. Not affiliated with OpenAI.</p>
+      </div>
+      <div>
+        <h2>Product</h2>
+        <ul>
+          <li><a href="/chat/">Chat</a></li>
+          <li><a href="/playground/">Playground</a></li>
+          <li><a href="/search.html">Search</a></li>
+          <li><a href="/home.html">Tools</a></li>
+          <li><a href="/apps/">Apps</a></li>
+          <li><a href="/#download">Downloads</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Developers</h2>
+        <ul>
+          <li><a href="/docs/">Documentation</a></li>
+          <li><a href="/docs/ready_to_use.html">Hosted endpoints</a></li>
+          <li><a href="/api-docs.html">API reference</a></li>
+          <li><a href="/docs/providers/">Providers</a></li>
+          <li><a href="/status.html">Status</a></li>
+          <li><a href="/stats.html">Usage stats</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <ul>
+          <li><a href="/manifesto.html">Manifesto</a></li>
+          <li><a href="/community.html">Community</a></li>
+          <li><a href="/members.html">Members</a></li>
+          <li><a href="/transparency.html">Transparency</a></li>
+          <li><a href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener">GitHub</a></li>
+          <li><a href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener">Discord</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>&copy; <span data-year>2026</span> GPT4Free contributors</span>
+      <span class="cluster" style="--gap:18px"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="https://github.com/gpt4free/g4f.dev" target="_blank" rel="noopener">Site source</a></span>
+    </div>
+  </div>
+</footer>
 </body>
 </html>

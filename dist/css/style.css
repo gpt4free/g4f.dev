@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap");
 
 /* :root {
     --colour-1: #ffffff;
@@ -16,21 +15,21 @@
 } */
 
 :root {
-    --colour-1: #0d0d14;
+    --colour-1: #111113;
     --colour-2: #ccc;
-    --colour-3: #e8d8ff;
+    --colour-3: #ededef;
     --colour-4: #f0f0f0;
-    --colour-5: #1a1525;
+    --colour-5: #1b1b1e;
     --colour-6: #242430;
 
-    --accent: #8b3dff;
-    --accent-hover: #9d56ff;
-    --accent-glow: rgba(139, 61, 255, 0.25);
+    --accent: #ff5a1f;
+    --accent-hover: #ff7340;
+    --accent-glow: rgba(255, 90, 31, 0.25);
     --blur-bg: #16101b80;
     --blur-border: #8471904d;
     --user-input: #ac87bb;
-    --conversations: #c7a2ff;
-    --conversations-hover: #c7a2ff26;
+    --conversations: #a1a1aa;
+    --conversations-hover: #a1a1aa26;
     --scrollbar: var(--colour-3);
     --scrollbar-thumb: var(--blur-bg);
     --button-hover: var(--colour-5);
@@ -40,15 +39,15 @@
     --blur: 35vw; /* Half of 70vw */
     --opacity: 0.3;
     --gradient: rgba(22, 16, 27, 0.4); /* Transparent dark color */
-    --background: #0f0b17; /* Background color */
-    --font-1: "Inter", sans-serif;
+    --background: #0a0a0b; /* Background color */
+    --font-1: "Mona Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     --section-gap: 25px;
     --inner-gap: 15px;
     --border-radius-1: 10px;
     --border-radius-2: 16px;
-    --input-bg: #1a1525;
-    --user-msg-bg: rgba(139, 61, 255, 0.15);
-    --user-msg-border: rgba(139, 61, 255, 0.3);
+    --input-bg: #1b1b1e;
+    --user-msg-bg: rgba(255, 90, 31, 0.15);
+    --user-msg-border: rgba(255, 90, 31, 0.3);
     --transition-speed: 0.2s;
 }
 
@@ -126,7 +125,7 @@ body:not(.white) a:visited{
 }
 
 #userInput.box:focus {
-    border-color: rgba(139, 61, 255, 0.5);
+    border-color: rgba(255, 90, 31, 0.5);
     box-shadow: 0 0 0 2px var(--accent-glow);
     outline: none;
 }
@@ -151,7 +150,7 @@ body:not(.white) a:visited{
     --gradient-1: radial-gradient(circle at 20% 80%, rgba(144, 202, 249, 0.4), transparent);
     --gradient-2: radial-gradient(circle at 80% 20%, rgba(255, 176, 189, 0.3), transparent);
 
-    --font-1: "Inter", sans-serif;
+    --font-1: "Mona Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     --border-radius-1: 16px; /* more rounded edges */
 }
 
@@ -645,7 +644,7 @@ body.liquid:not(.no-animations):not(.white) {
     z-index: 9999;
     max-width: 440px;
     width: calc(100% - 40px);
-    background: var(--colour-5, #1a1525);
+    background: var(--colour-5, #1b1b1e);
     border: 1px solid var(--blur-border, #8471904d);
     border-radius: 12px;
     padding: 24px;
@@ -655,7 +654,7 @@ body.liquid:not(.no-animations):not(.white) {
 .ai-consent-dialog h2 {
     margin: 0 0 12px;
     font-size: 1.2rem;
-    color: var(--accent, #8b3dff);
+    color: var(--accent, #ff5a1f);
 }
 
 .ai-consent-dialog p {
@@ -666,7 +665,7 @@ body.liquid:not(.no-animations):not(.white) {
 }
 
 .ai-consent-dialog .ai-consent-links a {
-    color: var(--conversations, #c7a2ff);
+    color: var(--conversations, #a1a1aa);
 }
 
 .ai-consent-actions {
@@ -676,7 +675,7 @@ body.liquid:not(.no-animations):not(.white) {
 }
 
 .ai-consent-actions button {
-    background: var(--accent, #8b3dff);
+    background: var(--accent, #ff5a1f);
     color: #fff;
     border: none;
     border-radius: 8px;
@@ -686,7 +685,7 @@ body.liquid:not(.no-animations):not(.white) {
 }
 
 .ai-consent-actions button:hover {
-    background: var(--accent-hover, #9d56ff);
+    background: var(--accent-hover, #ff7340);
 }
 
 /* Chat import / export dialog */
@@ -830,8 +829,8 @@ body.liquid:not(.no-animations):not(.white) {
     gap: 12px;
     margin: 18px 24px 0;
     padding: 14px;
-    background: rgba(139, 61, 255, 0.1);
-    border: 1px solid rgba(139, 61, 255, 0.35);
+    background: rgba(255, 90, 31, 0.1);
+    border: 1px solid rgba(255, 90, 31, 0.35);
     border-radius: var(--border-radius-1);
     cursor: pointer;
 }
@@ -1407,8 +1406,8 @@ form input:checked+label {
     padding: 12px;
     margin-bottom: 12px;
     border-radius: 8px;
-    background: linear-gradient(135deg, rgba(110, 72, 170, 0.15), rgba(71, 118, 230, 0.15));
-    border: 1px solid rgba(110, 72, 170, 0.3);
+    background: linear-gradient(135deg, rgba(255, 90, 31, 0.15), rgba(255, 115, 64, 0.15));
+    border: 1px solid rgba(255, 90, 31, 0.3);
 }
 
 .cloud-sync-header {
@@ -1421,7 +1420,7 @@ form input:checked+label {
 }
 
 .cloud-sync-header i {
-    color: #6e48aa;
+    color: #ff5a1f;
     font-size: 1.2em;
 }
 
@@ -1456,12 +1455,12 @@ form input:checked+label {
 }
 
 .cloud-sync-login button {
-    background: linear-gradient(135deg, rgba(110, 72, 170, 0.3), rgba(157, 80, 187, 0.3));
-    border: 1px solid rgba(110, 72, 170, 0.4);
+    background: linear-gradient(135deg, rgba(255, 90, 31, 0.3), rgba(255, 115, 64, 0.3));
+    border: 1px solid rgba(255, 90, 31, 0.4);
 }
 
 .cloud-sync-login button:hover {
-    background: linear-gradient(135deg, rgba(110, 72, 170, 0.4), rgba(157, 80, 187, 0.4));
+    background: linear-gradient(135deg, rgba(255, 90, 31, 0.4), rgba(255, 115, 64, 0.4));
 }
 
 /* Cloud Sync in Settings */
@@ -1481,8 +1480,8 @@ form input:checked+label {
 }
 
 .cloud-sync-btn:hover {
-    background: rgba(110, 72, 170, 0.3);
-    border-color: rgba(110, 72, 170, 0.4);
+    background: rgba(255, 90, 31, 0.3);
+    border-color: rgba(255, 90, 31, 0.4);
 }
 
 .cloud-sync-btn.logout {
@@ -1505,8 +1504,8 @@ form input:checked+label {
 }
 
 .storage-mode-btn.active {
-    background: linear-gradient(135deg, rgba(110, 72, 170, 0.4), rgba(157, 80, 187, 0.4));
-    border-color: rgba(110, 72, 170, 0.6);
+    background: linear-gradient(135deg, rgba(255, 90, 31, 0.4), rgba(255, 115, 64, 0.4));
+    border-color: rgba(255, 90, 31, 0.6);
     color: var(--colour-3);
     opacity: 1;
 }
@@ -4052,7 +4051,7 @@ form textarea {
 }
 
 .user-input.box:focus-within {
-    border-color: rgba(139, 61, 255, 0.5) !important;
+    border-color: rgba(255, 90, 31, 0.5) !important;
     box-shadow: 0 0 0 2px var(--accent-glow);
 }
 

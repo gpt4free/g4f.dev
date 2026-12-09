@@ -1,0 +1,85 @@
+/* Documentation layout (used with site.css) */
+.docs-shell {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 200px;
+  gap: 48px;
+  align-items: start;
+  padding-top: 40px;
+  padding-bottom: 80px;
+}
+.docs-sidebar { position: sticky; top: calc(var(--header-h) + 24px); max-height: calc(100vh - var(--header-h) - 48px); overflow-y: auto; scrollbar-width: thin; padding-right: 4px; }
+.docs-nav-toggle { display: none; }
+.docs-nav-group + .docs-nav-group { margin-top: 22px; }
+.docs-nav h2 { font: 500 11.5px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3); margin: 0 0 8px; }
+.docs-nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.docs-nav a { display: block; padding: 5px 10px; margin-left: -10px; border-radius: 6px; color: var(--text-2); font-size: 14px; line-height: 1.4; transition: color .15s, background-color .15s; }
+.docs-nav a:hover { color: var(--text); background: var(--surface-2); }
+.docs-nav a[aria-current="page"] { color: var(--text); background: var(--surface-2); font-weight: 550; box-shadow: inset 2px 0 0 var(--accent); }
+
+.docs-main { min-width: 0; max-width: 760px; }
+.docs-article > :first-child { margin-top: 0; }
+.docs-article h1:first-child + p { font-size: 18px; color: var(--text-2); }
+.docs-article h2 { padding-top: 24px; border-top: 1px solid var(--line); }
+.docs-article h1 + h2, .docs-article > h2:first-child, .docs-article hr + h2 { border-top: 0; padding-top: 0; }
+.docs-article hr:has(+ h2) { margin-block: 2.2em 0; }
+.docs-article h2, .docs-article h3 { scroll-margin-top: calc(var(--header-h) + 20px); position: relative; }
+.docs-article .heading-anchor { position: absolute; left: -22px; top: auto; padding-right: 6px; color: var(--text-3); opacity: 0; text-decoration: none; font-weight: 400; transition: opacity .15s; }
+.docs-article h2:hover .heading-anchor, .docs-article h3:hover .heading-anchor, .docs-article .heading-anchor:focus { opacity: 1; }
+.docs-article h2 .heading-anchor { top: 24px; }
+.docs-article img { max-width: 100%; height: auto; }
+.docs-article .highlight { position: relative; margin-block: 1.4em; }
+.docs-article .highlight pre { margin: 0; }
+.docs-article pre { position: relative; }
+.docs-article .code-copy { position: absolute; top: 8px; right: 8px; opacity: 0; transition: opacity .15s; background: var(--bg-raised); }
+.docs-article pre:hover .code-copy, .docs-article .highlight:hover .code-copy, .docs-article .code-copy:focus-visible { opacity: 1; }
+.docs-article .code-copy.is-copied { opacity: 1; }
+.docs-article details { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; }
+.docs-article summary { cursor: pointer; color: var(--text); font-weight: 550; }
+.docs-article kbd { font-size: 12px; }
+.docs-article .markdown-alert, .docs-article blockquote { background: var(--surface); border-radius: 0 var(--radius) var(--radius) 0; padding: 10px 16px; }
+
+/* GitHub-rendered syntax classes and plain highlight.js output */
+.prose .pl-k, .prose .hljs-keyword, .prose .hljs-built_in, .prose .hljs-selector-tag { color: #ff9e64; }
+.prose .pl-s, .prose .pl-pds, .prose .pl-sr, .prose .hljs-string, .prose .hljs-regexp { color: #a5d6a7; }
+.prose .pl-c, .prose .hljs-comment, .prose .hljs-quote { color: #6e6e78; font-style: italic; }
+.prose .pl-en, .prose .pl-e, .prose .hljs-title, .prose .hljs-function, .prose .hljs-section { color: #82aaff; }
+.prose .pl-c1, .prose .pl-smi, .prose .hljs-number, .prose .hljs-literal, .prose .hljs-symbol { color: #f78c6c; }
+.prose .pl-v, .prose .pl-s1, .prose .hljs-variable, .prose .hljs-params, .prose .hljs-attr, .prose .hljs-property { color: #d4d4d8; }
+.prose .pl-ent, .prose .hljs-name, .prose .hljs-tag { color: #ff9e64; }
+[data-theme="light"] .prose pre { background: #0f0f11; color: #e4e4e7; border-color: transparent; }
+@media (prefers-color-scheme: light) { :root:not([data-theme]) .prose pre { background: #0f0f11; color: #e4e4e7; border-color: transparent; } }
+
+.docs-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); }
+.docs-foot .arrow-link { color: var(--text-2); font-weight: 500; }
+.docs-foot .arrow-link:hover { color: var(--text); }
+
+.docs-toc { position: sticky; top: calc(var(--header-h) + 24px); max-height: calc(100vh - var(--header-h) - 48px); overflow-y: auto; font-size: 13px; }
+.docs-toc h2 { font: 500 11.5px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3); margin: 0 0 10px; }
+.docs-toc ol { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
+.docs-toc li a { display: block; padding: 4px 0 4px 12px; margin-left: -1px; border-left: 1px solid transparent; color: var(--text-3); line-height: 1.4; transition: color .15s, border-color .15s; }
+.docs-toc li.toc-h3 a { padding-left: 24px; }
+.docs-toc li a:hover { color: var(--text); }
+.docs-toc li a.is-active { color: var(--text); border-left-color: var(--accent); }
+.docs-toc:has(ol:empty) { visibility: hidden; }
+
+.docs-shell:has(.docs-hub-marker), .docs-hub .docs-shell { grid-template-columns: 220px minmax(0, 1fr); }
+.docs-hub .docs-toc { display: none; }
+.docs-hub .docs-main { max-width: 920px; }
+.docs-hub .cell h3 { font-size: 16px; letter-spacing: -0.01em; }
+.docs-hub .cell p { font-size: 14.5px; line-height: 1.55; }
+/* The article's own table of contents duplicates the sidebar list. */
+@media (min-width: 1181px) { .docs-article .inline-toc { display: none; } }
+
+@media (max-width: 1180px) {
+  .docs-shell { grid-template-columns: 210px minmax(0, 1fr); }
+  .docs-toc { display: none; }
+}
+@media (max-width: 820px) {
+  .docs-shell { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 16px; }
+  .docs-sidebar { position: static; max-height: none; overflow: visible; }
+  .docs-nav-toggle { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 550; }
+  .docs-nav-toggle svg { width: 16px; height: 16px; }
+  .docs-nav { display: none; margin-top: 12px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+  .docs-sidebar.is-open .docs-nav { display: block; }
+  .docs-article .heading-anchor { display: none; }
+}

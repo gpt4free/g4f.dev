@@ -797,7 +797,7 @@ var URL_MAP = {
 let waitForProviders = (env)=>fetch("https://g4f.dev/dist/js/providers.json")
   .then(r=>r.json()).then(async (p)=>{
     DEFAULT_MODELS = p.serverDefaultModels || {};
-    HIDDEN_SERVERS = p.hiddenServers || {};
+    HIDDEN_SERVERS = Array.isArray(p.hiddenServers) ? p.hiddenServers : Object.keys(p.hiddenServers || {});
     AUTO_PROVIDERS = Object.keys(p.autoProviders||{});
     for (const [key, provider] of Object.entries(p.providers)) {
       if (provider.id) {
@@ -1047,7 +1047,7 @@ async function safe(request, env, ctx) {
       })] }, { headers: getCorsHeaders(request) });
     }
     if (pathname == "/api/map") {
-      waitForProviders ? await waitForProviders() : null;
+      if (waitForProviders && await waitForProviders(env)) waitForProviders = null;
       return Response.json(URL_MAP, { headers: getCorsHeaders(request) });
     }
     if (pathname.startsWith("/srv_")) {
@@ -3124,9 +3124,16 @@ async function handleApiStats(request, env, user, ctx) {
   // The default window moves with the clock; keying the cache by hours keeps
   // it hot for the whole TTL while the returned `since` is at most one TTL old.
   const cacheKey = `STATS:${explicitSince || hours}`;
+  // Aggregated usage/error statistics are public and edge-cached. The
+  // per-isolate MEMBERS_KV operation counters are operational detail: they
+  // are only attached for signed-in callers and are never cached.
+  const withKvMetrics = (data) => jsonResponse({ ...data, kv: membersKvMetrics() }, 200, {
+    "Cache-Control": "private, no-store"
+  });
   const cachedResponse = await getCachedResponse(request, cacheKey);
   if (cachedResponse) {
-    return cachedResponse;
+    if (!user) return cachedResponse;
+    return withKvMetrics(await cachedResponse.json());
   }
 
   let usageRows = [];
@@ -3237,10 +3244,6 @@ async function handleApiStats(request, env, user, ctx) {
     },
     servers: toList(servers, "server"),
     models: toList(models, "model"),
-    kv: Array.from(membersKvUsageStats, ([key_type, stats]) => ({
-      key_type,
-      ...stats
-    })).sort((a, b) => (b.kv_reads + b.kv_writes + b.kv_deletes) - (a.kv_reads + a.kv_writes + a.kv_deletes)),
     partial: usageFailed || errorsFailed
   };
   const response = jsonResponse(payload, 200, {
@@ -3249,7 +3252,13 @@ async function handleApiStats(request, env, user, ctx) {
   if (ctx) {
     ctx.waitUntil(setCachedResponse(request, response.clone(), `public, max-age=${API_STATS_CACHE_TTL}`, cacheKey, ctx));
   }
-  return response;
+  return user ? withKvMetrics(payload) : response;
+}
+function membersKvMetrics() {
+  return Array.from(membersKvUsageStats, ([key_type, stats]) => ({
+    key_type,
+    ...stats
+  })).sort((a, b) => (b.kv_reads + b.kv_writes + b.kv_deletes) - (a.kv_reads + a.kv_writes + a.kv_deletes));
 }
 // ---- R2 usage write coalescing (Class A cost control) ----
 // R2 bills Class A operations (puts) at ~12x the rate of Class B (gets).
@@ -3470,8 +3479,11 @@ async function getServerById(env, serverId, user = null) {
     const cached = await getCachedKv(env, `server:${serverId}`);
     if (cached) {
       const parsed = JSON.parse(cached);
-      if (parsed.id === "srv_mr9dda21bf67b4c62086") {
-        server.base_url = `${server.base_url}/free`
+      // This Pollinations server is served from its free tier. Patch the
+      // returned copy only: mutating the shared public index entry appended
+      // another "/free" on every lookup.
+      if (parsed.id === "srv_mr9dda21bf67b4c62086" && parsed.base_url && !/\/free\/?$/.test(parsed.base_url)) {
+        parsed.base_url = `${parsed.base_url.replace(/\/+$/, "")}/free`;
       }
       return { ...parsed, api_key, default_model: server?.default_model || parsed.default_model, allowed_models: parsed.allowed_models || server?.allowed_models || [] };
     }
@@ -3481,9 +3493,9 @@ async function getServerById(env, serverId, user = null) {
       const owner = await getUser(env, server.owner_id);
       if (owner) {
         const fullServer = (owner.custom_servers || []).find((s) => s.id === serverId);
-        fullServer.allowed_models = server?.allowed_models || fullServer.allowed_models || [];
-        fullServer.default_model = server?.default_model || fullServer.default_model;
         if (fullServer && fullServer.is_public) {
+          fullServer.allowed_models = server?.allowed_models || fullServer.allowed_models || [];
+          fullServer.default_model = server?.default_model || fullServer.default_model;
           fullServer.owner_id = owner.id;
           await putMembersKv(
             env,
@@ -3536,40 +3548,46 @@ async function getServerByLabel(env, label, user = null) {
     if (server) {
       return server;
     }
-    // The KV-backed public server index may be empty (fresh deployment or
-    // local dev). Fall back to the bundled provider worker so /api/<provider>
-    // still works without a KV record.
-    if (env.PROVIDER_WORKERS && ["puter", "pollinations", "ollama", "openrouter", "gemini"].includes(label)) {
-      const baseUrls = {
-        puter: env.PUTER_WORKER_URL,
-        pollinations: env.POLLINATIONS_WORKER_URL,
-        ollama: env.OLLAMA_WORKER_URL,
-        openrouter: env.OPENROUTER_WORKER_URL,
-        gemini: env.GEMINI_WORKER_URL
-      };
-      return {
-        id: label,
-        base_url: baseUrls[label] || `https://${label}.g4f.space`,
-        allowed_models: [],
-        provider_worker: label
-      };
-    }
+    const fallback = bundledProviderServer(env, label);
+    if (fallback) return fallback;
     return server;
   }
   const publicServers = await getPublicServers(env);
-  if (publicServers) {
-    const serverIndex = publicServers.find((s) => s.label.includes(label));
-    if (serverIndex) {
-      const server = await getServerById(env, serverIndex.id, user);
-      if (server && ["puter", "pollinations", "ollama", "openrouter", "gemini"].includes(label)) {
-        server.provider_worker = label;
-      }
-      return server;
-    } else {
-      return null;
+  const serverIndex = publicServers.find((s) => typeof s.label === "string" && s.label.includes(label));
+  if (serverIndex) {
+    const server = await getServerById(env, serverIndex.id, user);
+    if (server && BUNDLED_PROVIDER_LABELS.includes(label)) {
+      server.provider_worker = label;
     }
+    if (server) return server;
   }
-  return null;
+  // The KV-backed public server index and the providers.json index may both
+  // be unavailable (fresh deployment, local dev, upstream outage). Fall back
+  // to the bundled provider worker so /api/<provider> still works.
+  return bundledProviderServer(env, label);
+}
+var BUNDLED_PROVIDER_LABELS = ["puter", "pollinations", "ollama", "openrouter", "gemini"];
+function bundledProviderServer(env, label) {
+  if (!env.PROVIDER_WORKERS) return null;
+  if (label === "community") {
+    // Community tier of the bundled Pollinations worker.
+    const pollinationsBase = (env.POLLINATIONS_WORKER_URL || "https://pollinations.g4f.space").replace(/\/+$/, "");
+    return { id: "community", base_url: `${pollinationsBase}/community`, allowed_models: [], provider_worker: "pollinations" };
+  }
+  if (!BUNDLED_PROVIDER_LABELS.includes(label)) return null;
+  const baseUrls = {
+    puter: env.PUTER_WORKER_URL,
+    pollinations: env.POLLINATIONS_WORKER_URL,
+    ollama: env.OLLAMA_WORKER_URL,
+    openrouter: env.OPENROUTER_WORKER_URL,
+    gemini: env.GEMINI_WORKER_URL
+  };
+  return {
+    id: label,
+    base_url: baseUrls[label] || `https://${label}.g4f.space`,
+    allowed_models: [],
+    provider_worker: label
+  };
 }
 async function updatePublicServerIndex(env, server, ownerId, action) {
   if (!env.MEMBERS_KV) return;
