@@ -513,16 +513,16 @@ framework.askForTranslation = (language, options = {}) => {
         "position:fixed", "left:50%", "bottom:24px", "transform:translateX(-50%)",
         "z-index:2147483647", "max-width:min(92vw,420px)", "display:flex",
         "flex-direction:column", "gap:10px", "padding:14px 16px",
-        "border:1px solid rgba(163,230,53,.45)", "border-radius:14px",
-        "background:#0b100a", "color:#eef5e4", "font:14px/1.4 system-ui,sans-serif",
-        "box-shadow:0 12px 40px rgba(0,0,0,.55)", "box-sizing:border-box",
+        "border:1px solid rgba(255,255,255,.12)", "border-radius:12px",
+        "background:#111113", "color:#ededef", "font:14px/1.45 'Mona Sans',system-ui,sans-serif",
+        "box-shadow:0 20px 50px -16px rgba(0,0,0,.7)", "box-sizing:border-box",
     ].join(";");
 
     const message = document.createElement("div");
     const title = document.createElement("strong");
     title.textContent = `Translate this page to ${name}?`;
     const reason = document.createElement("div");
-    reason.style.cssText = "color:#9fb08c;font-size:12px;margin-top:4px";
+    reason.style.cssText = "color:#a1a1aa;font-size:12.5px;margin-top:4px";
     reason.textContent = options.source === "country"
         ? "Detected from your approximate location."
         : "Detected from your browser language.";
@@ -535,11 +535,11 @@ framework.askForTranslation = (language, options = {}) => {
         el.type = "button";
         el.textContent = label;
         el.style.cssText = [
-            "cursor:pointer", "border-radius:9px", "padding:7px 12px",
+            "cursor:pointer", "border-radius:8px", "padding:7px 12px",
             "font:inherit", "font-size:13px",
             primary
-                ? "border:1px solid #a3e635;background:#a3e635;color:#0b100a;font-weight:600"
-                : "border:1px solid rgba(163,230,53,.3);background:transparent;color:#eef5e4",
+                ? "border:1px solid #ff5a1f;background:#ff5a1f;color:#0b0b0c;font-weight:600"
+                : "border:1px solid rgba(255,255,255,.14);background:transparent;color:#ededef",
         ].join(";");
         return el;
     };

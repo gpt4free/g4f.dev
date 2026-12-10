@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>🦙 Ollama Node Verifier</title>
+<title>Ollama Node Verifier</title>
 <style>
 :root {
   --bg: #0d1117;
@@ -267,12 +267,15 @@ tbody tr:hover { background: rgba(255,255,255,0.02); }
   thead th, tbody td { padding: 6px 8px; font-size: 0.78rem; }
 }
 </style>
+  <link rel="stylesheet" href="/dist/css/miniapp.css">
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
 </head>
 <body>
+<a class="g4f-back" href="/apps/" aria-label="Back to all apps"><img src="/dist/img/g4f.svg" alt="" width="18" height="18"><span>Apps</span></a>
 <div class="container">
 
 <header>
-  <h1>🦙 Ollama Node Verifier</h1>
+  <h1>Ollama Node Verifier</h1>
   <div class="header-actions">
     <label class="toggle-label" title="Step 2: Test each model with /v1/chat/completions or /v1/embeddings">
       <input type="checkbox" id="chkStep2" onchange="onStep2Toggle()">
@@ -282,23 +285,23 @@ tbody tr:hover { background: rgba(255,255,255,0.02); }
       <input type="checkbox" id="chkJsonOut" onchange="updateVerifiedOutput()">
       <span>JSON Output</span>
     </label>
-    <button class="btn-primary" onclick="verifyAll()" id="btnVerify" disabled>▶ Verify All</button>
-    <button class="btn-danger" onclick="stopVerify()" id="btnStop" disabled>⏹ Stop</button>
-    <button class="btn-secondary" onclick="clearAll()">🗑 Clear</button>
+    <button class="btn-primary" onclick="verifyAll()" id="btnVerify" disabled>Verify All</button>
+    <button class="btn-danger" onclick="stopVerify()" id="btnStop" disabled>Stop</button>
+    <button class="btn-secondary" onclick="clearAll()">Clear</button>
   </div>
 </header>
 
-<div class="section-label">📋 Paste Ollama Instance URLs (one per line)</div>
+<div class="section-label">Paste Ollama Instance URLs (one per line)</div>
 <textarea id="urlInput" placeholder="https://ollama.example.com&#10;http://192.168.1.100:11434&#10;https://my-ollama-server.com&#10;..."></textarea>
 
 <div class="stats-bar">
   <div class="stat"><span>Total:</span><span class="value" id="statTotal">0</span></div>
-  <div class="stat success"><span>✅ Alive:</span><span class="value" id="statAlive">0</span></div>
-  <div class="stat fail"><span>❌ Dead:</span><span class="value" id="statDead">0</span></div>
-  <div class="stat warn"><span>⏳ Pending:</span><span class="value" id="statPending">0</span></div>
-  <div class="stat testing"><span>🔄 Testing:</span><span class="value" id="statTesting">0</span></div>
-  <div class="stat"><span>📦 Total Models:</span><span class="value" id="statModels">0</span></div>
-  <div class="stat success"><span>🧪 Verified:</span><span class="value" id="statVerified">0</span></div>
+  <div class="stat success"><span>Alive:</span><span class="value" id="statAlive">0</span></div>
+  <div class="stat fail"><span>Dead:</span><span class="value" id="statDead">0</span></div>
+  <div class="stat warn"><span>Pending:</span><span class="value" id="statPending">0</span></div>
+  <div class="stat testing"><span>Testing:</span><span class="value" id="statTesting">0</span></div>
+  <div class="stat"><span>Total Models:</span><span class="value" id="statModels">0</span></div>
+  <div class="stat success"><span>Verified:</span><span class="value" id="statVerified">0</span></div>
 </div>
 
 <div class="progress-wrap">
@@ -327,7 +330,7 @@ tbody tr:hover { background: rgba(255,255,255,0.02); }
   </table>
 </div>
 
-<div class="section-label">✅ Verified Ollama Instances (copy-ready)</div>
+<div class="section-label">Verified Ollama Instances (copy-ready)</div>
 <div class="verified-output empty" id="verifiedOutput">No verified instances yet…</div>
 
 </div>

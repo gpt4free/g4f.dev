@@ -25,7 +25,7 @@
         .player-container {
             width: 100%;
             max-width: 960px;
-            background: #1a1a2e;
+            background: #0a0a0b;
             border-radius: 16px;
             overflow: hidden;
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
@@ -34,7 +34,7 @@
 
         .player-header {
             padding: 16px 24px;
-            background: linear-gradient(135deg, #16213e, #1a1a2e);
+            background: linear-gradient(135deg, #0a0a0b, #0a0a0b);
             border-bottom: 1px solid #2a2a4a;
             display: flex;
             align-items: center;
@@ -114,7 +114,7 @@
 
         .player-controls {
             padding: 16px 24px;
-            background: #16213e;
+            background: #0a0a0b;
             border-top: 1px solid #2a2a4a;
             display: flex;
             flex-wrap: wrap;
@@ -252,8 +252,11 @@
             border-color: #3498db;
         }
     </style>
+  <link rel="stylesheet" href="/dist/css/miniapp.css">
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
 </head>
 <body>
+<a class="g4f-back" href="/apps/" aria-label="Back to all apps"><img src="/dist/img/g4f.svg" alt="" width="18" height="18"><span>Apps</span></a>
 
 <div class="player-container">
     <div class="player-header">
@@ -270,9 +273,9 @@
     </div>
 
     <div class="player-controls">
-        <button class="btn btn-primary" id="playBtn" onclick="startPlayback()">▶ Play Stream</button>
-        <button class="btn btn-danger" id="stopBtn" onclick="stopPlayback()" style="display:none;">⏹ Stop</button>
-        <button class="btn btn-secondary" id="muteBtn" onclick="toggleMute()">🔇 Mute</button>
+        <button class="btn btn-primary" id="playBtn" onclick="startPlayback()">Play Stream</button>
+        <button class="btn btn-danger" id="stopBtn" onclick="stopPlayback()" style="display:none;">Stop</button>
+        <button class="btn btn-secondary" id="muteBtn" onclick="toggleMute()">Mute</button>
         <label for="qualitySelect" style="font-size:13px; color:#888;">Quality:</label>
         <select class="quality-select" id="qualitySelect" onchange="changeQuality()">
             <option value="-1">Auto</option>

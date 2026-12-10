@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GPT4Free.js React Integration Guide · GPT4Free Docs</title>
+  <meta name="description" content="GPT4Free.js React Integration Guide — GPT4Free documentation: guides, examples and API reference.">
+  <link rel="canonical" href="https://g4f.dev/docs/review/react.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="GPT4Free Docs">
+  <meta property="og:title" content="GPT4Free.js React Integration Guide · GPT4Free Docs">
+  <meta property="og:description" content="GPT4Free.js React Integration Guide — GPT4Free documentation: guides, examples and API reference.">
+  <meta property="og:url" content="https://g4f.dev/docs/review/react.html">
+  <meta property="og:image" content="https://g4f.dev/dist/img/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
+  <link rel="icon" href="/dist/img/g4f-32x32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/dist/img/g4f-180x180.png">
+  <link rel="manifest" href="/dist/img/site.webmanifest">
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/site.css">
+  <link rel="stylesheet" href="/dist/css/docs.css">
+  <script>try{var t=localStorage.getItem("g4f-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+  <script src="/dist/js/site.js" defer></script>
+  <script src="/dist/js/docs.js" defer></script>
+  <script src="/dist/js/framework.js" defer></script>
+</head>
+<body class="translate docs">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header is-solid">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="GPT4Free home"><img src="/dist/img/g4f.svg" alt="" width="24" height="24"><span>GPT4Free</span></a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="/chat/">Chat</a>
+      <a href="/docs/">Docs</a>
+      <a href="/docs/ready_to_use.html">API</a>
+      <a href="/home.html">Tools</a>
+      <a href="/apps/">Apps</a>
+      <a href="/community.html">Community</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener" aria-label="GPT4Free on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg></a>
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme"><svg class="i-moon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M15 10.6A6.3 6.3 0 0 1 7.4 3a6.3 6.3 0 1 0 7.6 7.6Z"/></svg><svg class="i-sun" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M9 1.8v1.6M9 14.6v1.6M1.8 9h1.6M14.6 9h1.6M3.9 3.9 5 5M13 13l1.1 1.1M3.9 14.1 5 13M13 5l1.1-1.1"/></svg></button>
+      <a class="btn btn-ghost btn-sm" href="/members.html">Sign in</a>
+      <a class="btn btn-primary btn-sm" href="/chat/">Open chat</a>
+      <button class="icon-btn menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg></button>
+    </div>
+  </div>
+</header>
+<div class="docs-shell wrap">
+  <aside class="docs-sidebar" aria-label="Documentation">
+    <button class="docs-nav-toggle" type="button" aria-expanded="false" aria-controls="docs-nav"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg><span>Documentation menu</span></button>
+    <nav class="docs-nav" id="docs-nav" aria-label="Documentation pages">
+        <div class="docs-nav-group">
+          <h2>Get started</h2>
+          <ul>
+            <li><a href="/docs/">Overview</a></li>
+            <li><a href="/docs/ready_to_use.html">Hosted endpoints</a></li>
+            <li><a href="/docs/requirements.html">Requirements</a></li>
+            <li><a href="/docs/git.html">Install from Git</a></li>
+            <li><a href="/docs/docker.html">Docker</a></li>
+            <li><a href="/docs/local.html">Run locally</a></li>
+            <li><a href="/docs/selecting_a_provider.html">Selecting a provider</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Clients</h2>
+          <ul>
+            <li><a href="/docs/client.html">Python client</a></li>
+            <li><a href="/docs/async_client.html">Async client</a></li>
+            <li><a href="/docs/client_js.html">JavaScript client</a></li>
+            <li><a href="/docs/client_cli.html">Command line</a></li>
+            <li><a href="/docs/requests.html">HTTP requests</a></li>
+            <li><a href="/docs/interference-api.html">Inference API</a></li>
+            <li><a href="/docs/pydantic_ai.html">Pydantic AI</a></li>
+            <li><a href="/docs/legacy.html">Legacy API</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Features</h2>
+          <ul>
+            <li><a href="/docs/file.html">Files</a></li>
+            <li><a href="/docs/media.html">Media</a></li>
+            <li><a href="/docs/vision.html">Vision</a></li>
+            <li><a href="/docs/image_editing.html">Image editing</a></li>
+            <li><a href="/docs/authentication.html">Authentication</a></li>
+            <li><a href="/docs/mcp-integration.html">MCP integration</a></li>
+            <li><a href="/docs/mcp-usage-guide.html">MCP usage guide</a></li>
+            <li><a href="/docs/reasoning-standardization.html">Reasoning fields</a></li>
+            <li><a href="/docs/challenge-cakes.html">Challenge cakes</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Configure & deploy</h2>
+          <ul>
+            <li><a href="/docs/config.html">Configuration</a></li>
+            <li><a href="/docs/config-yaml-routing.html">config.yaml routing</a></li>
+            <li><a href="/docs/proxy.html">Proxy server</a></li>
+            <li><a href="/docs/gui.html">GUI</a></li>
+            <li><a href="/docs/gui-locales.html">GUI locales</a></li>
+            <li><a href="/docs/webview.html">Webview</a></li>
+            <li><a href="/docs/sandbox-desktop.html">Sandbox desktop</a></li>
+            <li><a href="/docs/build-workflow.html">Build workflow</a></li>
+            <li><a href="/docs/aarch64-compatibility.html">ARM64 compatibility</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Providers</h2>
+          <ul>
+            <li><a href="/docs/providers/">All providers</a></li>
+            <li><a href="/docs/providers-and-models.html">Providers and models</a></li>
+            <li><a href="/docs/guides/create_provider.html">Create a provider</a></li>
+            <li><a href="/docs/qwen-sessions.html">Qwen sessions</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="/docs/backend_api_documentation.html">Backend API</a></li>
+            <li><a href="/docs/api-route.html">API route</a></li>
+            <li><a href="/api-docs.html">REST reference</a></li>
+            <li><a href="/docs/guides/help_me.html">Help and FAQ</a></li>
+            <li><a href="/docs/guides/phone.html">Run on a phone</a></li>
+            <li><a href="/docs/guides/openclaw.html">OpenClaw</a></li>
+            <li><a href="/docs/review/">Integration reviews</a></li>
+            <li><a href="/docs/powered-by.html">Powered by G4F</a></li>
+          </ul>
+        </div>
+    </nav>
+  </aside>
+  <main id="main" class="docs-main">
+    <article class="prose docs-article" id="docs-article">
+<h1>GPT4Free.js React Integration Guide</h1>
+<h2>Overview</h2>
+<p>This guide explains how to integrate the GPT4Free.js client into your React applications for AI-powered features like chat completions, image generation, and multi-provider support.</p>
+<hr>
+<h2>Installation</h2>
+<h3>NPM/Yarn</h3>
+<pre><code class="language-bash"># Using npm
+npm install @gpt4free/g4f.dev
+
+# Using yarn
+yarn add @gpt4free/g4f.dev</code></pre>
+<h3>CDN (Alternative)</h3>
+<pre><code class="language-html">&lt;script type=&quot;module&quot;&gt;
+  import { Client, PollinationsAI, DeepInfra } from &#x27;https://g4f.dev/dist/js/client.js&#x27;;
+&lt;/script&gt;</code></pre>
+<hr>
+<h2>Basic Setup</h2>
+<h3>1. Create a Client Hook</h3>
+<pre><code class="language-jsx">// hooks/useAIClient.js
+import { useState, useCallback } from &#x27;react&#x27;;
+import { PollinationsAI, DeepInfra, Together } from &#x27;@gpt4free/g4f.dev&#x27;;
+
+export const useAIClient = () =&gt; {
+  const [client, setClient] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const initializeClient = useCallback((provider, apiKey = null) =&gt; {
+    try {
+      setError(null);
+      
+      switch (provider) {
+        case &#x27;pollinations&#x27;:
+          setClient(new PollinationsAI({ apiKey }));
+          break;
+        case &#x27;deepinfra&#x27;:
+          setClient(new DeepInfra({ apiKey }));
+          break;
+        case &#x27;together&#x27;:
+          setClient(new Together({ apiKey }));
+          break;
+        default:
+          throw new Error(`Unsupported provider: ${provider}`);
+      }
+    } catch (err) {
+      setError(err.message);
+    }
+  }, []);
+
+  return {
+    client,
+    isLoading,
+    error,
+    initializeClient,
+    setIsLoading,
+    setError
+  };
+};</code></pre>
+<h3>2. Provider Configuration Component</h3>
+<pre><code class="language-jsx">// components/AIProviderSetup.jsx
+import { useState } from &#x27;react&#x27;;
+
+const AIProviderSetup = ({ onProviderSelect }) =&gt; {
+  const [provider, setProvider] = useState(&#x27;pollinations&#x27;);
+  const [apiKey, setApiKey] = useState(&#x27;&#x27;);
+
+  const handleSubmit = (e) =&gt; {
+    e.preventDefault();
+    onProviderSelect(provider, apiKey);
+  };
+
+  return (
+    &lt;div className=&quot;provider-setup&quot;&gt;
+      &lt;h2&gt;AI Provider Setup&lt;/h2&gt;
+      &lt;form onSubmit={handleSubmit}&gt;
+        &lt;div className=&quot;form-group&quot;&gt;
+          &lt;label&gt;Provider:&lt;/label&gt;
+          &lt;select 
+            value={provider} 
+            onChange={(e) =&gt; setProvider(e.target.value)}
+          &gt;
+            &lt;option value=&quot;pollinations&quot;&gt;Pollinations AI&lt;/option&gt;
+            &lt;option value=&quot;deepinfra&quot;&gt;DeepInfra&lt;/option&gt;
+            &lt;option value=&quot;together&quot;&gt;Together AI&lt;/option&gt;
+            &lt;option value=&quot;huggingface&quot;&gt;HuggingFace&lt;/option&gt;
+          &lt;/select&gt;
+        &lt;/div&gt;
+        
+        &lt;div className=&quot;form-group&quot;&gt;
+          &lt;label&gt;API Key (optional for some providers):&lt;/label&gt;
+          &lt;input
+            type=&quot;password&quot;
+            value={apiKey}
+            onChange={(e) =&gt; setApiKey(e.target.value)}
+            placeholder=&quot;Enter your API key&quot;
+          /&gt;
+        &lt;/div&gt;
+        
+        &lt;button type=&quot;submit&quot;&gt;Connect&lt;/button&gt;
+      &lt;/form&gt;
+    &lt;/div&gt;
+  );
+};
+
+export default AIProviderSetup;</code></pre>
+<hr>
+<h2>Chat Implementation</h2>
+<h3>1. Chat Hook</h3>
+<pre><code class="language-jsx">// hooks/useAIChat.js
+import { useState, useCallback, useRef } from &#x27;react&#x27;;
+
+export const useAIChat = (client) =&gt; {
+  const [messages, setMessages] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [streamingContent, setStreamingContent] = useState(&#x27;&#x27;);
+  const abortControllerRef = useRef(null);
+
+  const sendMessage = useCallback(async (userMessage, model = &#x27;gpt-4.1&#x27;, options = {}) =&gt; {
+    if (!client) {
+      throw new Error(&#x27;AI client not initialized&#x27;);
+    }
+
+    setIsLoading(true);
+    setStreamingContent(&#x27;&#x27;);
+    abortControllerRef.current = new AbortController();
+
+    try {
+      const newMessages = [
+        ...messages,
+        { role: &#x27;user&#x27;, content: userMessage }
+      ];
+
+      setMessages(newMessages);
+
+      const response = await client.chat.completions.create({
+        model,
+        messages: newMessages,
+        stream: options.stream || false,
+        signal: abortControllerRef.current.signal,
+        ...options
+      });
+
+      if (options.stream) {
+        // Handle streaming response
+        let fullContent = &#x27;&#x27;;
+        for await (const chunk of response) {
+          const content = chunk.choices[0]?.delta?.content || &#x27;&#x27;;
+          fullContent += content;
+          setStreamingContent(fullContent);
+        }
+        
+        setMessages(prev =&gt; [
+          ...prev,
+          { role: &#x27;assistant&#x27;, content: fullContent }
+        ]);
+        setStreamingContent(&#x27;&#x27;);
+      } else {
+        // Handle regular response
+        const assistantMessage = response.choices[0]?.message?.content;
+        setMessages(prev =&gt; [
+          ...prev,
+          { role: &#x27;assistant&#x27;, content: assistantMessage }
+        ]);
+      }
+    } catch (error) {
+      if (error.name !== &#x27;AbortError&#x27;) {
+        console.error(&#x27;Chat error:&#x27;, error);
+        setMessages(prev =&gt; [
+          ...prev,
+          { role: &#x27;assistant&#x27;, content: &#x27;Sorry, I encountered an error. Please try again.&#x27; }
+        ]);
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  }, [client, messages]);
+
+  const stopGeneration = useCallback(() =&gt; {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      setIsLoading(false);
+      setStreamingContent(&#x27;&#x27;);
+    }
+  }, []);
+
+  const clearChat = useCallback(() =&gt; {
+    setMessages([]);
+    setStreamingContent(&#x27;&#x27;);
+  }, []);
+
+  return {
+    messages,
+    isLoading,
+    streamingContent,
+    sendMessage,
+    stopGeneration,
+    clearChat
+  };
+};</code></pre>
+<h3>2. Chat Component</h3>
+<pre><code class="language-jsx">// components/AIChat.jsx
+import { useState, useRef, useEffect } from &#x27;react&#x27;;
+import { useAIChat } from &#x27;../hooks/useAIChat&#x27;;
+
+const AIChat = ({ client }) =&gt; {
+  const [input, setInput] = useState(&#x27;&#x27;);
+  const [model, setModel] = useState(&#x27;gpt-4.1&#x27;);
+  const [availableModels, setAvailableModels] = useState([]);
+  const messagesEndRef = useRef(null);
+  
+  const {
+    messages,
+    isLoading,
+    streamingContent,
+    sendMessage,
+    stopGeneration,
+    clearChat
+  } = useAIChat(client);
+
+  // Load available models
+  useEffect(() =&gt; {
+    if (client) {
+      client.models.list()
+        .then(models =&gt; {
+          const chatModels = models.filter(m =&gt; m.type === &#x27;chat&#x27;);
+          setAvailableModels(chatModels);
+        })
+        .catch(console.error);
+    }
+  }, [client]);
+
+  const handleSubmit = async (e) =&gt; {
+    e.preventDefault();
+    if (!input.trim() || isLoading) return;
+
+    await sendMessage(input, model, { stream: true });
+    setInput(&#x27;&#x27;);
+  };
+
+  const scrollToBottom = () =&gt; {
+    messagesEndRef.current?.scrollIntoView({ behavior: &#x27;smooth&#x27; });
+  };
+
+  useEffect(() =&gt; {
+    scrollToBottom();
+  }, [messages, streamingContent]);
+
+  if (!client) {
+    return &lt;div&gt;Please set up an AI provider first.&lt;/div&gt;;
+  }
+
+  return (
+    &lt;div className=&quot;ai-chat&quot;&gt;
+      &lt;div className=&quot;chat-header&quot;&gt;
+        &lt;select 
+          value={model} 
+          onChange={(e) =&gt; setModel(e.target.value)}
+        &gt;
+          {availableModels.map(model =&gt; (
+            &lt;option key={model.id} value={model.id}&gt;
+              {model.id}
+            &lt;/option&gt;
+          ))}
+        &lt;/select&gt;
+        &lt;button onClick={clearChat}&gt;Clear Chat&lt;/button&gt;
+      &lt;/div&gt;
+
+      &lt;div className=&quot;messages-container&quot;&gt;
+        {messages.map((message, index) =&gt; (
+          &lt;div key={index} className={`message ${message.role}`}&gt;
+            &lt;strong&gt;{message.role === &#x27;user&#x27; ? &#x27;You&#x27; : &#x27;Assistant&#x27;}:&lt;/strong&gt;
+            &lt;div className=&quot;message-content&quot;&gt;
+              {message.content}
+            &lt;/div&gt;
+          &lt;/div&gt;
+        ))}
+        
+        {streamingContent &amp;&amp; (
+          &lt;div className=&quot;message assistant&quot;&gt;
+            &lt;strong&gt;Assistant:&lt;/strong&gt;
+            &lt;div className=&quot;message-content streaming&quot;&gt;
+              {streamingContent}
+            &lt;/div&gt;
+          &lt;/div&gt;
+        )}
+        
+        &lt;div ref={messagesEndRef} /&gt;
+      &lt;/div&gt;
+
+      &lt;form onSubmit={handleSubmit} className=&quot;chat-input-form&quot;&gt;
+        &lt;input
+          type=&quot;text&quot;
+          value={input}
+          onChange={(e) =&gt; setInput(e.target.value)}
+          placeholder=&quot;Type your message...&quot;
+          disabled={isLoading}
+        /&gt;
+        &lt;button 
+          type=&quot;submit&quot; 
+          disabled={isLoading || !input.trim()}
+        &gt;
+          Send
+        &lt;/button&gt;
+        {isLoading &amp;&amp; (
+          &lt;button type=&quot;button&quot; onClick={stopGeneration}&gt;
+            Stop
+          &lt;/button&gt;
+        )}
+      &lt;/form&gt;
+    &lt;/div&gt;
+  );
+};
+
+export default AIChat;</code></pre>
+<hr>
+<h2>Image Generation</h2>
+<pre><code class="language-jsx">// components/ImageGenerator.jsx
+import { useState } from &#x27;react&#x27;;
+
+const ImageGenerator = ({ client }) =&gt; {
+  const [prompt, setPrompt] = useState(&#x27;&#x27;);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generatedImages, setGeneratedImages] = useState([]);
+  const [model, setModel] = useState(&#x27;flux&#x27;);
+
+  const generateImage = async () =&gt; {
+    if (!prompt.trim() || !client) return;
+
+    setIsGenerating(true);
+    try {
+      const result = await client.images.generate({
+        model,
+        prompt: prompt.trim(),
+        size: &#x27;512x512&#x27;
+      });
+
+      setGeneratedImages(prev =&gt; [
+        { prompt, url: result.data[0].url, timestamp: new Date() },
+        ...prev
+      ]);
+    } catch (error) {
+      console.error(&#x27;Image generation error:&#x27;, error);
+      alert(&#x27;Failed to generate image. Please try again.&#x27;);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  return (
+    &lt;div className=&quot;image-generator&quot;&gt;
+      &lt;h3&gt;AI Image Generation&lt;/h3&gt;
+      
+      &lt;div className=&quot;generator-controls&quot;&gt;
+        &lt;select value={model} onChange={(e) =&gt; setModel(e.target.value)}&gt;
+          &lt;option value=&quot;flux&quot;&gt;Flux&lt;/option&gt;
+          &lt;option value=&quot;gpt-image&quot;&gt;GPT Image&lt;/option&gt;
+          &lt;option value=&quot;sdxl-turbo&quot;&gt;SDXL Turbo&lt;/option&gt;
+        &lt;/select&gt;
+        
+        &lt;input
+          type=&quot;text&quot;
+          value={prompt}
+          onChange={(e) =&gt; setPrompt(e.target.value)}
+          placeholder=&quot;Describe the image you want to generate...&quot;
+          onKeyPress={(e) =&gt; e.key === &#x27;Enter&#x27; &amp;&amp; generateImage()}
+        /&gt;
+        
+        &lt;button 
+          onClick={generateImage} 
+          disabled={isGenerating || !prompt.trim()}
+        &gt;
+          {isGenerating ? &#x27;Generating...&#x27; : &#x27;Generate Image&#x27;}
+        &lt;/button&gt;
+      &lt;/div&gt;
+
+      &lt;div className=&quot;generated-images&quot;&gt;
+        {generatedImages.map((image, index) =&gt; (
+          &lt;div key={index} className=&quot;generated-image&quot;&gt;
+            &lt;img src={image.url} alt={image.prompt} /&gt;
+            &lt;p&gt;{image.prompt}&lt;/p&gt;
+            &lt;small&gt;{image.timestamp.toLocaleString()}&lt;/small&gt;
+          &lt;/div&gt;
+        ))}
+      &lt;/div&gt;
+    &lt;/div&gt;
+  );
+};
+
+export default ImageGenerator;</code></pre>
+<hr>
+<h2>Complete App Integration</h2>
+<pre><code class="language-jsx">// App.jsx
+import { useState } from &#x27;react&#x27;;
+import AIProviderSetup from &#x27;./components/AIProviderSetup&#x27;;
+import AIChat from &#x27;./components/AIChat&#x27;;
+import ImageGenerator from &#x27;./components/ImageGenerator&#x27;;
+import { useAIClient } from &#x27;./hooks/useAIClient&#x27;;
+
+function App() {
+  const [activeTab, setActiveTab] = useState(&#x27;chat&#x27;);
+  const { client, initializeClient } = useAIClient();
+
+  return (
+    &lt;div className=&quot;app&quot;&gt;
+      &lt;header&gt;
+        &lt;h1&gt;GPT4Free.js React App&lt;/h1&gt;
+      &lt;/header&gt;
+
+      &lt;main&gt;
+        {!client ? (
+          &lt;AIProviderSetup onProviderSelect={initializeClient} /&gt;
+        ) : (
+          &lt;&gt;
+            &lt;nav className=&quot;tabs&quot;&gt;
+              &lt;button 
+                className={activeTab === &#x27;chat&#x27; ? &#x27;active&#x27; : &#x27;&#x27;}
+                onClick={() =&gt; setActiveTab(&#x27;chat&#x27;)}
+              &gt;
+                Chat
+              &lt;/button&gt;
+              &lt;button 
+                className={activeTab === &#x27;images&#x27; ? &#x27;active&#x27; : &#x27;&#x27;}
+                onClick={() =&gt; setActiveTab(&#x27;images&#x27;)}
+              &gt;
+                Image Generation
+              &lt;/button&gt;
+            &lt;/nav&gt;
+
+            &lt;div className=&quot;tab-content&quot;&gt;
+              {activeTab === &#x27;chat&#x27; &amp;&amp; &lt;AIChat client={client} /&gt;}
+              {activeTab === &#x27;images&#x27; &amp;&amp; &lt;ImageGenerator client={client} /&gt;}
+            &lt;/div&gt;
+          &lt;/&gt;
+        )}
+      &lt;/main&gt;
+    &lt;/div&gt;
+  );
+}
+
+export default App;</code></pre>
+<hr>
+<h2>Error Handling and Loading States</h2>
+<pre><code class="language-jsx">// components/ErrorBoundary.jsx
+import { Component } from &#x27;react&#x27;;
+
+class ErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error, errorInfo) {
+    console.error(&#x27;AI Client Error:&#x27;, error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        &lt;div className=&quot;error-boundary&quot;&gt;
+          &lt;h2&gt;Something went wrong&lt;/h2&gt;
+          &lt;p&gt;{this.state.error?.message}&lt;/p&gt;
+          &lt;button onClick={() =&gt; this.setState({ hasError: false, error: null })}&gt;
+            Try Again
+          &lt;/button&gt;
+        &lt;/div&gt;
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
+export default ErrorBoundary;</code></pre>
+<hr>
+<h2>Styling (CSS)</h2>
+<pre><code class="language-css">/* styles.css */
+.app {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.provider-setup {
+  border: 1px solid #ddd;
+  padding: 20px;
+  border-radius: 8px;
+}
+
+.form-group {
+  margin-bottom: 15px;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 5px;
+  font-weight: bold;
+}
+
+.form-group input,
+.form-group select {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.tabs {
+  display: flex;
+  margin-bottom: 20px;
+}
+
+.tabs button {
+  padding: 10px 20px;
+  border: none;
+  background: #f0f0f0;
+  cursor: pointer;
+}
+
+.tabs button.active {
+  background: #007bff;
+  color: white;
+}
+
+.ai-chat {
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.chat-header {
+  padding: 10px;
+  background: #f8f9fa;
+  border-bottom: 1px solid #ddd;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.messages-container {
+  height: 400px;
+  overflow-y: auto;
+  padding: 10px;
+}
+
+.message {
+  margin-bottom: 15px;
+  padding: 10px;
+  border-radius: 8px;
+}
+
+.message.user {
+  background: #007bff;
+  color: white;
+  margin-left: 20%;
+}
+
+.message.assistant {
+  background: #f8f9fa;
+  margin-right: 20%;
+}
+
+.message-content.streaming {
+  color: #666;
+  font-style: italic;
+}
+
+.chat-input-form {
+  display: flex;
+  padding: 10px;
+  border-top: 1px solid #ddd;
+}
+
+.chat-input-form input {
+  flex: 1;
+  padding: 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  margin-right: 10px;
+}
+
+.image-generator {
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.generator-controls {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.generated-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 15px;
+}
+
+.generated-image {
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 10px;
+  text-align: center;
+}
+
+.generated-image img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+}</code></pre>
+<hr>
+<h2>Best Practices</h2>
+<ol><li><p><strong>Error Boundaries</strong>: Wrap AI components with error boundaries</p></li><li><p><strong>Loading States</strong>: Always show loading indicators during API calls</p></li><li><p><strong>Abort Controllers</strong>: Implement cancellation for long-running requests</p></li><li><p><strong>Local Storage</strong>: Persist chat history and settings</p></li><li><p><strong>Rate Limiting</strong>: Implement client-side rate limiting if needed</p></li><li><p><strong>Model Validation</strong>: Validate models against provider capabilities</p></li></ol>
+<hr>
+<h2>Example Usage in Next.js</h2>
+<p>For Next.js applications, you might need to handle server-side rendering:</p>
+<pre><code class="language-jsx">// components/ClientSideAIChat.jsx
+&#x27;use client&#x27;;
+
+import { useState, useEffect } from &#x27;react&#x27;;
+import { useAIClient } from &#x27;../hooks/useAIClient&#x27;;
+import AIChat from &#x27;./AIChat&#x27;;
+
+export default function ClientSideAIChat() {
+  const { client, initializeClient } = useAIClient();
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() =&gt; {
+    setIsClient(true);
+  }, []);
+
+  if (!isClient) {
+    return &lt;div&gt;Loading...&lt;/div&gt;;
+  }
+
+  return client ? &lt;AIChat client={client} /&gt; : &lt;AIProviderSetup onProviderSelect={initializeClient} /&gt;;
+}</code></pre>
+<p>This integration provides a robust foundation for building AI-powered React applications with GPT4Free.js!</p>
+    </article>
+    <footer class="docs-foot">
+      <a class="arrow-link" href="https://github.com/xtekky/gpt4free/tree/main/docs" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg> Edit on GitHub</a>
+      <a class="arrow-link" href="https://github.com/xtekky/gpt4free/issues/new" target="_blank" rel="noopener">Report a problem <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+    </footer>
+  </main>
+  <aside class="docs-toc" aria-label="On this page">
+    <h2>On this page</h2>
+    <ol id="docs-toc-list"></ol>
+  </aside>
+</div>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/"><img src="/dist/img/g4f.svg" alt="" width="24" height="24" loading="lazy"><span>GPT4Free</span></a>
+        <p class="footer-note">An open-source project that makes AI models reachable through one free, OpenAI-compatible interface. Not affiliated with OpenAI.</p>
+      </div>
+      <div>
+        <h2>Product</h2>
+        <ul>
+          <li><a href="/chat/">Chat</a></li>
+          <li><a href="/playground/">Playground</a></li>
+          <li><a href="/search.html">Search</a></li>
+          <li><a href="/home.html">Tools</a></li>
+          <li><a href="/apps/">Apps</a></li>
+          <li><a href="/#download">Downloads</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Developers</h2>
+        <ul>
+          <li><a href="/docs/">Documentation</a></li>
+          <li><a href="/docs/ready_to_use.html">Hosted endpoints</a></li>
+          <li><a href="/api-docs.html">API reference</a></li>
+          <li><a href="/docs/providers/">Providers</a></li>
+          <li><a href="/status.html">Status</a></li>
+          <li><a href="/stats.html">Usage stats</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <ul>
+          <li><a href="/manifesto.html">Manifesto</a></li>
+          <li><a href="/community.html">Community</a></li>
+          <li><a href="/members.html">Members</a></li>
+          <li><a href="/transparency.html">Transparency</a></li>
+          <li><a href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener">GitHub</a></li>
+          <li><a href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener">Discord</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>&copy; <span data-year>2026</span> GPT4Free contributors</span>
+      <span class="cluster" style="--gap:18px"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="https://github.com/gpt4free/g4f.dev" target="_blank" rel="noopener">Site source</a></span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

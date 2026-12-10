@@ -1,0 +1,48 @@
+/* Shared layer for the mini apps in /apps: self-hosted fonts and a way back to the gallery. */
+@font-face {
+  font-family: "Mona Sans";
+  src: url("/dist/fonts/mona-sans-latin.woff2") format("woff2");
+  font-weight: 300 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/dist/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+.g4f-back {
+  position: fixed;
+  z-index: 2147483000;
+  top: 50%;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  max-width: 34px;
+  padding: 0 10px 0 8px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 0;
+  border-radius: 0 10px 10px 0;
+  background: rgba(10, 10, 11, 0.78);
+  color: #ededef;
+  font: 500 12px/1 "Mona Sans", system-ui, sans-serif;
+  white-space: nowrap;
+  text-decoration: none;
+  transform: translateY(-50%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  opacity: 0.6;
+  transition: opacity 0.15s ease, max-width 0.2s ease;
+}
+.g4f-back:hover,
+.g4f-back:focus-visible { opacity: 1; max-width: 120px; }
+.g4f-back:focus-visible { outline: 2px solid #ff5a1f; outline-offset: 2px; }
+.g4f-back img { flex: none; width: 18px; height: 18px; }
+@media print { .g4f-back { display: none; } }
+.g4f-back span { opacity: 0; transition: opacity 0.15s ease; }
+.g4f-back:hover span,
+.g4f-back:focus-visible span { opacity: 1; }

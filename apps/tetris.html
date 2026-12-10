@@ -201,8 +201,11 @@
   Author: ChatGPT
   Date: 2024
 -->
+  <link rel="stylesheet" href="/dist/css/miniapp.css">
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
 </head>
 <body>
+<a class="g4f-back" href="/apps/" aria-label="Back to all apps"><img src="/dist/img/g4f.svg" alt="" width="18" height="18"><span>Apps</span></a>
 <header>TETRIS</header>
 <main>
   <div id="tetris" aria-label="Tetris game grid" role="grid" tabindex="0"></div>
@@ -223,7 +226,7 @@
       <button id="rotate" aria-label="Rotate piece">⟳</button>
       <button id="down" aria-label="Soft drop">↓</button>
       <button id="drop" aria-label="Hard drop">⬇</button>
-      <button id="pause" aria-pressed="false" aria-label="Pause or resume game">⏸/▶</button>
+      <button id="pause" aria-pressed="false" aria-label="Pause or resume game">/</button>
       <button id="restart" aria-label="Restart game">⟲</button>
     </div>
   </section>

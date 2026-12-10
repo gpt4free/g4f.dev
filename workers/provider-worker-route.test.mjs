@@ -125,7 +125,7 @@ console.log("PASS: OpenRouter base URL uses bundled provider worker");
 
 // /quota for the new hosts maps to the Pollinations balance endpoint so a
 // health check never turns into a chat completion.
-const mapResponse = await worker.fetch(new Request("https://g4f.space/map"), env, ctx);
+const mapResponse = await worker.fetch(new Request("https://g4f.space/api/map"), env, ctx);
 const urlMap = await mapResponse.json();
 for (const baseUrl of POLLINATIONS_BASE_URLS) {
   const key = `${baseUrl}/quota`;

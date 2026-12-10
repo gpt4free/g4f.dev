@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gemini · GPT4Free Docs</title>
+  <meta name="description" content="Gemini — GPT4Free documentation: guides, examples and API reference.">
+  <link rel="canonical" href="https://g4f.dev/docs/providers/gemini.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="GPT4Free Docs">
+  <meta property="og:title" content="Gemini · GPT4Free Docs">
+  <meta property="og:description" content="Gemini — GPT4Free documentation: guides, examples and API reference.">
+  <meta property="og:url" content="https://g4f.dev/docs/providers/gemini.html">
+  <meta property="og:image" content="https://g4f.dev/dist/img/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
+  <link rel="icon" href="/dist/img/g4f-32x32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/dist/img/g4f-180x180.png">
+  <link rel="manifest" href="/dist/img/site.webmanifest">
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/site.css">
+  <link rel="stylesheet" href="/dist/css/docs.css">
+  <script>try{var t=localStorage.getItem("g4f-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+  <script src="/dist/js/site.js" defer></script>
+  <script src="/dist/js/docs.js" defer></script>
+  <script src="/dist/js/framework.js" defer></script>
+</head>
+<body class="translate docs">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header is-solid">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="GPT4Free home"><img src="/dist/img/g4f.svg" alt="" width="24" height="24"><span>GPT4Free</span></a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="/chat/">Chat</a>
+      <a href="/docs/">Docs</a>
+      <a href="/docs/ready_to_use.html">API</a>
+      <a href="/home.html">Tools</a>
+      <a href="/apps/">Apps</a>
+      <a href="/community.html">Community</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener" aria-label="GPT4Free on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg></a>
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme"><svg class="i-moon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M15 10.6A6.3 6.3 0 0 1 7.4 3a6.3 6.3 0 1 0 7.6 7.6Z"/></svg><svg class="i-sun" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M9 1.8v1.6M9 14.6v1.6M1.8 9h1.6M14.6 9h1.6M3.9 3.9 5 5M13 13l1.1 1.1M3.9 14.1 5 13M13 5l1.1-1.1"/></svg></button>
+      <a class="btn btn-ghost btn-sm" href="/members.html">Sign in</a>
+      <a class="btn btn-primary btn-sm" href="/chat/">Open chat</a>
+      <button class="icon-btn menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg></button>
+    </div>
+  </div>
+</header>
+<div class="docs-shell wrap">
+  <aside class="docs-sidebar" aria-label="Documentation">
+    <button class="docs-nav-toggle" type="button" aria-expanded="false" aria-controls="docs-nav"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg><span>Documentation menu</span></button>
+    <nav class="docs-nav" id="docs-nav" aria-label="Documentation pages">
+        <div class="docs-nav-group">
+          <h2>Get started</h2>
+          <ul>
+            <li><a href="/docs/">Overview</a></li>
+            <li><a href="/docs/ready_to_use.html">Hosted endpoints</a></li>
+            <li><a href="/docs/requirements.html">Requirements</a></li>
+            <li><a href="/docs/git.html">Install from Git</a></li>
+            <li><a href="/docs/docker.html">Docker</a></li>
+            <li><a href="/docs/local.html">Run locally</a></li>
+            <li><a href="/docs/selecting_a_provider.html">Selecting a provider</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Clients</h2>
+          <ul>
+            <li><a href="/docs/client.html">Python client</a></li>
+            <li><a href="/docs/async_client.html">Async client</a></li>
+            <li><a href="/docs/client_js.html">JavaScript client</a></li>
+            <li><a href="/docs/client_cli.html">Command line</a></li>
+            <li><a href="/docs/requests.html">HTTP requests</a></li>
+            <li><a href="/docs/interference-api.html">Inference API</a></li>
+            <li><a href="/docs/pydantic_ai.html">Pydantic AI</a></li>
+            <li><a href="/docs/legacy.html">Legacy API</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Features</h2>
+          <ul>
+            <li><a href="/docs/file.html">Files</a></li>
+            <li><a href="/docs/media.html">Media</a></li>
+            <li><a href="/docs/vision.html">Vision</a></li>
+            <li><a href="/docs/image_editing.html">Image editing</a></li>
+            <li><a href="/docs/authentication.html">Authentication</a></li>
+            <li><a href="/docs/mcp-integration.html">MCP integration</a></li>
+            <li><a href="/docs/mcp-usage-guide.html">MCP usage guide</a></li>
+            <li><a href="/docs/reasoning-standardization.html">Reasoning fields</a></li>
+            <li><a href="/docs/challenge-cakes.html">Challenge cakes</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Configure & deploy</h2>
+          <ul>
+            <li><a href="/docs/config.html">Configuration</a></li>
+            <li><a href="/docs/config-yaml-routing.html">config.yaml routing</a></li>
+            <li><a href="/docs/proxy.html">Proxy server</a></li>
+            <li><a href="/docs/gui.html">GUI</a></li>
+            <li><a href="/docs/gui-locales.html">GUI locales</a></li>
+            <li><a href="/docs/webview.html">Webview</a></li>
+            <li><a href="/docs/sandbox-desktop.html">Sandbox desktop</a></li>
+            <li><a href="/docs/build-workflow.html">Build workflow</a></li>
+            <li><a href="/docs/aarch64-compatibility.html">ARM64 compatibility</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Providers</h2>
+          <ul>
+            <li><a href="/docs/providers/">All providers</a></li>
+            <li><a href="/docs/providers-and-models.html">Providers and models</a></li>
+            <li><a href="/docs/guides/create_provider.html">Create a provider</a></li>
+            <li><a href="/docs/qwen-sessions.html">Qwen sessions</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="/docs/backend_api_documentation.html">Backend API</a></li>
+            <li><a href="/docs/api-route.html">API route</a></li>
+            <li><a href="/api-docs.html">REST reference</a></li>
+            <li><a href="/docs/guides/help_me.html">Help and FAQ</a></li>
+            <li><a href="/docs/guides/phone.html">Run on a phone</a></li>
+            <li><a href="/docs/guides/openclaw.html">OpenClaw</a></li>
+            <li><a href="/docs/review/">Integration reviews</a></li>
+            <li><a href="/docs/powered-by.html">Powered by G4F</a></li>
+          </ul>
+        </div>
+    </nav>
+  </aside>
+  <main id="main" class="docs-main">
+    <article class="prose docs-article" id="docs-article">
+<h1>Gemini</h1>
+<p>Google's Gemini AI models via the Generative Language API.</p>
+<h2>Requirements</h2>
+<ul><li><p><strong>API Key</strong>: Required (get from <a href="https://aistudio.google.com/app/apikey">Google AI Studio</a>)</p></li><li><p><strong>Authentication</strong>: API key based</p></li></ul>
+<h2>API Routes</h2>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>URL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BaseURL</td>
+<td><code>https://generativelanguage.googleapis.com/v1beta/openai</code></td>
+</tr>
+<tr>
+<td>Proxy</td>
+<td><code>https://g4f.space/api/gemini</code></td>
+</tr>
+</tbody>
+</table>
+<h2>Available Models</h2>
+<ul><li><p><code>gemini-2.5-flash</code> (recommended)</p></li><li><p><code>gemini-2.5-flash-lite</code></p></li></ul>
+<h2>Examples</h2>
+<h3>Python</h3>
+<pre><code class="language-python">from g4f.client import Client
+from g4f.Provider import GeminiPro
+
+# API key is required
+client = Client(provider=GeminiPro, api_key=&quot;YOUR_GOOGLE_API_KEY&quot;)
+
+response = client.chat.completions.create(
+    model=&quot;gemini-2.5-flash&quot;,
+    messages=[
+        {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;Hello, how are you?&quot;}
+    ],
+)
+
+print(response.choices[0].message.content)</code></pre>
+<h3>JavaScript</h3>
+<pre><code class="language-javascript">import { createClient } from &#x27;@gpt4free/g4f.dev/providers&#x27;;
+
+const client = await createClient(&quot;gemini&quot;, { apiKey: &#x27;YOUR_GOOGLE_API_KEY&#x27; });
+
+const response = await client.chat.completions.create({
+    model: &quot;gemini-2.5-flash&quot;,
+    messages: [
+        { role: &quot;user&quot;, content: &quot;Hello, how are you?&quot; }
+    ],
+});
+
+console.log(response.choices[0].message.content);</code></pre>
+    </article>
+    <footer class="docs-foot">
+      <a class="arrow-link" href="https://github.com/xtekky/gpt4free/tree/main/docs" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg> Edit on GitHub</a>
+      <a class="arrow-link" href="https://github.com/xtekky/gpt4free/issues/new" target="_blank" rel="noopener">Report a problem <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+    </footer>
+  </main>
+  <aside class="docs-toc" aria-label="On this page">
+    <h2>On this page</h2>
+    <ol id="docs-toc-list"></ol>
+  </aside>
+</div>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/"><img src="/dist/img/g4f.svg" alt="" width="24" height="24" loading="lazy"><span>GPT4Free</span></a>
+        <p class="footer-note">An open-source project that makes AI models reachable through one free, OpenAI-compatible interface. Not affiliated with OpenAI.</p>
+      </div>
+      <div>
+        <h2>Product</h2>
+        <ul>
+          <li><a href="/chat/">Chat</a></li>
+          <li><a href="/playground/">Playground</a></li>
+          <li><a href="/search.html">Search</a></li>
+          <li><a href="/home.html">Tools</a></li>
+          <li><a href="/apps/">Apps</a></li>
+          <li><a href="/#download">Downloads</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Developers</h2>
+        <ul>
+          <li><a href="/docs/">Documentation</a></li>
+          <li><a href="/docs/ready_to_use.html">Hosted endpoints</a></li>
+          <li><a href="/api-docs.html">API reference</a></li>
+          <li><a href="/docs/providers/">Providers</a></li>
+          <li><a href="/status.html">Status</a></li>
+          <li><a href="/stats.html">Usage stats</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <ul>
+          <li><a href="/manifesto.html">Manifesto</a></li>
+          <li><a href="/community.html">Community</a></li>
+          <li><a href="/members.html">Members</a></li>
+          <li><a href="/transparency.html">Transparency</a></li>
+          <li><a href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener">GitHub</a></li>
+          <li><a href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener">Discord</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>&copy; <span data-year>2026</span> GPT4Free contributors</span>
+      <span class="cluster" style="--gap:18px"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="https://github.com/gpt4free/g4f.dev" target="_blank" rel="noopener">Site source</a></span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

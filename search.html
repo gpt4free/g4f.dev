@@ -4,27 +4,24 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Search the live web with G4F AI and get concise answers with source links.">
-    <meta name="theme-color" content="#090b12">
+    <meta name="theme-color" content="#0a0a0b">
     <title>G4F Search — Answers from the live web</title>
     <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/markdown-it@13.0.1/dist/markdown-it.min.js"></script>
+    <link rel="stylesheet" href="/dist/css/all.min.css">
+    <script src="/dist/js/vendor/markdown-it.min.js"></script>
     <script src="/dist/js/sanitize-html.js"></script>
     <script src="/dist/js/framework.js"></script>
     <style>
         :root {
             color-scheme: dark;
-            --bg: #090b12;
-            --surface: rgba(19, 23, 35, 0.84);
-            --surface-raised: #171b28;
+            --bg: #0a0a0b;
+            --surface: rgba(19, 19, 21, 0.84);
+            --surface-raised: #131315;
             --border: rgba(164, 174, 206, 0.14);
-            --text: #f2f4fb;
-            --muted: #9aa3b8;
-            --accent: #a78bfa;
-            --cyan: #67e8f9;
+            --text: #ededef;
+            --muted: #a1a1aa;
+            --accent: #ff5a1f;
+            --cyan: #ff7340;
             --green: #6ee7b7;
             --red: #fca5a5;
         }
@@ -37,8 +34,8 @@
             margin: 0;
             color: var(--text);
             background:
-                radial-gradient(ellipse at 50% 4%, rgba(108, 78, 198, 0.22), transparent 42rem),
-                radial-gradient(ellipse at 88% 55%, rgba(34, 211, 238, 0.07), transparent 32rem),
+                radial-gradient(ellipse at 50% 4%, rgba(255, 90, 31, 0.22), transparent 42rem),
+                radial-gradient(ellipse at 88% 55%, rgba(255, 90, 31, 0.07), transparent 32rem),
                 var(--bg);
             font-family: "DM Sans", sans-serif;
         }
@@ -69,10 +66,10 @@
             width: 2rem;
             height: 2rem;
             place-items: center;
-            border: 1px solid rgba(167, 139, 250, 0.38);
+            border: 1px solid rgba(255, 90, 31, 0.38);
             border-radius: 0.7rem;
             color: var(--accent);
-            background: rgba(167, 139, 250, 0.12);
+            background: rgba(255, 90, 31, 0.12);
         }
 
         .top-links { display: flex; align-items: center; gap: 1.4rem; }
@@ -98,10 +95,10 @@
             align-items: center;
             gap: 0.5rem;
             padding: 0.45rem 0.8rem;
-            border: 1px solid rgba(103, 232, 249, 0.2);
+            border: 1px solid rgba(255, 90, 31, 0.2);
             border-radius: 999px;
-            color: #b6f4fb;
-            background: rgba(34, 211, 238, 0.07);
+            color: #ff7340;
+            background: rgba(255, 90, 31, 0.07);
             font-size: 0.78rem;
             font-weight: 700;
             letter-spacing: 0.04em;
@@ -115,10 +112,7 @@
         }
 
         h1 span {
-            color: transparent;
-            background: linear-gradient(100deg, #c4b5fd 8%, #67e8f9 90%);
-            background-clip: text;
-            -webkit-background-clip: text;
+            color: var(--g-text-3, #6e6e78);
         }
 
         .intro {
@@ -136,16 +130,16 @@
             max-width: 760px;
             margin: 2.2rem auto 1rem;
             padding: 0.55rem;
-            border: 1px solid rgba(191, 181, 255, 0.24);
+            border: 1px solid rgba(255, 90, 31, 0.24);
             border-radius: 1.15rem;
-            background: rgba(17, 20, 31, 0.88);
-            box-shadow: 0 18px 70px rgba(0, 0, 0, 0.34), 0 0 0 5px rgba(167, 139, 250, 0.045);
+            background: rgba(19, 19, 21, 0.88);
+            box-shadow: 0 18px 70px rgba(0, 0, 0, 0.34), 0 0 0 5px rgba(255, 90, 31, 0.045);
             transition: border-color 180ms ease, box-shadow 180ms ease;
         }
 
         .search-form:focus-within {
-            border-color: rgba(167, 139, 250, 0.72);
-            box-shadow: 0 18px 70px rgba(0, 0, 0, 0.34), 0 0 0 5px rgba(167, 139, 250, 0.12);
+            border-color: rgba(255, 90, 31, 0.72);
+            box-shadow: 0 18px 70px rgba(0, 0, 0, 0.34), 0 0 0 5px rgba(255, 90, 31, 0.12);
         }
 
         .search-icon { padding-left: 0.7rem; color: var(--accent); font-size: 1.1rem; }
@@ -161,7 +155,7 @@
             font: inherit;
             font-size: 1rem;
         }
-        .search-input::placeholder { color: #788198; }
+        .search-input::placeholder { color: #6e6e78; }
 
         .search-button, .icon-button {
             display: inline-flex;
@@ -172,8 +166,8 @@
             padding: 0 1.15rem;
             border: 0;
             border-radius: 0.8rem;
-            color: #11121a;
-            background: linear-gradient(115deg, #c4b5fd, #67e8f9);
+            color: #131315;
+            background: linear-gradient(115deg, #ff7340, #ff7340);
             font: 700 0.92rem "DM Sans", sans-serif;
             cursor: pointer;
             transition: transform 160ms ease, filter 160ms ease;
@@ -181,12 +175,12 @@
         .search-button:hover, .icon-button:hover { transform: translateY(-1px); filter: brightness(1.08); }
         .search-button:disabled { opacity: 0.65; cursor: wait; transform: none; }
 
-        .search-hint { color: #778198; font-size: 0.8rem; }
+        .search-hint { color: #6e6e78; font-size: 0.8rem; }
         .search-hint kbd {
             padding: 0.12rem 0.35rem;
             border: 1px solid var(--border);
             border-radius: 0.3rem;
-            color: #b6bdd0;
+            color: #a1a1aa;
             background: rgba(255,255,255,0.04);
             font: inherit;
         }
@@ -202,20 +196,20 @@
             padding: 0.55rem 0.8rem;
             border: 1px solid var(--border);
             border-radius: 999px;
-            color: #c1c8da;
+            color: #a1a1aa;
             background: rgba(255,255,255,0.035);
             font: 500 0.82rem "DM Sans", sans-serif;
             cursor: pointer;
             transition: border-color 160ms ease, background 160ms ease;
         }
-        .suggestion:hover { border-color: rgba(167, 139, 250, 0.5); background: rgba(167, 139, 250, 0.1); }
+        .suggestion:hover { border-color: rgba(255, 90, 31, 0.5); background: rgba(255, 90, 31, 0.1); }
 
         .connection {
             display: inline-flex;
             align-items: center;
             gap: 0.45rem;
             margin-top: 1.4rem;
-            color: #8992a8;
+            color: #6e6e78;
             font-size: 0.78rem;
         }
         .connection-dot { width: 0.48rem; height: 0.48rem; border-radius: 50%; background: #eab308; }
@@ -233,9 +227,9 @@
         .results-heading h2 {
             margin: 0;
             font: 600 1rem "Space Grotesk", sans-serif;
-            color: #dce1ef;
+            color: #ededef;
         }
-        .results-meta { color: #8992a8; font-size: 0.8rem; }
+        .results-meta { color: #6e6e78; font-size: 0.8rem; }
 
         .results-card {
             min-height: 180px;
@@ -273,10 +267,10 @@
         .source-url { color: #8490a8; font-size: 0.76rem; overflow-wrap: anywhere; }
         .source-provider, .source-count {
             padding: 0.18rem 0.45rem;
-            border: 1px solid rgba(167, 139, 250, 0.2);
+            border: 1px solid rgba(255, 90, 31, 0.2);
             border-radius: 999px;
-            color: #c4b5fd;
-            background: rgba(167, 139, 250, 0.07);
+            color: #ff7340;
+            background: rgba(255, 90, 31, 0.07);
             font-size: 0.68rem;
             font-weight: 600;
             text-transform: capitalize;
@@ -290,7 +284,7 @@
         .empty-state p { margin: 0; color: #a0a9bd; line-height: 1.6; }
         .empty-state small { margin-top: 0.35rem; color: #747e94; }
 
-        .answer-content { color: #dce1ef; line-height: 1.75; overflow-wrap: anywhere; }
+        .answer-content { color: #ededef; line-height: 1.75; overflow-wrap: anywhere; }
         .answer-content h1, .answer-content h2, .answer-content h3 {
             margin: 1.35em 0 0.5em;
             color: #f3f4fa;
@@ -299,7 +293,7 @@
         }
         .answer-content h1:first-child, .answer-content h2:first-child, .answer-content h3:first-child { margin-top: 0; }
         .answer-content p { margin: 0.75em 0; }
-        .answer-content a { color: #9eeaf5; text-decoration-color: rgba(103, 232, 249, 0.35); text-underline-offset: 3px; }
+        .answer-content a { color: #9eeaf5; text-decoration-color: rgba(255, 90, 31, 0.35); text-underline-offset: 3px; }
         .answer-content a:hover { text-decoration-color: currentColor; }
         .answer-content ul, .answer-content ol { padding-left: 1.4rem; }
         .answer-content li { margin: 0.35rem 0; }
@@ -327,7 +321,7 @@
             align-items: center;
             gap: 0.8rem;
             min-height: 145px;
-            color: #c1c8da;
+            color: #a1a1aa;
         }
         .loader i { color: var(--accent); }
 
@@ -358,9 +352,32 @@
             *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
         }
     </style>
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/app.css">
+  <script src="/dist/js/site.js" defer></script>
 </head>
 <body>
-    <header class="topbar">
+<header class="site-header is-solid">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="GPT4Free home"><img src="/dist/img/g4f.svg" alt="" width="24" height="24"><span>GPT4Free</span></a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="/chat/">Chat</a>
+      <a href="/docs/">Docs</a>
+      <a href="/docs/ready_to_use.html">API</a>
+      <a href="/home.html">Tools</a>
+      <a href="/apps/">Apps</a>
+      <a href="/community.html">Community</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener" aria-label="GPT4Free on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg></a>
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme"><svg class="i-moon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M15 10.6A6.3 6.3 0 0 1 7.4 3a6.3 6.3 0 1 0 7.6 7.6Z"/></svg><svg class="i-sun" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M9 1.8v1.6M9 14.6v1.6M1.8 9h1.6M14.6 9h1.6M3.9 3.9 5 5M13 13l1.1 1.1M3.9 14.1 5 13M13 5l1.1-1.1"/></svg></button>
+      <a class="btn btn-ghost btn-sm" href="/members.html">Sign in</a>
+      <a class="btn btn-primary btn-sm" href="/chat/">Open chat</a>
+      <button class="icon-btn menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg></button>
+    </div>
+  </div>
+</header>
+    <header data-legacy-nav class="topbar">
         <a class="brand" href="/" aria-label="G4F home">
             <span class="brand-mark"><i class="fa-solid fa-sparkles" aria-hidden="true"></i></span>
             <span>G4F Search</span>

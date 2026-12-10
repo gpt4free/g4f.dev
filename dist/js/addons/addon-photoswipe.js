@@ -1,7 +1,26 @@
-import PhotoSwipeLightbox from "https://cdn.jsdelivr.net/npm/photoswipe@5.3.8/dist/photoswipe-lightbox.esm.min.js";
-import PhotoSwipeVideoPlugin from "https://cdn.jsdelivr.net/gh/dimsemenov/photoswipe-video-plugin@5e32d6589df53df2887900bcd55267d72aee57a6/dist/photoswipe-video-plugin.esm.min.js";
-import PhotoSwipeAutoHideUI from "https://cdn.jsdelivr.net/gh/arnowelzel/photoswipe-auto-hide-ui@1.0.1/photoswipe-auto-hide-ui.esm.min.js";
-import PhotoSwipeSlideshow from "https://cdn.jsdelivr.net/gh/dpet23/photoswipe-slideshow@v2.0.0/photoswipe-slideshow.esm.min.js";
+// The PhotoSwipe modules come from a CDN. They used to be static imports, so
+// a blocked or unreachable CDN made this module fail to load, and with it the
+// whole addon chain (the chat never became interactive). They are now loaded
+// lazily; without them, images simply open as plain links.
+let PhotoSwipeLightbox, PhotoSwipeVideoPlugin, PhotoSwipeAutoHideUI, PhotoSwipeSlideshow;
+let photoSwipeLoading = null;
+function loadPhotoSwipe() {
+    photoSwipeLoading ||= Promise.all([
+        import("https://cdn.jsdelivr.net/npm/photoswipe@5.3.8/dist/photoswipe-lightbox.esm.min.js"),
+        import("https://cdn.jsdelivr.net/gh/dimsemenov/photoswipe-video-plugin@5e32d6589df53df2887900bcd55267d72aee57a6/dist/photoswipe-video-plugin.esm.min.js"),
+        import("https://cdn.jsdelivr.net/gh/arnowelzel/photoswipe-auto-hide-ui@1.0.1/photoswipe-auto-hide-ui.esm.min.js"),
+        import("https://cdn.jsdelivr.net/gh/dpet23/photoswipe-slideshow@v2.0.0/photoswipe-slideshow.esm.min.js"),
+    ]).then(([lightbox, video, autoHide, slideshow]) => {
+        PhotoSwipeLightbox = lightbox.default;
+        PhotoSwipeVideoPlugin = video.default;
+        PhotoSwipeAutoHideUI = autoHide.default;
+        PhotoSwipeSlideshow = slideshow.default;
+    }).catch((error) => {
+        photoSwipeLoading = null;
+        throw error;
+    });
+    return photoSwipeLoading;
+}
 
 // ─── Demo-Screen HTML & CSS ────────────────────────────────────────────
 const DEMO_CSS = `
@@ -175,8 +194,8 @@ const DEMO_HTML = `
 <div class="ps-demo-overlay" id="psDemoOverlay">
     <div class="ps-demo-card">
         <div class="ps-demo-header">
-            <h2>📸 PhotoSwipe Gallery</h2>
-            <p>Addon erfolgreich installiert! Hier eine Demo:</p>
+            <h2>PhotoSwipe gallery</h2>
+            <p>The addon is installed. Here is a demo:</p>
         </div>
         <div class="ps-demo-gallery" id="psDemoGallery">
             <!-- Sample images for demo -->
@@ -212,7 +231,7 @@ const DEMO_HTML = `
                 <i class="fa-solid fa-play"></i> Demo starten
             </button>
             <button class="ps-demo-btn ps-demo-btn-secondary" id="psDemoCloseBtn">
-                <i class="fa-solid fa-xmark"></i> Schließen
+                <i class="fa-solid fa-xmark"></i> Close
             </button>
         </div>
     </div>
@@ -255,8 +274,14 @@ function showDemoScreen() {
     }
 
     // "Demo starten" → open the demo gallery with PhotoSwipe
-    tryBtn.addEventListener('click', () => {
+    tryBtn.addEventListener('click', async () => {
         closeOverlay();
+        try {
+            await loadPhotoSwipe();
+        } catch (error) {
+            console.warn('[PhotoSwipe] gallery library unavailable', error);
+            return;
+        }
 
         // Create a temporary PhotoSwipe instance for the demo gallery
         const demoLightbox = new PhotoSwipeLightbox({
@@ -337,11 +362,17 @@ function showDemoScreen() {
 }
 
 // ─── Main Lightbox Factory ─────────────────────────────────────────────
-function createLightbox() {
+async function createLightbox() {
     // Ensure gallery container exists
     const galleryContainer = document.querySelector('#chatBody');
     if (!galleryContainer) {
         console.warn('[PhotoSwipe] #chatBody not found, lightbox not initialized.');
+        return null;
+    }
+    try {
+        await loadPhotoSwipe();
+    } catch (error) {
+        console.warn('[PhotoSwipe] gallery library unavailable, images open as links', error);
         return null;
     }
 
@@ -531,8 +562,8 @@ ChatAddons.register({
     permissions: ['net:fetch'],
 
     load() {
-        // Initialize the main lightbox
-        createLightbox();
+        // Initialize the main lightbox (non-blocking: the CDN may be slow).
+        createLightbox().catch((error) => console.warn('[PhotoSwipe] init failed', error));
 
         // Show the demo intro only on reinstall — never on the very first
         // install. unload() clears the demo flag, so enabling the addon

@@ -12,7 +12,7 @@
     --border: #2a2a3a;
     --text: #e0e0f0;
     --text-dim: #9090a8;
-    --accent: #8b5cf6;
+    --accent: #ff5a1f;
     --accent-glow: rgba(139, 92, 246, 0.4);
     --success: #22c55e;
     --fail: #ef4444;
@@ -24,7 +24,7 @@
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
   body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: "Mona Sans", -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     background: var(--bg);
     color: var(--text);
     min-height: 100vh;
@@ -50,7 +50,7 @@
   header h1 {
     font-size: 1.4rem;
     font-weight: 700;
-    background: linear-gradient(135deg, var(--accent), #a78bfa);
+    background: linear-gradient(135deg, var(--accent), #ff5a1f);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -80,7 +80,7 @@
     color: #fff;
     box-shadow: 0 0 20px var(--accent-glow);
   }
-  .btn-primary:hover { background: #7c3aed; transform: translateY(-1px); }
+  .btn-primary:hover { background: #ff5a1f; transform: translateY(-1px); }
   .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
   .btn-secondary {
     background: var(--surface2);
@@ -134,7 +134,7 @@
   }
   .progress-fill {
     height: 100%;
-    background: linear-gradient(90deg, var(--accent), #a78bfa);
+    background: linear-gradient(90deg, var(--accent), #ff5a1f);
     border-radius: 3px;
     transition: width 0.3s ease;
     width: 0%;
@@ -250,15 +250,18 @@
     .response-preview { max-width: 140px; }
   }
 </style>
+  <link rel="stylesheet" href="/dist/css/miniapp.css">
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
 </head>
 <body>
+<a class="g4f-back" href="/apps/" aria-label="Back to all apps"><img src="/dist/img/g4f.svg" alt="" width="18" height="18"><span>Apps</span></a>
 
 <header>
-  <h1>⚡ G4F Top Models Tester</h1>
+  <h1>G4F Top Models Tester</h1>
   <div class="header-actions">
-    <button class="btn-secondary" onclick="fetchModels()" id="btnFetch">📡 Fetch Models</button>
-    <button class="btn-primary" onclick="testAllModels()" id="btnTestAll" disabled>▶ Test All</button>
-    <button class="btn-danger" onclick="stopTesting()" id="btnStop" disabled>⏹ Stop</button>
+    <button class="btn-secondary" onclick="fetchModels()" id="btnFetch">Fetch Models</button>
+    <button class="btn-primary" onclick="testAllModels()" id="btnTestAll" disabled>Test All</button>
+    <button class="btn-danger" onclick="stopTesting()" id="btnStop" disabled>Stop</button>
   </div>
 </header>
 
@@ -301,7 +304,8 @@
 
 <script>
 // ── State ──
-const API_BASE =  prompt('Enter API base URL:', 'https://g4f.space').replace(/\/$/, '');
+// ?base=<url> skips the prompt; a cancelled prompt falls back to g4f.space.
+const API_BASE = (new URLSearchParams(location.search).get('base') || prompt('Enter API base URL:', 'https://g4f.space') || 'https://g4f.space').replace(/\/$/, '');
 const API_KEY = prompt('Enter your API key:', localStorage.getItem('g4f_session') || '');
 const SEED = Math.floor(Date.now()/1e3/60/60-494787); // hours since 2026-06-12
 const CHAT_URL = `${API_BASE}/chat/completions?seed=${SEED}`;

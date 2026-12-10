@@ -1,0 +1,187 @@
+/* g4f.dev — compatibility layer for the standalone app pages.
+ * The tool pages (members, stats, search, status, ...) carry their own
+ * inline styles. This sheet is linked after them: it maps their variables to
+ * the shared palette, applies the shared type and replaces the page navbars
+ * with the common site header.
+ */
+@font-face { font-family: "Mona Sans"; src: url("/dist/fonts/mona-sans-latin.woff2") format("woff2"); font-weight: 300 800; font-stretch: 100% 112.5%; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215; }
+@font-face { font-family: "Mona Sans"; src: url("/dist/fonts/mona-sans-latin-ext.woff2") format("woff2"); font-weight: 300 800; font-stretch: 100% 112.5%; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "JetBrains Mono"; src: url("/dist/fonts/jetbrains-mono-latin.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  --g-bg: #0a0a0b;
+  --g-surface: #131315;
+  --g-surface-2: #19191c;
+  --g-surface-3: #222226;
+  --g-line: rgba(255, 255, 255, 0.08);
+  --g-line-strong: rgba(255, 255, 255, 0.14);
+  --g-text: #ededef;
+  --g-text-2: #a1a1aa;
+  --g-text-3: #6e6e78;
+  --g-accent: #ff5a1f;
+  --g-accent-hover: #ff7340;
+  --g-accent-soft: rgba(255, 90, 31, 0.12);
+  --g-ok: #3fcf8e;
+  --g-warn: #f5b84a;
+  --g-danger: #f2555a;
+  --g-sans: "Mona Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --g-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Variables used by the individual pages */
+  --primary: var(--g-accent);
+  --primary-dark: #e8480c;
+  --secondary: var(--g-accent-hover);
+  --accent: var(--g-accent);
+  --accent-light: var(--g-accent-hover);
+  --accent-glow: rgba(255, 90, 31, 0.18);
+  --accent-cyan: var(--g-accent);
+  --accent-emerald: var(--g-ok);
+  --accent-violet: var(--g-accent-hover);
+  --accent-amber: var(--g-warn);
+  --cyan: var(--g-accent-hover);
+  --green: var(--g-ok);
+  --red: var(--g-danger);
+  --success: var(--g-ok);
+  --warning: var(--g-warn);
+  --danger: var(--g-danger);
+  --dark: var(--g-bg);
+  --bg: var(--g-bg);
+  --bg-main: var(--g-bg);
+  --bg-dark: var(--g-bg);
+  --bg-abyss: var(--g-bg);
+  --background: var(--g-bg);
+  --card: var(--g-surface);
+  --card-bg: var(--g-surface);
+  --bg-card: var(--g-surface);
+  --bg-card-hover: var(--g-surface-2);
+  --surface: var(--g-surface);
+  --surface-raised: var(--g-surface-2);
+  --bg-surface: var(--g-surface);
+  --bg-surface-strong: var(--g-surface-2);
+  --bg-glass: rgba(255, 255, 255, 0.03);
+  --glass: rgba(255, 255, 255, 0.04);
+  --panel: var(--g-surface);
+  --panel-border: var(--g-line);
+  --border: var(--g-line);
+  --border-card: var(--g-line);
+  --card-border: var(--g-line);
+  --border-color: var(--g-line);
+  --border-subtle: var(--g-line);
+  --border-active: rgba(255, 90, 31, 0.5);
+  --border-glow: rgba(255, 90, 31, 0.45);
+  --text: var(--g-text);
+  --text-main: var(--g-text);
+  --text-primary: var(--g-text);
+  --text-secondary: var(--g-text-2);
+  --text-muted: var(--g-text-2);
+  --muted: var(--g-text-2);
+  --lime: var(--g-accent);
+  --lime-bright: var(--g-accent-hover);
+  --lime-dim: #e8480c;
+  --lime-glow: rgba(255, 90, 31, 0.2);
+  --primary-gradient: var(--g-accent);
+  --gradient-hero: linear-gradient(var(--g-text), var(--g-text));
+  --gradient-btn: var(--g-accent);
+  --shadow-glow: 0 20px 50px -20px rgba(0, 0, 0, 0.7);
+  --font-main: var(--g-sans);
+  --font-sans: var(--g-sans);
+  --font-display: var(--g-sans);
+  --font-code: var(--g-mono);
+  --font-mono: var(--g-mono);
+  --colour-1: var(--g-surface);
+  --colour-2: var(--g-text-2);
+  --colour-3: var(--g-text);
+  --colour-4: #f4f4f5;
+  --colour-5: var(--g-surface-2);
+  --colour-6: var(--g-surface-3);
+  --light: var(--g-text);
+}
+
+html, body { background: var(--g-bg) !important; color: var(--g-text); }
+body {
+  font-family: var(--g-sans) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-image: none !important;
+}
+body::before, body::after { background-image: none !important; }
+h1, h2, h3, h4, h5, h6, button, input, select, textarea, .btn, label {
+  font-family: var(--g-sans) !important;
+}
+h1, h2, h3 { letter-spacing: -0.02em; text-shadow: none !important; }
+h1 { font-weight: 620; font-stretch: 106%; letter-spacing: -0.035em; }
+code, pre, kbd, samp, .mono, textarea.code, [class*="mono"] { font-family: var(--g-mono) !important; }
+:focus-visible { outline: 2px solid rgba(255, 90, 31, 0.7); outline-offset: 2px; }
+::selection { background: var(--g-accent); color: #0b0b0c; }
+a { color: inherit; }
+
+/* Decorative layers from the previous designs */
+#starfield, canvas#starfield, .cursor-glow, .orb, .bg-grid, .hero-particles, .gradient, .bg-glow, .glow-orb, .background-glow { display: none !important; }
+.gradient-text, .text-gradient, [class*="gradient-text"], .hero-title .accent, .highlight-text {
+  background: none !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: var(--g-text) !important;
+  filter: none !important;
+}
+
+/* Common controls */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea {
+  background-color: var(--g-surface) !important;
+  border: 1px solid var(--g-line-strong) !important;
+  color: var(--g-text) !important;
+  border-radius: 8px;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus, select:focus, textarea:focus {
+  border-color: rgba(255, 90, 31, 0.6) !important;
+  box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.14) !important;
+  outline: none;
+}
+input::placeholder, textarea::placeholder { color: var(--g-text-3) !important; }
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--g-accent); }
+table { border-color: var(--g-line); }
+th { color: var(--g-text-2); }
+hr { border-color: var(--g-line); }
+
+/* Shared site header (injected markup) */
+html body .site-header { position: sticky; top: 0; z-index: 1000; height: 60px; background: rgba(10, 10, 11, 0.86); -webkit-backdrop-filter: saturate(160%) blur(14px); backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid var(--g-line); font: 400 15px/1.5 var(--g-sans); }
+html body .site-header .wrap { box-sizing: border-box; height: 100%; max-width: 1244px; margin: 0 auto; padding: 0 clamp(20px, 4vw, 32px); display: flex; align-items: center; gap: 28px; }
+html body .site-header a { text-decoration: none; }
+html body .site-header .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--g-text); font-weight: 650; font-size: 15px; letter-spacing: -0.01em; }
+html body .site-header .brand img { width: 24px; height: 24px; border-radius: 6px; display: block; }
+html body .site-header .nav { display: flex; align-items: center; gap: 2px; }
+html body .site-header .nav a { padding: 6px 10px; border-radius: 6px; color: var(--g-text-2); font-size: 14px; font-weight: 500; transition: color .15s, background-color .15s; }
+html body .site-header .nav a:hover, .site-header .nav a[aria-current="page"] { color: var(--g-text); background: var(--g-surface-2); }
+html body .site-header .header-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+html body .site-header .icon-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--g-text-2); cursor: pointer; }
+html body .site-header .icon-btn:hover { color: var(--g-text); background: var(--g-surface-2); }
+html body .site-header .icon-btn svg { width: 18px; height: 18px; display: block; }
+html body .site-header .theme-toggle { display: none; }
+html body .site-header .btn { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid transparent; font-size: 13px; font-weight: 550; white-space: nowrap; }
+html body .site-header .btn-ghost { color: var(--g-text-2); }
+html body .site-header .btn-ghost:hover { color: var(--g-text); background: var(--g-surface-2); }
+html body .site-header .btn-primary { background: var(--g-accent); color: #0b0b0c; }
+html body .site-header .btn-primary:hover { background: var(--g-accent-hover); }
+html body .site-header .menu-btn { display: none; }
+html body .skip-link { position: absolute; left: 12px; top: -48px; z-index: 1001; padding: 8px 12px; border-radius: 6px; background: var(--g-accent); color: #0b0b0c; font: 600 14px var(--g-sans); }
+html body .skip-link:focus { top: 12px; }
+@media (max-width: 860px) {
+  html body .site-header .menu-btn { display: inline-grid; }
+  html body .site-header .nav { position: fixed; top: 60px; left: 0; right: 0; flex-direction: column; align-items: stretch; gap: 0; padding: 8px 20px 20px; background: var(--g-bg); border-bottom: 1px solid var(--g-line); visibility: hidden; opacity: 0; transition: opacity .18s, visibility 0s .18s; }
+  html body .site-header .nav a { padding: 12px 4px; font-size: 16px; border-radius: 0; border-bottom: 1px solid var(--g-line); }
+  html body .site-header.nav-open .nav { visibility: visible; opacity: 1; transition-delay: 0s; }
+  html body .site-header .header-actions .btn { display: none; }
+}
+
+/* Page navbars replaced by the shared header stay in the DOM for scripts. */
+[data-legacy-nav] { display: none !important; }
+
+/* Pages with padded bodies: let the header run edge to edge. */
+html body > .site-header { margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); width: 100vw; box-sizing: border-box; }
+html body .site-header .nav a, html body .site-header .btn { border: 0; box-shadow: none; text-transform: none; letter-spacing: normal; }
+html body .site-header .btn-ghost { background: transparent; }
+
+/* Members: the passkey sign-in is the secondary option. */
+.oauth-btn.passkey { background: transparent !important; color: var(--g-text) !important; border: 1px solid var(--g-line-strong) !important; box-shadow: none !important; }
+.oauth-btn.passkey:hover { background: var(--g-surface-2) !important; }
+.oauth-btn { border-radius: 10px !important; }

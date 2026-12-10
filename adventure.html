@@ -6,28 +6,25 @@
     <title>G4F Web Adventure — AI &amp; Live Web Expedition</title>
     <meta name="description" content="Embark on an interactive AI-guided expedition across the live web. Start with a prompt or URL, inspect real pages, and chart your discovery trail.">
     <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/markdown-it@13.0.1/dist/markdown-it.min.js"></script>
+    <script src="/dist/js/vendor/markdown-it.min.js"></script>
     <style>
         :root {
-            --bg-abyss: #070913;
-            --bg-surface: rgba(15, 20, 36, 0.78);
-            --bg-surface-strong: rgba(18, 25, 46, 0.94);
+            --bg-abyss: #0a0a0b;
+            --bg-surface: rgba(19, 19, 21, 0.78);
+            --bg-surface-strong: rgba(19, 19, 21, 0.94);
             --bg-glass: rgba(255, 255, 255, 0.035);
             --border-subtle: rgba(148, 163, 184, 0.16);
-            --border-glow: rgba(56, 189, 248, 0.45);
-            --text-primary: #f1f5f9;
-            --text-secondary: #94a3b8;
-            --text-muted: #64748b;
-            --accent-cyan: #38bdf8;
+            --border-glow: rgba(255, 90, 31, 0.45);
+            --text-primary: #ededef;
+            --text-secondary: #a1a1aa;
+            --text-muted: #6e6e78;
+            --accent-cyan: #ff5a1f;
             --accent-emerald: #10b981;
             --accent-amber: #f59e0b;
-            --accent-violet: #a78bfa;
-            --gradient-hero: linear-gradient(135deg, #38bdf8 0%, #a78bfa 50%, #f59e0b 100%);
-            --gradient-btn: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
-            --shadow-glow: 0 20px 60px -15px rgba(56, 189, 248, 0.22);
+            --accent-violet: #ff5a1f;
+            --gradient-hero: linear-gradient(135deg, #ff5a1f 0%, #ff5a1f 50%, #f59e0b 100%);
+            --gradient-btn: linear-gradient(135deg, #ff5a1f 0%, #ff5a1f 100%);
+            --shadow-glow: 0 20px 60px -15px rgba(255, 90, 31, 0.22);
             --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
             --font-display: 'Space Grotesk', 'Inter', sans-serif;
             --font-mono: 'Fira Code', monospace;
@@ -55,8 +52,8 @@
             z-index: 0;
             pointer-events: none;
             background:
-                radial-gradient(ellipse 80% 50% at 20% 10%, rgba(56, 189, 248, 0.14), transparent 60%),
-                radial-gradient(ellipse 65% 55% at 85% 20%, rgba(167, 139, 250, 0.13), transparent 60%),
+                radial-gradient(ellipse 80% 50% at 20% 10%, rgba(255, 90, 31, 0.14), transparent 60%),
+                radial-gradient(ellipse 65% 55% at 85% 20%, rgba(255, 90, 31, 0.13), transparent 60%),
                 radial-gradient(ellipse 70% 50% at 50% 95%, rgba(16, 185, 129, 0.10), transparent 65%);
         }
 
@@ -89,7 +86,7 @@
             justify-content: space-between;
             gap: 1rem;
             padding: 0.85rem 1.75rem;
-            background: rgba(7, 9, 19, 0.78);
+            background: rgba(19, 19, 21, 0.78);
             backdrop-filter: blur(16px);
             border-bottom: 1px solid var(--border-subtle);
         }
@@ -112,7 +109,7 @@
             justify-content: center;
             font-size: 1.05rem;
             color: #fff;
-            box-shadow: 0 0 24px rgba(56, 189, 248, 0.35);
+            box-shadow: 0 0 24px rgba(255, 90, 31, 0.35);
         }
 
         .brand-text {
@@ -129,9 +126,9 @@
             letter-spacing: 0.08em;
             padding: 0.18rem 0.55rem;
             border-radius: 999px;
-            background: rgba(56, 189, 248, 0.12);
+            background: rgba(255, 90, 31, 0.12);
             color: var(--accent-cyan);
-            border: 1px solid rgba(56, 189, 248, 0.3);
+            border: 1px solid rgba(255, 90, 31, 0.3);
         }
 
         .topbar-actions {
@@ -160,14 +157,14 @@
         .pill-btn:hover {
             color: var(--text-primary);
             border-color: var(--border-glow);
-            background: rgba(56, 189, 248, 0.09);
+            background: rgba(255, 90, 31, 0.09);
             transform: translateY(-1px);
         }
 
         .pill-btn.active {
             color: var(--accent-cyan);
             border-color: var(--border-glow);
-            background: rgba(56, 189, 248, 0.14);
+            background: rgba(255, 90, 31, 0.14);
         }
 
         /* Main Layout */
@@ -199,9 +196,9 @@
             gap: 0.5rem;
             padding: 0.35rem 0.9rem;
             border-radius: 999px;
-            background: rgba(167, 139, 250, 0.12);
-            border: 1px solid rgba(167, 139, 250, 0.3);
-            color: #ddd6fe;
+            background: rgba(255, 90, 31, 0.12);
+            border: 1px solid rgba(255, 90, 31, 0.3);
+            color: #ff7340;
             font-size: 0.8rem;
             font-weight: 500;
             margin-bottom: 1.15rem;
@@ -251,7 +248,7 @@
 
         .portal-card:focus-within {
             border-color: var(--border-glow);
-            box-shadow: 0 24px 70px -15px rgba(56, 189, 248, 0.32);
+            box-shadow: 0 24px 70px -15px rgba(255, 90, 31, 0.32);
         }
 
         .portal-textarea {
@@ -297,7 +294,7 @@
 
         .select-chip {
             appearance: none;
-            background: rgba(15, 23, 42, 0.85);
+            background: rgba(19, 19, 21, 0.85);
             border: 1px solid var(--border-subtle);
             color: var(--text-secondary);
             border-radius: 10px;
@@ -321,7 +318,7 @@
             padding: 0.42rem 0.75rem;
             border-radius: 10px;
             border: 1px solid var(--border-subtle);
-            background: rgba(15, 23, 42, 0.85);
+            background: rgba(19, 19, 21, 0.85);
             color: var(--text-secondary);
             font-size: 0.82rem;
             cursor: pointer;
@@ -348,13 +345,13 @@
             font-weight: 600;
             font-size: 0.94rem;
             cursor: pointer;
-            box-shadow: 0 8px 25px rgba(14, 165, 233, 0.35);
+            box-shadow: 0 8px 25px rgba(255, 90, 31, 0.35);
             transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
         }
 
         .launch-btn:hover:not(:disabled) {
             transform: translateY(-1px);
-            box-shadow: 0 12px 30px rgba(14, 165, 233, 0.48);
+            box-shadow: 0 12px 30px rgba(255, 90, 31, 0.48);
         }
 
         .launch-btn:disabled {
@@ -374,7 +371,7 @@
             gap: 0.25rem;
             padding: 0.25rem;
             border-radius: 12px;
-            background: rgba(7, 9, 19, 0.72);
+            background: rgba(19, 19, 21, 0.72);
             border: 1px solid var(--border-subtle);
             margin-bottom: 0.85rem;
         }
@@ -402,7 +399,7 @@
         .mode-tab.active {
             background: var(--gradient-btn);
             color: #fff;
-            box-shadow: 0 4px 14px rgba(14, 165, 233, 0.32);
+            box-shadow: 0 4px 14px rgba(255, 90, 31, 0.32);
         }
 
         /* Classic Search Results */
@@ -414,7 +411,7 @@
         }
 
         .classic-result-item {
-            background: rgba(7, 9, 19, 0.68);
+            background: rgba(19, 19, 21, 0.68);
             border: 1px solid var(--border-subtle);
             border-radius: 14px;
             padding: 1rem 1.15rem;
@@ -465,8 +462,8 @@
             margin: 0.85rem 0;
             padding: 0.9rem 1rem;
             border-radius: 14px;
-            background: rgba(7, 9, 19, 0.72);
-            border: 1px solid rgba(56, 189, 248, 0.28);
+            background: rgba(19, 19, 21, 0.72);
+            border: 1px solid rgba(255, 90, 31, 0.28);
         }
 
         .async-image-header {
@@ -480,7 +477,7 @@
         .async-image-title {
             font-size: 0.86rem;
             font-weight: 600;
-            color: #bae6fd;
+            color: #ff7340;
         }
 
         .async-image-grid {
@@ -506,8 +503,8 @@
             padding: 0.12rem 0.5rem;
             margin: 0 0.12rem;
             border-radius: 7px;
-            background: rgba(56, 189, 248, 0.12);
-            border: 1px solid rgba(56, 189, 248, 0.32);
+            background: rgba(255, 90, 31, 0.12);
+            border: 1px solid rgba(255, 90, 31, 0.32);
             color: var(--accent-cyan) !important;
             font-size: 0.86em;
             text-decoration: none !important;
@@ -515,7 +512,7 @@
         }
 
         .rich-link-pill:hover {
-            background: rgba(56, 189, 248, 0.22);
+            background: rgba(255, 90, 31, 0.22);
             border-color: var(--accent-cyan);
         }
 
@@ -523,9 +520,9 @@
             display: inline-block;
             padding: 0.1rem 0.45rem;
             border-radius: 6px;
-            background: rgba(167, 139, 250, 0.14);
-            border: 1px solid rgba(167, 139, 250, 0.3);
-            color: #ddd6fe;
+            background: rgba(255, 90, 31, 0.14);
+            border: 1px solid rgba(255, 90, 31, 0.3);
+            color: #ff7340;
             font-size: 0.78em;
             font-family: var(--font-mono);
             margin: 0 0.15rem;
@@ -553,9 +550,9 @@
             border-radius: 999px;
             font-size: 0.78em;
             font-weight: 600;
-            background: rgba(56, 189, 248, 0.16);
-            border: 1px solid rgba(56, 189, 248, 0.4);
-            color: #bae6fd;
+            background: rgba(255, 90, 31, 0.16);
+            border: 1px solid rgba(255, 90, 31, 0.4);
+            color: #ff7340;
         }
 
         .badge-pill[data-color="discovery"] {
@@ -600,7 +597,7 @@
         .quest-chip:hover {
             color: var(--text-primary);
             border-color: var(--border-glow);
-            background: rgba(56, 189, 248, 0.1);
+            background: rgba(255, 90, 31, 0.1);
             transform: translateY(-1px);
         }
 
@@ -644,8 +641,8 @@
         }
 
         .chapter-card.user-turn {
-            border-color: rgba(56, 189, 248, 0.35);
-            background: linear-gradient(135deg, rgba(14, 165, 233, 0.10), rgba(15, 20, 36, 0.82));
+            border-color: rgba(255, 90, 31, 0.35);
+            background: linear-gradient(135deg, rgba(255, 90, 31, 0.10), rgba(19, 19, 21, 0.82));
         }
 
         .chapter-header {
@@ -668,7 +665,7 @@
         }
 
         .chapter-card.user-turn .chapter-badge {
-            color: #bae6fd;
+            color: #ff7340;
         }
 
         .chapter-meta {
@@ -686,7 +683,7 @@
         }
 
         .artifact-card {
-            background: rgba(7, 9, 19, 0.68);
+            background: rgba(19, 19, 21, 0.68);
             border: 1px solid rgba(16, 185, 129, 0.24);
             border-radius: 12px;
             padding: 0.75rem 0.9rem;
@@ -753,7 +750,7 @@
         .mini-action:hover {
             color: var(--text-primary);
             border-color: var(--border-glow);
-            background: rgba(56, 189, 248, 0.12);
+            background: rgba(255, 90, 31, 0.12);
         }
 
         /* Markdown Content */
@@ -769,7 +766,7 @@
         }
 
         .markdown-body h2 { font-size: 1.2rem; }
-        .markdown-body h3 { font-size: 1.05rem; color: #bae6fd; }
+        .markdown-body h3 { font-size: 1.05rem; color: #ff7340; }
         .markdown-body p { margin-bottom: 0.75rem; }
         .markdown-body ul, .markdown-body ol { margin: 0.5rem 0 0.85rem 1.35rem; }
         .markdown-body li { margin-bottom: 0.35rem; }
@@ -786,7 +783,7 @@
             border-radius: 6px;
         }
         .markdown-body pre {
-            background: #04060e;
+            background: #0a0a0b;
             border: 1px solid var(--border-subtle);
             border-radius: 12px;
             padding: 0.9rem 1rem;
@@ -820,8 +817,8 @@
             gap: 0.45rem;
             padding: 0.48rem 0.85rem;
             border-radius: 10px;
-            border: 1px solid rgba(167, 139, 250, 0.32);
-            background: rgba(167, 139, 250, 0.1);
+            border: 1px solid rgba(255, 90, 31, 0.32);
+            background: rgba(255, 90, 31, 0.1);
             color: #ede9fe;
             font-size: 0.83rem;
             cursor: pointer;
@@ -830,8 +827,8 @@
         }
 
         .path-btn:hover {
-            background: rgba(167, 139, 250, 0.22);
-            border-color: rgba(167, 139, 250, 0.65);
+            background: rgba(255, 90, 31, 0.22);
+            border-color: rgba(255, 90, 31, 0.65);
             transform: translateY(-1px);
         }
 
@@ -877,7 +874,7 @@
             gap: 0.6rem;
             padding: 0.55rem 0.65rem;
             border-radius: 10px;
-            background: rgba(7, 9, 19, 0.55);
+            background: rgba(19, 19, 21, 0.55);
             border: 1px solid transparent;
             font-size: 0.82rem;
             cursor: pointer;
@@ -933,7 +930,7 @@
             gap: 0.4rem;
             padding: 0.4rem 0.55rem;
             border-radius: 8px;
-            background: rgba(7, 9, 19, 0.6);
+            background: rgba(19, 19, 21, 0.6);
             border: 1px solid var(--border-subtle);
             font-size: 0.77rem;
         }
@@ -1023,7 +1020,7 @@
             padding: 0.6rem 0.8rem;
             border-radius: 10px;
             border: 1px solid var(--border-subtle);
-            background: rgba(7, 9, 19, 0.8);
+            background: rgba(19, 19, 21, 0.8);
             color: var(--text-primary);
             font-family: var(--font-mono);
             font-size: 0.84rem;
@@ -1041,6 +1038,9 @@
             padding: 0.75rem 0;
         }
     </style>
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/app.css">
+  <script src="/dist/js/site.js" defer></script>
 </head>
 <body>
     <canvas id="starfield"></canvas>
@@ -1056,16 +1056,16 @@
             <span class="brand-tag">AI + Live Web</span>
         </a>
         <div class="topbar-actions">
-            <a href="/browser.html" class="pill-btn">🌐 Browser</a>
-            <a href="/agent.html" class="pill-btn">🤖 Agent</a>
+            <a href="/browser.html" class="pill-btn">Browser</a>
+            <a href="/agent.html" class="pill-btn">Agent</a>
             <button type="button" class="pill-btn" id="export-btn" title="Export Expedition Log as Markdown">
-                📤 Export
+                Export
             </button>
             <button type="button" class="pill-btn" id="reset-btn" title="Start a fresh expedition">
                 ↺ New Quest
             </button>
             <button type="button" class="pill-btn" id="settings-btn">
-                ⚙ Config
+                Config
             </button>
         </div>
     </header>
@@ -1073,7 +1073,7 @@
     <main class="app-shell">
         <section class="hero-stage" id="hero-stage">
             <div class="hero-eyebrow">
-                <span>✨ Chart the live internet with an AI expedition guide</span>
+                <span>Chart the live internet with an AI expedition guide</span>
             </div>
             <h1 class="hero-title">Where shall we explore today?</h1>
             <p class="hero-subtitle">
@@ -1083,10 +1083,10 @@
             <form class="portal-card" id="adventure-form">
                 <div class="mode-tabs" role="tablist" aria-label="Exploration Mode">
                     <button type="button" class="mode-tab active" id="mode-adventure-btn" data-mode="adventure" role="tab" aria-selected="true">
-                        🧭 AI Adventure
+                        AI Adventure
                     </button>
                     <button type="button" class="mode-tab" id="mode-classic-btn" data-mode="classic" role="tab" aria-selected="false">
-                        🔍 Classic Web Search
+                        Classic Web Search
                     </button>
                 </div>
 
@@ -1100,10 +1100,10 @@
                 <div class="portal-toolbar">
                     <div class="portal-controls">
                         <select id="persona-select" class="select-chip" title="Expedition Guide Persona">
-                            <option value="cartographer">🧭 Web Cartographer</option>
-                            <option value="researcher">🔬 Deep Researcher</option>
-                            <option value="storyteller">✨ Sci-Fi Chronicler</option>
-                            <option value="scout">⚡ Tech &amp; Code Scout</option>
+                            <option value="cartographer">Web Cartographer</option>
+                            <option value="researcher">Deep Researcher</option>
+                            <option value="storyteller">Sci-Fi Chronicler</option>
+                            <option value="scout">Tech &amp; Code Scout</option>
                         </select>
 
                         <select id="model-select" class="select-chip" title="AI Model">
@@ -1131,14 +1131,14 @@
                         </select>
 
                         <button type="button" id="web-toggle" class="toggle-chip enabled" title="Use Web Search API for live sources">
-                            <span>📡 Live Web: ON</span>
+                            <span>Live Web: ON</span>
                         </button>
                     </div>
 
                     <div style="display: flex; align-items: center; gap: 0.75rem;">
                         <span class="shortcut-hint">Ctrl + Enter</span>
                         <button type="submit" id="launch-btn" class="launch-btn">
-                            <span id="launch-btn-label">🚀 Embark</span>
+                            <span id="launch-btn-label">Embark</span>
                         </button>
                     </div>
                 </div>
@@ -1146,16 +1146,16 @@
 
             <div class="starter-quests" id="starter-quests">
                 <button type="button" class="quest-chip" data-prompt="Explore https://news.ycombinator.com and highlight the most intriguing tech &amp; AI discussions today.">
-                    🔥 Scout Hacker News
+                    Scout Hacker News
                 </button>
                 <button type="button" class="quest-chip" data-prompt="Investigate https://en.wikipedia.org/wiki/Bioluminescence and map out nature's strangest glowing creatures.">
-                    🌊 Deep-Sea Bioluminescence
+                    Deep-Sea Bioluminescence
                 </button>
                 <button type="button" class="quest-chip" data-prompt="Search the web for the latest open-source local LLM breakthroughs and compare the top contenders.">
-                    🧠 Open-Source LLM Frontier
+                    Open-Source LLM Frontier
                 </button>
                 <button type="button" class="quest-chip" data-prompt="Take me on a surprise expedition to an unusual corner of science or history on Wikipedia, and give me 3 wild rabbit holes to follow.">
-                    🎲 Random Rabbit Hole
+                    Random Rabbit Hole
                 </button>
             </div>
         </section>
@@ -1166,7 +1166,7 @@
             <aside class="sidebar-panel">
                 <div class="side-card">
                     <div class="side-title">
-                        <span>🗺 Expedition Trail</span>
+                        <span>Expedition Trail</span>
                         <span id="step-count" style="font-size: 0.78rem; color: var(--text-muted);">0 steps</span>
                     </div>
                     <div class="trail-list" id="trail-list">
@@ -1176,7 +1176,7 @@
 
                 <div class="side-card">
                     <div class="side-title">
-                        <span>🔭 Live Page Inspector</span>
+                        <span>Live Page Inspector</span>
                         <span id="inspector-host" style="font-size: 0.74rem; color: var(--text-muted); font-family: var(--font-mono);">idle</span>
                     </div>
                     <div class="inspector-box" id="inspector-box">
@@ -1191,7 +1191,7 @@
     <div class="modal-backdrop" id="settings-modal">
         <div class="modal-card">
             <div class="modal-header">
-                <h3>⚙ Expedition Configuration</h3>
+                <h3>Expedition Configuration</h3>
                 <button type="button" class="pill-btn" id="close-settings">✕</button>
             </div>
             <div class="field-group">

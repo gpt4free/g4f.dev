@@ -4,9 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Shooting Birds</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg-dark:#0a0418;
@@ -16,7 +13,7 @@
     --neon-purple:#7700ff;
   }
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-  html,body{height:100%;overflow:hidden;background:var(--bg-dark);font-family:'Space Grotesk',sans-serif;color:#fff;user-select:none}
+  html,body{height:100%;overflow:hidden;background:var(--bg-dark);font-family:"Mona Sans",sans-serif;color:#fff;user-select:none}
   body{display:flex;align-items:center;justify-content:center}
   #stage{
     position:relative;width:100vw;height:100vh;height:100dvh;overflow:hidden;
@@ -80,8 +77,11 @@
   @keyframes bob{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-8px)}}
   .hint.fade{opacity:0;transition:opacity .5s ease}
 </style>
+  <link rel="stylesheet" href="/dist/css/miniapp.css">
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
 </head>
 <body>
+<a class="g4f-back" href="/apps/" aria-label="Back to all apps"><img src="/dist/img/g4f.svg" alt="" width="18" height="18"><span>Apps</span></a>
 <div id="stage">
   <canvas id="game"></canvas>
 

@@ -589,7 +589,7 @@ function updateCustomProviderOption(apiBaseValue) {
             customOption.value = "Custom";
             customOption.dataset.live = "true";
             customOption.dataset.custom = "true";
-            customOption.text = "Custom Provider 🔧";
+            customOption.text = "Custom provider";
             customOptgroup.appendChild(customOption);
         }
     } else {

@@ -61,9 +61,10 @@ test("Gemini worker filters its model list to Gemini chat models", async () => {
   globalThis.fetch = async () => Response.json({
     object: "list",
     data: [
+      { id: "models/gemini-3.5-flash" },
+      { id: "models/gemini-3.5-flash-lite" },
       { id: "models/gemini-2.5-flash" },
-      { id: "models/gemini-2.5-flash-lite" },
-      { id: "gemini-2.5-pro" },
+      { id: "gemini-3-pro" },
       { id: "models/gemini-embedding-001" },
       { id: "models/imagen-4.0-generate-001" },
       { id: "models/text-bison-001" },
@@ -80,7 +81,7 @@ test("Gemini worker filters its model list to Gemini chat models", async () => {
     const payload = await response.json();
     assert.deepEqual(
       payload.data.map((model) => model.id),
-      ["models/gemini-2.5-flash", "models/gemini-2.5-flash-lite"]
+      ["models/gemini-3.5-flash", "models/gemini-3.5-flash-lite"]
     );
   } finally {
     globalThis.fetch = originalFetch;
@@ -88,8 +89,10 @@ test("Gemini worker filters its model list to Gemini chat models", async () => {
 });
 
 test("Gemini free-model policy excludes priced model families", () => {
-  assert.equal(isFreeModelId("models/gemini-2.5-flash"), true);
-  assert.equal(isFreeModelId("gemini-2.5-flash-lite-preview"), true);
+  assert.equal(isFreeModelId("models/gemini-3.5-flash"), true);
+  assert.equal(isFreeModelId("gemini-3.5-flash-lite-preview"), true);
+  assert.equal(isFreeModelId("models/gemini-2.5-flash"), false, "deprecated 2.5 models are hidden");
+  assert.equal(isFreeModelId({}), false);
   assert.equal(isFreeModelId("models/gemini-2.5-pro"), false);
   assert.equal(isFreeModelId("models/gemini-ultra-latest"), false);
   assert.equal(isFreeModelId("models/imagen-4.0-generate-001"), false);

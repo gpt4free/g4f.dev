@@ -1,4 +1,4 @@
-const v = "{{ v }}";
+const v = "2026.12.09";
 // "framework" is loaded as a classic script (dist/js/framework.js) by the
 // pages themselves — it no longer ships as an addon chunk.
 const addons = [["core", "globals", "worker", "load"], ["init", "chat-tools"], ["cache"], ["photoswipe", "host", "manager"], ["api-worker", "voice-preview", "baked-credits", "highlight", "renderers", "mobile-experience", "ask", "messages", "ask-gpt", "conversations", "settings", "providers-ui", "providers-models", "select-menu", "mobile", "theme-manager", "picker", "chat-transfer"]];
@@ -44,13 +44,21 @@ window.addonsLoaded = new Promise((resolve) => {
                         const script = document.createElement("script");
                         script.type = "module";
                         window[`resolve_${addon.replaceAll("-", "_")}`] = resolve;
-                        script.textContent = `import container from "/dist/js/addons/addon-${addon}.js?v=${v}";
-                        window.addon_${addon.replaceAll("-", "_")} = container;
-                        for (const [key, value] of Object.entries(container)) {
-                            window[key] = value;
-                        }
-                        window.resolve_${addon.replaceAll("-", "_")}()
-                        `;
+                        // A dynamic import inside try/finally: one addon that
+                        // fails to load (network error, syntax error, blocked
+                        // CDN dependency) must not leave addonsLoaded pending
+                        // forever, which froze the whole chat.
+                        script.textContent = `try {
+                            const { default: container } = await import("/dist/js/addons/addon-${addon}.js?v=${v}");
+                            window.addon_${addon.replaceAll("-", "_")} = container;
+                            for (const [key, value] of Object.entries(container || {})) {
+                                window[key] = value;
+                            }
+                        } catch (error) {
+                            console.error("[addons] failed to load addon-${addon}", error);
+                        } finally {
+                            window.resolve_${addon.replaceAll("-", "_")}();
+                        }`;
                         document.head.appendChild(script);
                     });
                 });
@@ -81,7 +89,19 @@ window.addonsLoaded = new Promise((resolve) => {
         }
     }, { once: true, passive: true });
 
-    // Fallback: load addons after a short delay so the page is never stuck
-    // if the user never interacts (e.g. bots, preload scanners).
-    setTimeout(trigger, 5000);
+    // Otherwise start as soon as the browser is idle after the first paint.
+    // Waiting for a fixed 5 s left returning visitors staring at an empty
+    // conversation list and an inert composer.
+    const whenIdle = () => {
+        if ("requestIdleCallback" in window) {
+            requestIdleCallback(trigger, { timeout: 1500 });
+        } else {
+            setTimeout(trigger, 300);
+        }
+    };
+    if (document.readyState === "complete") {
+        whenIdle();
+    } else {
+        window.addEventListener("load", whenIdle, { once: true });
+    }
 });

@@ -1,333 +1,133 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GPT4Free Manifesto - Our Vision for Open AI</title>
-
-    <meta name="description" content="Read the GPT4Free Manifesto - our vision for open access to AI technology, collaboration, and building an inclusive digital future." />
-    <meta name="keywords" content="GPT4Free Manifesto, open AI, free AI access, AI democratization, open source AI, AI community" />
-    <meta name="author" content="GPT4Free Team" />
-
-    <!-- Open Graph / Facebook -->
-    <meta property="og:type" content="article" />
-    <meta property="og:title" content="GPT4Free Manifesto - Our Vision for Open AI" />
-    <meta property="og:description" content="Read our manifesto on democratizing AI technology and building an open, inclusive digital world." />
-    <meta property="og:url" content="https://g4f.dev/manifesto" />
-    <meta property="og:site_name" content="GPT4Free" />
-    <meta property="og:image" content="https://g4f.dev/dist/img/g4f.svg" />
-
-    <!-- Twitter -->
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="GPT4Free Manifesto - Our Vision for Open AI" />
-    <meta name="twitter:description" content="Read our manifesto on democratizing AI technology and building an open, inclusive digital world." />
-    <meta name="twitter:image" content="https://g4f.dev/dist/img/g4f.svg" />
-
-    <!-- Canonical -->
-    <link rel="canonical" href="https://g4f.dev/manifesto" />
-
-    <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
-    <link rel="shortcut icon" href="/dist/img/g4f.svg" type="image/svg+xml">
-    <link rel="apple-touch-icon" href="/dist/img/g4f.svg">
-    <link rel="manifest" href="/dist/img/site.webmanifest">
-
-    <style>
-        :root {
-            --primary: #6e48aa;
-            --secondary: #9d50bb;
-            --accent: #4776E6;
-            --dark: #1a1a2e;
-            --light: #f8f9fa;
-        }
-        
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            margin: 0;
-            padding: 0;
-            background: linear-gradient(135deg, var(--dark), #16213e);
-            color: var(--light);
-            min-height: 100vh;
-            line-height: 1.6;
-        }
-        
-        .navbar {
-            background: rgba(26, 26, 46, 0.8);
-            backdrop-filter: blur(10px);
-            padding: 1rem 2rem;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            position: fixed;
-            width: 100%;
-            top: 0;
-            z-index: 1000;
-            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
-            box-sizing: border-box;
-        }
-        
-        .logo {
-            font-size: 1.8rem;
-            font-weight: 700;
-            background: linear-gradient(to right, var(--primary), var(--secondary));
-            -webkit-background-clip: text;
-            background-clip: text;
-            color: transparent;
-        }
-        
-        .nav-links {
-            display: flex;
-            gap: 2rem;
-        }
-        
-        .nav-links a {
-            color: var(--light);
-            text-decoration: none;
-            font-weight: 500;
-            transition: all 0.3s ease;
-        }
-        
-        .nav-links a:hover {
-            color: var(--secondary);
-        }
-
-        .nav-links a.active {
-            color: var(--secondary);
-            font-weight: 600;
-        }
-        
-        .container {
-            max-width: 900px;
-            margin: 0 auto;
-            padding: 8rem 2rem 4rem;
-        }
-        
-        .hero-section {
-            text-align: center;
-            margin-bottom: 4rem;
-        }
-        
-        h1 {
-            font-size: 3.2rem;
-            margin-bottom: 1rem;
-            font-weight: 800;
-            background: linear-gradient(to right, var(--primary), var(--secondary), var(--accent));
-            -webkit-background-clip: text;
-            background-clip: text;
-            color: transparent;
-            line-height: 1.1;
-        }
-        
-        .subtitle {
-            font-size: 1.3rem;
-            opacity: 0.9;
-            margin-bottom: 2rem;
-        }
-        
-        .manifesto-content {
-            background: rgba(255, 255, 255, 0.05);
-            border-radius: 20px;
-            padding: 3rem;
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
-        }
-        
-        .manifesto-intro {
-            font-size: 1.1rem;
-            margin-bottom: 2.5rem;
-            text-align: center;
-            font-style: italic;
-            color: rgba(255, 255, 255, 0.9);
-        }
-        
-        .manifesto-points {
-            list-style: none;
-            padding: 0;
-            margin: 2rem 0;
-        }
-        
-        .manifesto-points li {
-            margin-bottom: 2rem;
-            padding: 1.5rem;
-            background: rgba(255, 255, 255, 0.03);
-            border-radius: 12px;
-            border-left: 4px solid var(--accent);
-            transition: all 0.3s ease;
-        }
-        
-        .manifesto-points li:hover {
-            background: rgba(255, 255, 255, 0.08);
-            transform: translateX(5px);
-        }
-        
-        .manifesto-points h3 {
-            color: var(--secondary);
-            margin: 0 0 0.8rem 0;
-            font-size: 1.3rem;
-            font-weight: 700;
-        }
-        
-        .manifesto-points p {
-            margin: 0;
-            font-size: 1.05rem;
-            line-height: 1.7;
-        }
-        
-        .manifesto-conclusion {
-            text-align: center;
-            margin-top: 3rem;
-            padding: 2rem;
-            background: rgba(157, 80, 187, 0.1);
-            border-radius: 15px;
-            border: 1px solid rgba(157, 80, 187, 0.2);
-        }
-        
-        .manifesto-conclusion p {
-            font-size: 1.2rem;
-            font-weight: 600;
-            margin: 0;
-        }
-        
-        .back-link {
-            display: inline-block;
-            margin-top: 3rem;
-            padding: 0.8rem 2rem;
-            background: linear-gradient(to right, var(--primary), var(--secondary));
-            color: white;
-            text-decoration: none;
-            border-radius: 50px;
-            font-weight: 600;
-            transition: all 0.3s ease;
-            box-shadow: 0 5px 15px rgba(110, 72, 170, 0.5);
-        }
-        
-        .back-link:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 25px rgba(110, 72, 170, 0.8);
-        }
-        
-        footer {
-            text-align: center;
-            padding: 2rem;
-            background: rgba(26, 26, 46, 0.8);
-            margin-top: 4rem;
-        }
-
-        @media (max-width: 768px) {
-            h1 {
-                font-size: 2.2rem;
-            }
-            
-            .nav-links {
-                display: none;
-            }
-            
-            .container {
-                padding: 6rem 1rem 2rem;
-            }
-            
-            .manifesto-content {
-                padding: 2rem;
-            }
-            
-            .subtitle {
-                font-size: 1.1rem;
-            }
-        }
-    </style>
-    <script async src="/dist/js/framework.js" defer></script>
-
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "Article",
-      "headline": "GPT4Free Manifesto - Our Vision for Open AI",
-      "description": "Read our manifesto on democratizing AI technology and building an open, inclusive digital world.",
-      "url": "https://g4f.dev/manifest.html",
-      "author": {
-        "@type": "Organization",
-        "name": "GPT4Free Team"
-      },
-      "publisher": {
-        "@type": "Organization",
-        "name": "GPT4Free"
-      }
-    }
-    </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manifesto · GPT4Free</title>
+  <meta name="description" content="Why GPT4Free exists: open access to AI, collaboration over isolation, and a community-owned future for the technology.">
+  <link rel="canonical" href="https://g4f.dev/manifesto.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="GPT4Free">
+  <meta property="og:title" content="Manifesto · GPT4Free">
+  <meta property="og:description" content="Why GPT4Free exists: open access to AI, collaboration over isolation, and a community-owned future for the technology.">
+  <meta property="og:url" content="https://g4f.dev/manifesto.html">
+  <meta property="og:image" content="https://g4f.dev/dist/img/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Manifesto · GPT4Free">
+  <meta name="twitter:description" content="Why GPT4Free exists: open access to AI, collaboration over isolation, and a community-owned future for the technology.">
+  <meta name="twitter:image" content="https://g4f.dev/dist/img/og-image.png">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
+  <link rel="icon" href="/dist/img/g4f-32x32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/dist/img/g4f-180x180.png">
+  <link rel="manifest" href="/dist/img/site.webmanifest">
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/site.css">
+  <script>try{var t=localStorage.getItem("g4f-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+  <script src="/dist/js/site.js" defer></script>
+  <script src="/dist/js/framework.js" defer></script>
+<style>
+.manifesto { padding-block: clamp(56px, 9vw, 120px) 96px; }
+.manifesto .lede { margin-top: 24px; }
+.manifesto-intro { margin-top: 40px; font-size: 19px; line-height: 1.65; color: var(--text); max-width: 62ch; }
+.principles { list-style: none; margin: 56px 0 0; padding: 0; border-top: 1px solid var(--line); counter-reset: p; }
+.principles li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px 24px; padding: 28px 0; border-bottom: 1px solid var(--line); counter-increment: p; }
+.principles li::before { content: counter(p, decimal-leading-zero); font: 500 13px/1.9 var(--font-mono); color: var(--accent-text); }
+.principles h2 { font-size: 20px; letter-spacing: -0.02em; margin-bottom: 8px; }
+.principles p { color: var(--text-2); font-size: 16px; line-height: 1.7; }
+.manifesto-close { margin-top: 48px; font-size: 22px; line-height: 1.5; font-weight: 500; letter-spacing: -0.015em; max-width: 34ch; }
+.manifesto-close + p { margin-top: 16px; }
+@media (max-width: 560px) { .principles li { grid-template-columns: 1fr; } }
+</style>
 </head>
 <body class="translate">
-    <header role="banner" class="navbar" aria-label="Primary Navigation">
-        <div class="logo" tabindex="0" aria-label="GPT4Free logo">
-            <a href="/" style="color: inherit; text-decoration: none;">G4F</a>
-        </div>
-        <nav class="nav-links" role="navigation" aria-label="Main menu">
-            <a href="/#features">Features</a>
-            <a href="/#demo">Try It</a>
-            <a href="/#about">About</a>
-            <a href="/docs/">Docs</a>
-            <a href="/chat/">Chat</a>
-            <a href="/manifest.html" class="active">Manifesto</a>
-            <a href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener noreferrer">GitHub</a>
-        </nav>
-    </header>
-
-    <main class="container">
-        <section class="hero-section">
-            <h1>GPT4Free Manifesto</h1>
-            <p class="subtitle">Our Vision for Open AI and Democratic Access to Technology</p>
-        </section>
-
-        <article class="manifesto-content" role="main">
-            <div class="manifesto-intro">
-                <p>We live in a time where access to information and technology is increasingly restricted. Large corporations seek to monopolize control over their models, subjecting essential resources to strict terms of service and opaque practices. But we are here to stand against this tide.</p>
-            </div>
-
-            <h2 style="text-align: center; color: var(--secondary); margin-bottom: 2rem;">We declare:</h2>
-
-            <ol class="manifesto-points">
-                <li>
-                    <h3>🔓 Open Access</h3>
-                    <p>Developing software and utilizing AI models is not illegal. It is a basic right that belongs to everyone. The notion that developing or using AI for purposes outside of what large companies dictate constitutes a legal violation is not only incorrect, but it is also an attack on creativity and innovation.</p>
-                </li>
-                
-                <li>
-                    <h3>🤝 Collaboration Over Isolation</h3>
-                    <p>Instead of monopolizing a platform through enclosure, we should connect various models together. Only through collaboration can we make the benefits of AI accessible to all and foster diversity and progress.</p>
-                </li>
-                
-                <li>
-                    <h3>⚖️ Against Privatization</h3>
-                    <p>The privatization and isolation of models by large companies is not only dishonest but also unethical. It hinders progress and innovation while restricting developers' and users' opportunities. We rise against this form of market dominance.</p>
-                </li>
-                
-                <li>
-                    <h3>🌍 For the Community</h3>
-                    <p>Let's build a community that promotes the free exchange of ideas and technologies. An effective and just system must reflect the diversity of voices and perspectives.</p>
-                </li>
-                
-                <li>
-                    <h3>✨ Unleashing Creativity</h3>
-                    <p>We firmly believe that the true value of AI lies in its ability to solve problems, support, and inspire. Let us not be held back by restrictive practices.</p>
-                </li>
-            </ol>
-
-            <div class="manifesto-conclusion">
-                <p>In this spirit, we proclaim: The future of AI does not belong to a few giant corporations; it belongs to each and every one of us. Let's work together to create a space where innovation can flourish, and where everyone has access to the tools they need to express themselves and grow.</p>
-            </div>
-
-            <div class="manifesto-conclusion">
-                <p>🤗 Together, we will shape an open, inclusive, and more just digital world.</p>
-            </div>
-
-            <div style="text-align: center;">
-                <a href="/" class="back-link">← Back to Home</a>
-            </div>
-        </article>
-    </main>
-
-    <footer role="contentinfo">
-        <p>© 2026 GPT4Free Project. All rights reserved.</p>
-        <p>This is an open-source project not affiliated with OpenAI.</p>
-    </footer>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header is-solid">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="GPT4Free home"><img src="/dist/img/g4f.svg" alt="" width="24" height="24"><span>GPT4Free</span></a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="/chat/">Chat</a>
+      <a href="/docs/">Docs</a>
+      <a href="/docs/ready_to_use.html">API</a>
+      <a href="/home.html">Tools</a>
+      <a href="/apps/">Apps</a>
+      <a href="/community.html">Community</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener" aria-label="GPT4Free on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg></a>
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme"><svg class="i-moon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M15 10.6A6.3 6.3 0 0 1 7.4 3a6.3 6.3 0 1 0 7.6 7.6Z"/></svg><svg class="i-sun" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M9 1.8v1.6M9 14.6v1.6M1.8 9h1.6M14.6 9h1.6M3.9 3.9 5 5M13 13l1.1 1.1M3.9 14.1 5 13M13 5l1.1-1.1"/></svg></button>
+      <a class="btn btn-ghost btn-sm" href="/members.html">Sign in</a>
+      <a class="btn btn-primary btn-sm" href="/chat/">Open chat</a>
+      <button class="icon-btn menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg></button>
+    </div>
+  </div>
+</header>
+<main id="main" class="manifesto">
+  <div class="wrap wrap-narrow">
+    <span class="eyebrow">Manifesto</span>
+    <h1 class="h1" style="margin-top:16px">Our vision for open AI and democratic access to technology.</h1>
+    <p class="manifesto-intro">We live in a time where access to information and technology is increasingly restricted. Large corporations seek to monopolize control over their models, subjecting essential resources to strict terms of service and opaque practices. But we are here to stand against this tide.</p>
+    <ol class="principles">
+      <li><div><h2>Open access</h2><p>Developing software and using AI models is not illegal. It is a basic right that belongs to everyone. The notion that developing or using AI for purposes outside of what large companies dictate constitutes a legal violation is not only incorrect, but it is also an attack on creativity and innovation.</p></div></li>
+      <li><div><h2>Collaboration over isolation</h2><p>Instead of monopolizing a platform through enclosure, we should connect various models together. Only through collaboration can we make the benefits of AI accessible to all and foster diversity and progress.</p></div></li>
+      <li><div><h2>Against privatization</h2><p>The privatization and isolation of models by large companies is not only dishonest but also unethical. It hinders progress and innovation while restricting developers' and users' opportunities. We rise against this form of market dominance.</p></div></li>
+      <li><div><h2>For the community</h2><p>Let's build a community that promotes the free exchange of ideas and technologies. An effective and just system must reflect the diversity of voices and perspectives.</p></div></li>
+      <li><div><h2>Unleashing creativity</h2><p>We firmly believe that the true value of AI lies in its ability to solve problems, support, and inspire. Let us not be held back by restrictive practices.</p></div></li>
+    </ol>
+    <p class="manifesto-close">The future of AI does not belong to a few giant corporations; it belongs to each and every one of us.</p>
+    <p class="muted">Let's work together to create a space where innovation can flourish, and where everyone has access to the tools they need to express themselves and grow. Together, we will shape an open, inclusive, and more just digital world.</p>
+    <div class="cluster" style="margin-top:40px">
+      <a class="btn btn-primary" href="/chat/">Open chat <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+      <a class="btn" href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg> Contribute on GitHub</a>
+    </div>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/"><img src="/dist/img/g4f.svg" alt="" width="24" height="24" loading="lazy"><span>GPT4Free</span></a>
+        <p class="footer-note">An open-source project that makes AI models reachable through one free, OpenAI-compatible interface. Not affiliated with OpenAI.</p>
+      </div>
+      <div>
+        <h2>Product</h2>
+        <ul>
+          <li><a href="/chat/">Chat</a></li>
+          <li><a href="/playground/">Playground</a></li>
+          <li><a href="/search.html">Search</a></li>
+          <li><a href="/home.html">Tools</a></li>
+          <li><a href="/apps/">Apps</a></li>
+          <li><a href="/#download">Downloads</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Developers</h2>
+        <ul>
+          <li><a href="/docs/">Documentation</a></li>
+          <li><a href="/docs/ready_to_use.html">Hosted endpoints</a></li>
+          <li><a href="/api-docs.html">API reference</a></li>
+          <li><a href="/docs/providers/">Providers</a></li>
+          <li><a href="/status.html">Status</a></li>
+          <li><a href="/stats.html">Usage stats</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <ul>
+          <li><a href="/manifesto.html">Manifesto</a></li>
+          <li><a href="/community.html">Community</a></li>
+          <li><a href="/members.html">Members</a></li>
+          <li><a href="/transparency.html">Transparency</a></li>
+          <li><a href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener">GitHub</a></li>
+          <li><a href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener">Discord</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>&copy; <span data-year>2026</span> GPT4Free contributors</span>
+      <span class="cluster" style="--gap:18px"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="https://github.com/gpt4free/g4f.dev" target="_blank" rel="noopener">Site source</a></span>
+    </div>
+  </div>
+</footer>
 </body>
 </html>

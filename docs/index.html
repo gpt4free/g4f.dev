@@ -1,676 +1,283 @@
 <!DOCTYPE html>
-<html lang="en" data-color-mode="auto" data-light-theme="light" data-dark-theme="dark">
+<html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>g4f.dev Documentation Hub</title>
-
-    <meta name="description" content="Official g4f.dev documentation hub for GPT4Free. Complete guides, examples, and API reference for free AI endpoints, code generation, and AI model integration." />
-    <meta name="keywords" content="GPT4Free, G4F, AI documentation, free AI API, OpenAI alternative, JavaScript AI client, Python AI library, AI integration, code generation, g4f.dev Documentation Hub" />
-    <meta name="author" content="GPT4Free Team" />
-
-    <!-- Open Graph -->
-    <meta property="og:type" content="article" />
-    <meta property="og:title" content="g4f.dev Documentation Hub" />
-    <meta property="og:description" content="Official g4f.dev documentation hub for GPT4Free. Free AI endpoints, examples, and comprehensive guides." />
-    <meta property="og:url" content="https://g4f.dev/docs/" />
-    <meta property="og:site_name" content="GPT4Free Documentation" />
-    <meta property="og:image" content="https://g4f.dev/dist/img/g4f.svg" />
-
-    <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="g4f.dev Documentation Hub | GPT4Free Documentation" />
-    <meta name="twitter:description" content="Free AI endpoints and comprehensive documentation for g4f.dev Documentation Hub." />
-    <meta name="twitter:image" content="https://g4f.dev/dist/img/g4f.svg" />
-
-    <!-- Canonical -->
-    <link rel="canonical" href="https://g4f.dev/docs/" />
-
-    <link rel="apple-touch-icon" sizes="180x180" href="/dist/img/g4f.svg" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/dist/img/g4f-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/dist/img/g4f-16x16.png" />
-    <link rel="manifest" href="/dist/img/site.webmanifest" />
-
-    <!-- GitHub Primer CSS & styles -->
-    <link crossorigin="anonymous" media="all" rel="stylesheet" href="https://github.githubassets.com/assets/light-74231a1f3bbb.css" />
-    <link crossorigin="anonymous" media="all" rel="stylesheet" href="https://github.githubassets.com/assets/dark-8a995f0bacd4.css" />
-    <link crossorigin="anonymous" media="all" rel="stylesheet" href="https://github.githubassets.com/assets/primer-primitives-225433424a87.css" />
-    <link crossorigin="anonymous" media="all" rel="stylesheet" href="https://github.githubassets.com/assets/primer-b8b91660c29d.css" />
-    <link crossorigin="anonymous" media="all" rel="stylesheet" href="https://github.githubassets.com/assets/global-205098e9fedd.css" />
-    <link crossorigin="anonymous" media="all" rel="stylesheet" href="https://github.githubassets.com/assets/code-177d21388df8.css" />
-
-    
-    <style>
-        :root {
-            --accent: #8b3dff;
-            --background: #16101b;
-            --text-primary: #ddd;
-            --text-secondary: #9b7dff;
-            --card-bg: #1e152e;
-            --border-color: #333;
-            --hover-color: #a67eff;
-        }
-
-        body {
-            margin: 0;
-            padding: 0;
-            background: var(--background);
-            color: var(--text-primary);
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
-            line-height: 1.6;
-            min-height: 100vh;
-        }
-
-        .container {
-            display: flex;
-            max-width: 100%;
-            margin: 0;
-            padding: 2rem;
-            gap: 3rem;
-            min-height: calc(100vh - 4rem);
-        }
-
-        /* Enhanced main content styling */
-        main {
-            flex: 1;
-            background: var(--card-bg);
-            border-radius: 12px;
-            padding: 2.5rem;
-            box-shadow: 0 8px 30px rgba(0,0,0,0.7);
-            overflow-wrap: break-word;
-            position: relative;
-        }
-
-        /* Typography improvements */
-        .markdown-body h1 {
-            font-size: 2.8rem;
-            margin-bottom: 1rem;
-            font-weight: 700;
-            color: var(--text-primary);
-            border-bottom: 3px solid var(--accent);
-            padding-bottom: 0.5rem;
-        }
-
-        .markdown-body h2 {
-            margin-top: 3rem;
-            margin-bottom: 1rem;
-            border-bottom: 2px solid var(--accent);
-            padding-bottom: 0.25rem;
-            color: var(--text-primary);
-        }
-
-        .markdown-body h3 {
-            margin-top: 2rem;
-            margin-bottom: 0.8rem;
-            color: var(--text-primary);
-        }
-
-        .markdown-body p {
-            margin-bottom: 1.2rem;
-            color: var(--text-primary);
-        }
-
-        /* Enhanced link styling */
-        .markdown-body a {
-            color: var(--accent);
-            text-decoration: none;
-            transition: all 0.3s ease;
-            font-weight: 500;
-        }
-        
-        .markdown-body a:hover,
-        .markdown-body a:focus {
-            color: var(--hover-color);
-            outline: none;
-            text-decoration: underline;
-            text-shadow: 0 0 8px rgba(139, 61, 255, 0.3);
-        }
-
-        /* Enhanced code block styling */
-        .markdown-body pre {
-            border-radius: 12px;
-            padding: 1.5rem !important;
-            font-size: 0.95rem !important;
-            overflow-x: auto;
-            max-height: 500px;
-            box-shadow: inset 0 0 12px rgba(0,0,0,0.6), 0 4px 20px rgba(0,0,0,0.4);
-            color: #fff;
-            border: 1px solid #3d2a5c;
-            position: relative;
-        }
-
-
-        .markdown-body code {
-            font-family: 'SF Mono', 'Cascadia Code', 'Roboto Mono', Consolas, Liberation Mono, Menlo, monospace;
-            background: rgba(139, 61, 255, 0.1);
-            padding: 0.2em 0.4em;
-            border-radius: 4px;
-            color: #e6ccff;
-            font-size: 0.9em;
-        }
-
-        .markdown-body pre code {
-            background: transparent;
-            padding: 0;
-            color: var(--fgColor-default, var(--color-fg-default))
-        }
-        /* Table styling */
-        .markdown-body table {
-            border-collapse: collapse;
-            width: 100%;
-            margin: 2rem 0;
-            border-radius: 8px;
-            overflow: hidden;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-        }
-
-        .markdown-body table th,
-        .markdown-body table td {
-            padding: 1rem;
-            text-align: left;
-            border: 1px solid var(--border-color);
-        }
-
-        .markdown-body table th {
-            background: var(--accent);
-            color: white;
-            font-weight: 600;
-        }
-
-        .markdown-body table tr:nth-child(even) {
-            background: rgba(139, 61, 255, 0.05);
-        }
-
-        .markdown-body table tr {
-            background-color: transparent;
-        }
-
-        /* List styling */
-        .markdown-body ul, 
-        .markdown-body ol {
-            margin-bottom: 1.5rem;
-            padding-left: 2rem;
-        }
-
-        .markdown-body li {
-            margin-bottom: 0.5rem;
-            color: var(--text-primary);
-        }
-
-        /* Blockquote styling */
-        .markdown-body blockquote {
-            border-left: 4px solid var(--accent);
-            background: rgba(139, 61, 255, 0.1);
-            margin: 2rem 0;
-            padding: 1rem 1.5rem;
-            border-radius: 0 8px 8px 0;
-        }
-
-        /* HR styling */
-        .markdown-body hr {
-            border: none;
-            border-top: 2px solid var(--accent);
-            margin: 3rem 0;
-            opacity: 0.6;
-        }
-
-        /* Sticky table of contents */
-        nav#toc {
-            flex: 0 0 280px;
-            position: sticky;
-            top: 2rem;
-            background: var(--card-bg);
-            padding: 1.5rem;
-            border-radius: 12px;
-            box-shadow: 0 8px 30px rgba(0,0,0,0.7);
-            max-height: calc(100vh - 4rem);
-            overflow-y: auto;
-            font-size: 0.9rem;
-            line-height: 1.5;
-            border: 1px solid rgba(139, 61, 255, 0.2);
-        }
-
-        nav#toc h2 {
-            font-size: 1.4rem;
-            margin: 0 0 1.5rem 0;
-            border-bottom: 2px solid var(--accent);
-            padding-bottom: 0.5rem;
-            color: var(--text-primary);
-        }
-
-        nav#toc ul {
-            list-style: none;
-            padding-left: 0;
-            margin: 0;
-        }
-
-        nav#toc li {
-            margin-bottom: 0.8rem;
-        }
-
-        nav#toc a {
-            color: var(--text-secondary);
-            text-decoration: none;
-            display: block;
-            padding: 0.3rem 0.5rem;
-            border-radius: 6px;
-            transition: all 0.3s ease;
-        }
-
-        nav#toc a:hover, 
-        nav#toc a:focus {
-            background: rgba(139, 61, 255, 0.1);
-            color: var(--hover-color);
-            text-decoration: none;
-            transform: translateX(4px);
-        }
-
-        /* Responsive design */
-        @media (max-width: 1024px) {
-            .container {
-                flex-direction: column;
-                padding: 1rem;
-                gap: 2rem;
-            }
-
-            nav#toc {
-                position: relative;
-                max-height: none;
-                order: -1;
-                flex: none;
-            }
-
-            .markdown-body h1 {
-                font-size: 2.2rem;
-            }
-        }
-
-        @media (max-width: 768px) {
-            .container {
-                padding: 0.5rem;
-            }
-
-            main {
-                padding: 1.5rem;
-            }
-
-            .markdown-body h1 {
-                font-size: 1.8rem;
-            }
-
-            .markdown-body pre {
-                padding: 1rem !important;
-                font-size: 0.85rem !important;
-            }
-        }
-
-        /* Accessibility improvements */
-        @media (prefers-reduced-motion: reduce) {
-            * {
-                animation-duration: 0.01ms !important;
-                animation-iteration-count: 1 !important;
-                transition-duration: 0.01ms !important;
-            }
-        }
-
-        /* Focus indicators */
-        *:focus {
-            outline: 2px solid var(--accent);
-            outline-offset: 2px;
-        }
-
-        /* Print styles */
-        @media print {
-            .container {
-                display: block;
-            }
-            
-            nav#toc {
-                display: none;
-            }
-            
-            main {
-                box-shadow: none;
-                background: white;
-                color: black;
-            }
-        }
-
-        /* Loading animation for syntax highlighting */
-        .highlight-loading {
-            position: relative;
-            opacity: 0.7;
-        }
-
-        .highlight-loading::after {
-            content: 'Loading syntax highlighting...';
-            position: absolute;
-            top: 1rem;
-            right: 1rem;
-            font-size: 0.8rem;
-            color: rgba(255, 255, 255, 0.6);
-        }
-
-        /* Translate Button Style */
-        #translate-toggle {
-            display: block;
-            background: var(--accent);
-            color: #fff;
-            text-align: center;
-            padding: 0.5rem;
-            border-radius: 6px;
-            margin-bottom: 1rem;
-            cursor: pointer;
-            font-size: 0.9rem;
-            border: none;
-        }
-        #google_translate_element {
-            margin-bottom: 1rem;
-        }
-    </style>
-
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "TechArticle",
-      "headline": "g4f.dev Documentation Hub",
-      "description": "Official g4f.dev documentation hub for GPT4Free. Complete guides, examples, and API reference for free AI endpoints.",
-      "author": {
-        "@type": "Organization",
-        "@id": "https://g4f.dev/#organization",
-        "name": "GPT4Free",
-        "url": "https://g4f.dev",
-        "logo": {
-          "@type": "ImageObject",
-          "url": "https://g4f.dev/dist/img/g4f.svg"
-        }
-      },
-      "publisher": {
-        "@type": "Organization",
-        "@id": "https://g4f.dev/#organization"
-      },
-      "mainEntityOfPage": {
-        "@type": "WebPage",
-        "@id": "https://g4f.dev/docs/"
-      },
-      "datePublished": "2024-01-01T00:00:00Z",
-      "dateModified": "2024-01-01T00:00:00Z",
-      "inLanguage": "en",
-      "isAccessibleForFree": true,
-      "keywords": "GPT4Free, AI documentation, free AI API, code generation",
-      "articleSection": "Documentation"
-    }
-    </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documentation · GPT4Free Docs</title>
+  <meta name="description" content="GPT4Free documentation: Python and JavaScript clients, hosted endpoints, self-hosting, media, MCP and provider guides.">
+  <link rel="canonical" href="https://g4f.dev/docs/">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="GPT4Free Docs">
+  <meta property="og:title" content="Documentation · GPT4Free Docs">
+  <meta property="og:description" content="GPT4Free documentation: Python and JavaScript clients, hosted endpoints, self-hosting, media, MCP and provider guides.">
+  <meta property="og:url" content="https://g4f.dev/docs/">
+  <meta property="og:image" content="https://g4f.dev/dist/img/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
+  <link rel="icon" href="/dist/img/g4f-32x32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/dist/img/g4f-180x180.png">
+  <link rel="manifest" href="/dist/img/site.webmanifest">
+  <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/dist/css/site.css">
+  <link rel="stylesheet" href="/dist/css/docs.css">
+  <script>try{var t=localStorage.getItem("g4f-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+  <script src="/dist/js/site.js" defer></script>
+  <script src="/dist/js/docs.js" defer></script>
+  <script src="/dist/js/framework.js" defer></script>
+<style>
+.docs-hub .docs-article > h1 { margin-bottom: 8px; }
+.docs-hub .code-window { margin: 28px 0 8px; }
+.docs-hub .code-window pre { margin: 0; border: 0; border-radius: 0; background: transparent; }
+.docs-hub .cells { margin-top: 14px; }
+.docs-hub .hub-section { margin-top: 48px; }
+.docs-hub .hub-section h2 { border-top: 0; padding-top: 0; }
+.docs-hub .cell h3 { margin: 0; color: var(--text); }
+.docs-hub .cell p { margin: 0; }
+.docs-hub .cell { text-decoration: none; }
+.docs-hub .prose a.cell { color: inherit; text-decoration: none; }
+</style>
 </head>
-<body>
-    <div class="container">
-        <nav id="toc" aria-label="Table of contents" role="navigation">
-            <!-- Translation Button -->
-            <button id="translate-toggle">🌐 Translate Page</button>
-            <div id="google_translate_element" style="display:none;"></div>
-
-            <h2>Contents</h2>
-            <ul id="toc-list"></ul>
-            <hr style="margin: 1.5rem 0; opacity: 0.3;">
-            <ul>
-                <li><a href="/docs/" aria-label="Return to documentation home">📚 Documentation Hub</a></li>
-                <li><a href="/" aria-label="Return to main site">🏠 G4F Home</a></li>
-            </ul>
-        </nav>
-
-        <main role="main" class="markdown-body entry-content" itemprop="text" itemscope itemtype="https://schema.org/TechArticle">
-<h2>g4f.dev Documentation Hub</h2>
-<p>
-<img src="https://g4f.dev/docs/images/pico.jpeg" alt="Welcome to the official **g4f.dev** docs for **GPT4Free** – free and convenient AI endpoints you can use directly in your apps, scripts, and even right in your browser.
-Here you’ll find a clear overview, quick examples, and entry points to deeper docs for every major feature."/>
-</p>
-<hr>
-<h2>Installation &amp; Setup</h2>
-<p>For full install guides—choose your method:</p>
-<ul>
-<li><a href="https://g4f.dev/#downloads">Downloads: g4f-go and Android APK</a></li>
-<li><a href="git.html">Git Install</a></li>
-<li><a href="docker.html">Docker</a></li>
-<li><a href="requirements.html">Requirements</a></li>
-</ul>
-<h3>Downloads</h3>
-<ul>
-<li><strong>Desktop (Windows, macOS, Linux):</strong> Download the <a href="https://g4f.dev/#downloads">g4f-go launcher</a>. It is a small self-contained binary that installs CPython and g4f on first run, so no system Python is required.</li>
-<li><strong>Android:</strong> Download the <a href="https://g4f.dev/#downloads">G4F Android APK</a> for the native app, or use the g4f-go Termux build on ARM64 devices.</li>
-<li><strong>All builds:</strong> Browse every published asset on the <a href="https://github.com/xtekky/gpt4free/releases">GitHub releases page</a>.</li>
-</ul>
-<p>The homepage detects your operating system and links to the matching build automatically.</p>
-<p>For rapid starts, you can use either <strong>Python</strong> or <strong>JavaScript</strong> (web).</p>
-<hr>
-<h2>Getting Started</h2>
-<h3>📝 Text Generation</h3>
-<p>Python example for chat completion (with and without web search):</p>
-<div class="highlight highlight-source-python"><pre class="notranslate"><span class="pl-k">from</span> <span class="pl-s1">g4f</span>.<span class="pl-s1">client</span> <span class="pl-k">import</span> <span class="pl-v">Client</span>
-
-<span class="pl-s1">client</span> <span class="pl-c1">=</span> <span class="pl-en">Client</span>()
-<span class="pl-s1">response</span> <span class="pl-c1">=</span> <span class="pl-s1">client</span>.<span class="pl-c1">chat</span>.<span class="pl-c1">completions</span>.<span class="pl-c1">create</span>(
-    <span class="pl-s1">model</span><span class="pl-c1">=</span><span class="pl-s">"gpt-4.1"</span>,  <span class="pl-c"># Try "gpt-4o", "deepseek-v3", etc.</span>
-    <span class="pl-s1">messages</span><span class="pl-c1">=</span>[{<span class="pl-s">"role"</span>: <span class="pl-s">"user"</span>, <span class="pl-s">"content"</span>: <span class="pl-s">"Hello"</span>}],
-    <span class="pl-s1">web_search</span><span class="pl-c1">=</span><span class="pl-c1">False</span>
-)
-<span class="pl-en">print</span>(<span class="pl-s1">response</span>.<span class="pl-c1">choices</span>[<span class="pl-c1">0</span>].<span class="pl-c1">message</span>.<span class="pl-c1">content</span>)</pre></div>
-<p><strong>Output:</strong></p>
-<pre class="notranslate"><code class="notranslate">Hello! How can I assist you today?
-</code></pre>
-<hr>
-<h3>🎨  Image Generation</h3>
-<p>Generate images with a single call (returns URLs or base64):</p>
-<div class="highlight highlight-source-python"><pre class="notranslate"><span class="pl-k">from</span> <span class="pl-s1">g4f</span>.<span class="pl-s1">client</span> <span class="pl-k">import</span> <span class="pl-v">Client</span>
-
-<span class="pl-s1">client</span> <span class="pl-c1">=</span> <span class="pl-en">Client</span>()
-<span class="pl-s1">response</span> <span class="pl-c1">=</span> <span class="pl-s1">client</span>.<span class="pl-c1">images</span>.<span class="pl-c1">generate</span>(
-    <span class="pl-s1">model</span><span class="pl-c1">=</span><span class="pl-s">"flux"</span>,  <span class="pl-c"># Other models: 'dalle-3', 'gpt-image', etc.</span>
-    <span class="pl-s1">prompt</span><span class="pl-c1">=</span><span class="pl-s">"a white siamese cat"</span>,
-    <span class="pl-s1">response_format</span><span class="pl-c1">=</span><span class="pl-s">"url"</span>
-)
-<span class="pl-en">print</span>(<span class="pl-s">f"Generated image URL: <span class="pl-s1"><span class="pl-kos">{</span><span class="pl-s1">response</span>.<span class="pl-c1">data</span>[<span class="pl-c1">0</span>].<span class="pl-c1">url</span><span class="pl-kos">}</span></span>"</span>)</pre></div>
-<p><a href="client.html">More Python client info →</a></p>
-<p><a href="async_client.html">and Async client →</a></p>
-<hr>
-<h3>🧙‍♂️ Using GPT4Free.js</h3>
-<p>Use the <strong>official JS client</strong> right in the browser—no backend needed.</p>
-<p>For text generation:</p>
-<div class="highlight highlight-text-html-basic"><pre class="notranslate"><span class="pl-kos">&lt;</span><span class="pl-ent">script</span> <span class="pl-c1">type</span>="<span class="pl-s">module</span>"<span class="pl-kos">&gt;</span>
-    <span class="pl-k">import</span> <span class="pl-v">Client</span> <span class="pl-k">from</span> <span class="pl-s">'https://g4f.dev/dist/js/client.js'</span><span class="pl-kos">;</span>
-
-    <span class="pl-k">const</span> <span class="pl-s1">client</span> <span class="pl-c1">=</span> <span class="pl-k">new</span> <span class="pl-v">Client</span><span class="pl-kos">(</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
-    <span class="pl-k">const</span> <span class="pl-s1">result</span> <span class="pl-c1">=</span> <span class="pl-k">await</span> <span class="pl-s1">client</span><span class="pl-kos">.</span><span class="pl-c1">chat</span><span class="pl-kos">.</span><span class="pl-c1">completions</span><span class="pl-kos">.</span><span class="pl-en">create</span><span class="pl-kos">(</span><span class="pl-kos">{</span>
-        <span class="pl-c1">model</span>: <span class="pl-s">'gpt-4.1'</span><span class="pl-kos">,</span>  <span class="pl-c">// Or "gpt-4o", "deepseek-v3"</span>
-        <span class="pl-c1">messages</span>: <span class="pl-kos">[</span><span class="pl-kos">{</span> <span class="pl-c1">role</span>: <span class="pl-s">'user'</span><span class="pl-kos">,</span> <span class="pl-c1">content</span>: <span class="pl-s">'Explain quantum computing'</span> <span class="pl-kos">}</span><span class="pl-kos">]</span>
-    <span class="pl-kos">}</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
-    <span class="pl-smi">console</span><span class="pl-kos">.</span><span class="pl-en">log</span><span class="pl-kos">(</span><span class="pl-s1">result</span><span class="pl-kos">.</span><span class="pl-c1">choices</span><span class="pl-kos">[</span><span class="pl-c1">0</span><span class="pl-kos">]</span><span class="pl-kos">.</span><span class="pl-c1">message</span><span class="pl-kos">.</span><span class="pl-c1">content</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
-<span class="pl-kos">&lt;/</span><span class="pl-ent">script</span><span class="pl-kos">&gt;</span></pre></div>
-<p>And for image generation:</p>
-<div class="highlight highlight-text-html-basic"><pre class="notranslate"><span class="pl-kos">&lt;</span><span class="pl-ent">script</span> <span class="pl-c1">type</span>="<span class="pl-s">module</span>"<span class="pl-kos">&gt;</span>
-    <span class="pl-k">import</span> <span class="pl-v">Client</span> <span class="pl-k">from</span> <span class="pl-s">'https://g4f.dev/dist/js/client.js'</span><span class="pl-kos">;</span>
-
-    <span class="pl-k">const</span> <span class="pl-s1">client</span> <span class="pl-c1">=</span> <span class="pl-k">new</span> <span class="pl-v">Client</span><span class="pl-kos">(</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
-    <span class="pl-k">const</span> <span class="pl-s1">response</span> <span class="pl-c1">=</span> <span class="pl-k">await</span> <span class="pl-s1">client</span><span class="pl-kos">.</span><span class="pl-c1">images</span><span class="pl-kos">.</span><span class="pl-en">generate</span><span class="pl-kos">(</span><span class="pl-kos">{</span>
-        <span class="pl-c1">model</span>: <span class="pl-s">"flux"</span><span class="pl-kos">,</span> <span class="pl-c">// Or "dalle-3", "gpt-image"</span>
-        <span class="pl-c1">prompt</span>: <span class="pl-s">"a white siamese cat"</span>
-    <span class="pl-kos">}</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
-    <span class="pl-k">const</span> <span class="pl-s1">imageUrl</span> <span class="pl-c1">=</span> <span class="pl-s1">response</span><span class="pl-kos">.</span><span class="pl-c1">data</span><span class="pl-kos">[</span><span class="pl-c1">0</span><span class="pl-kos">]</span><span class="pl-kos">.</span><span class="pl-c1">url</span><span class="pl-kos">;</span>
-    <span class="pl-smi">console</span><span class="pl-kos">.</span><span class="pl-en">log</span><span class="pl-kos">(</span><span class="pl-s">`Generated Image URL: <span class="pl-s1"><span class="pl-kos">${</span><span class="pl-s1">imageUrl</span><span class="pl-kos">}</span></span>`</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
-    <span class="pl-c">// Example: document.body.innerHTML += `&lt;img src="${imageUrl}" /&gt;`;</span>
-<span class="pl-kos">&lt;/</span><span class="pl-ent">script</span><span class="pl-kos">&gt;</span></pre></div>
-<p><a href="client_js.html">See more JS client usage →</a></p>
-<h3>💻 Using CLI Client</h3>
-<p>Examples</p>
-<ol>
-<li>
-<p><strong>Text generation</strong>:</p>
-<div class="highlight highlight-source-shell"><pre class="notranslate">g4f client <span class="pl-s"><span class="pl-pds">"</span>Explain quantum computing in simple terms<span class="pl-pds">"</span></span></pre></div>
-</li>
-<li>
-<p><strong>Image description</strong>:</p>
-<div class="highlight highlight-source-shell"><pre class="notranslate">g4f client image.jpg <span class="pl-s"><span class="pl-pds">"</span>Describe this image<span class="pl-pds">"</span></span></pre></div>
-</li>
-<li>
-<p><strong>Image generation</strong> (with supported models):</p>
-<div class="highlight highlight-source-shell"><pre class="notranslate">g4f client -m flux -O output.jpg <span class="pl-s"><span class="pl-pds">"</span>A futuristic cityscape<span class="pl-pds">"</span></span></pre></div>
-</li>
-</ol>
-<p><a href="client_cli.html">CLI Client documentation →</a></p>
-<hr>
-<h2>Deep Dives</h2>
-<ul>
-<li><a href="ready_to_use.html">API endpoints and usage</a> *<strong>new</strong></li>
-<li><a href="https://g4f.dev/docs/providers-and-models.html" rel="nofollow">Available Providers &amp; Models</a></li>
-<li><a href="selecting_a_provider.html">Selecting a Provider</a></li>
-<li><a href="providers/">Provider Documentation</a></li>
-<li><a href="/api-docs">API docs (full spec)</a></li>
-<li><a href="file.html">File API Documentation (Files and Documents)</a></li>
-<li><a href="media.html">Media Documentation (Audio, Image and Video)</a></li>
-<li><a href="vision.html">Vision Support (Image Upload)</a></li>
-<li><a href="image_editing.html">Image Editing &amp; Variation</a></li>
-<li><a href="config.html">Authentication, Configuration Guide (.har and cookies)</a></li>
-<li><a href="guides/create_provider.html">Advanced: Create your own Provider</a></li>
-<li><a href="guides/openclaw.html">Routing with custom models (OpenClaw)</a></li>
-<li><a href="pydantic_ai.html">Integrations: LangChain, PydanticAI</a></li>
-<li><a href="gui.html">GUI/WebUI</a>, <a href="guides/phone.html">Phone</a>, <a href="backend_api_documentation.html">Backend API</a></li>
-<li><a href="https://github.com/gpt4free/g4f.dev/issues">Troubleshooting</a></li>
-</ul>
-<hr>
-<h2>Community &amp; Links</h2>
-<ul>
-<li>
-<p><strong>Open Source:</strong> <a href="https://github.com/gpt4free/g4f.dev">GitHub: gpt4free/g4f.dev</a></p>
-</li>
-<li>
-<p><strong>Contribute &amp; Report Bugs:</strong> PRs &amp; issues are welcome!</p>
-</li>
-<li>
-<p><strong>Project Website:</strong> <a href="https://g4f.dev/" rel="nofollow">https://g4f.dev/</a></p>
-</li>
-<li>
-<p><strong>Pollinations AI:</strong><br>
-<a target="_blank" rel="noopener noreferrer nofollow" href="https://camo.githubusercontent.com/8341e031ba5b4186aa7bc75b70faa0377efea43c4eed1b880b6ce81ec0e74af5/68747470733a2f2f696d6167652e706f6c6c696e6174696f6e732e61692f70726f6d70742f4372656174652b612b6c6f676f2b666f722b506f6c6c696e6174696f6e732b41492b666561747572696e672b616e2b61627374726163742b666c6f7765722b626c6f6f6d696e672b6469676974616c2b706574616c732b676c6f77696e672b63656e7465722b667574757269737469632b666f6e742b506f6c6c696e6174696f6e732b41493f77696474683d353132266865696768743d323536266e6f6c6f676f3d74727565"><img src="https://camo.githubusercontent.com/8341e031ba5b4186aa7bc75b70faa0377efea43c4eed1b880b6ce81ec0e74af5/68747470733a2f2f696d6167652e706f6c6c696e6174696f6e732e61692f70726f6d70742f4372656174652b612b6c6f676f2b666f722b506f6c6c696e6174696f6e732b41492b666561747572696e672b616e2b61627374726163742b666c6f7765722b626c6f6f6d696e672b6469676974616c2b706574616c732b676c6f77696e672b63656e7465722b667574757269737469632b666f6e742b506f6c6c696e6174696f6e732b41493f77696474683d353132266865696768743d323536266e6f6c6f676f3d74727565" height="80" data-canonical-src="https://image.pollinations.ai/prompt/Create+a+logo+for+Pollinations+AI+featuring+an+abstract+flower+blooming+digital+petals+glowing+center+futuristic+font+Pollinations+AI?width=512&amp;height=256&amp;nologo=true" style="max-width: 100%; height: auto; max-height: 80px;"></a></p>
-<p><a href="https://github.com/pollinations/pollinations">GitHub: pollinations/pollinations</a></p>
-</li>
-</ul>
-<hr>
-<p>GPT4Free and g4f.dev are continuously improving. Have fun building, and let the bots do the heavy lifting for you!</p>
-<p><a href="https://g4f.dev/">← Back to g4f.dev</a></p>
-</main>
+<body class="translate docs docs-hub">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header is-solid">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="GPT4Free home"><img src="/dist/img/g4f.svg" alt="" width="24" height="24"><span>GPT4Free</span></a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="/chat/">Chat</a>
+      <a href="/docs/">Docs</a>
+      <a href="/docs/ready_to_use.html">API</a>
+      <a href="/home.html">Tools</a>
+      <a href="/apps/">Apps</a>
+      <a href="/community.html">Community</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener" aria-label="GPT4Free on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg></a>
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme"><svg class="i-moon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M15 10.6A6.3 6.3 0 0 1 7.4 3a6.3 6.3 0 1 0 7.6 7.6Z"/></svg><svg class="i-sun" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M9 1.8v1.6M9 14.6v1.6M1.8 9h1.6M14.6 9h1.6M3.9 3.9 5 5M13 13l1.1 1.1M3.9 14.1 5 13M13 5l1.1-1.1"/></svg></button>
+      <a class="btn btn-ghost btn-sm" href="/members.html">Sign in</a>
+      <a class="btn btn-primary btn-sm" href="/chat/">Open chat</a>
+      <button class="icon-btn menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg></button>
     </div>
+  </div>
+</header>
+<div class="docs-shell wrap">
+  <aside class="docs-sidebar" aria-label="Documentation">
+    <button class="docs-nav-toggle" type="button" aria-expanded="false" aria-controls="docs-nav"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg><span>Documentation menu</span></button>
+    <nav class="docs-nav" id="docs-nav" aria-label="Documentation pages">
+        <div class="docs-nav-group">
+          <h2>Get started</h2>
+          <ul>
+            <li><a href="/docs/">Overview</a></li>
+            <li><a href="/docs/ready_to_use.html">Hosted endpoints</a></li>
+            <li><a href="/docs/requirements.html">Requirements</a></li>
+            <li><a href="/docs/git.html">Install from Git</a></li>
+            <li><a href="/docs/docker.html">Docker</a></li>
+            <li><a href="/docs/local.html">Run locally</a></li>
+            <li><a href="/docs/selecting_a_provider.html">Selecting a provider</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Clients</h2>
+          <ul>
+            <li><a href="/docs/client.html">Python client</a></li>
+            <li><a href="/docs/async_client.html">Async client</a></li>
+            <li><a href="/docs/client_js.html">JavaScript client</a></li>
+            <li><a href="/docs/client_cli.html">Command line</a></li>
+            <li><a href="/docs/requests.html">HTTP requests</a></li>
+            <li><a href="/docs/interference-api.html">Inference API</a></li>
+            <li><a href="/docs/pydantic_ai.html">Pydantic AI</a></li>
+            <li><a href="/docs/legacy.html">Legacy API</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Features</h2>
+          <ul>
+            <li><a href="/docs/file.html">Files</a></li>
+            <li><a href="/docs/media.html">Media</a></li>
+            <li><a href="/docs/vision.html">Vision</a></li>
+            <li><a href="/docs/image_editing.html">Image editing</a></li>
+            <li><a href="/docs/authentication.html">Authentication</a></li>
+            <li><a href="/docs/mcp-integration.html">MCP integration</a></li>
+            <li><a href="/docs/mcp-usage-guide.html">MCP usage guide</a></li>
+            <li><a href="/docs/reasoning-standardization.html">Reasoning fields</a></li>
+            <li><a href="/docs/challenge-cakes.html">Challenge cakes</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Configure & deploy</h2>
+          <ul>
+            <li><a href="/docs/config.html">Configuration</a></li>
+            <li><a href="/docs/config-yaml-routing.html">config.yaml routing</a></li>
+            <li><a href="/docs/proxy.html">Proxy server</a></li>
+            <li><a href="/docs/gui.html">GUI</a></li>
+            <li><a href="/docs/gui-locales.html">GUI locales</a></li>
+            <li><a href="/docs/webview.html">Webview</a></li>
+            <li><a href="/docs/sandbox-desktop.html">Sandbox desktop</a></li>
+            <li><a href="/docs/build-workflow.html">Build workflow</a></li>
+            <li><a href="/docs/aarch64-compatibility.html">ARM64 compatibility</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Providers</h2>
+          <ul>
+            <li><a href="/docs/providers/">All providers</a></li>
+            <li><a href="/docs/providers-and-models.html">Providers and models</a></li>
+            <li><a href="/docs/guides/create_provider.html">Create a provider</a></li>
+            <li><a href="/docs/qwen-sessions.html">Qwen sessions</a></li>
+          </ul>
+        </div>
+        <div class="docs-nav-group">
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="/docs/backend_api_documentation.html">Backend API</a></li>
+            <li><a href="/docs/api-route.html">API route</a></li>
+            <li><a href="/api-docs.html">REST reference</a></li>
+            <li><a href="/docs/guides/help_me.html">Help and FAQ</a></li>
+            <li><a href="/docs/guides/phone.html">Run on a phone</a></li>
+            <li><a href="/docs/guides/openclaw.html">OpenClaw</a></li>
+            <li><a href="/docs/review/">Integration reviews</a></li>
+            <li><a href="/docs/powered-by.html">Powered by G4F</a></li>
+          </ul>
+        </div>
+    </nav>
+  </aside>
+  <main id="main" class="docs-main">
+    <article class="prose docs-article" id="docs-article">
+<h1>Documentation</h1>
+<p>Everything you need to use GPT4Free from Python, JavaScript or plain HTTP, run it yourself, and add new providers.</p>
+<div class="code-window" data-copy-scope>
+  <div class="code-bar" role="tablist" aria-label="Quickstart" data-tabs>
+    <button class="code-tab" role="tab" id="qs-tab-py" aria-controls="qs-py" aria-selected="true">Python</button>
+    <button class="code-tab" role="tab" id="qs-tab-img" aria-controls="qs-img" aria-selected="false" tabindex="-1">Images</button>
+    <button class="code-tab" role="tab" id="qs-tab-js" aria-controls="qs-js" aria-selected="false" tabindex="-1">JavaScript</button>
+    <button class="code-tab" role="tab" id="qs-tab-sh" aria-controls="qs-sh" aria-selected="false" tabindex="-1">Install</button>
+    <button class="copy-btn" type="button" data-copy aria-label="Copy code"><svg class="i-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg><svg class="i-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg><span data-copy-label>Copy</span></button>
+  </div>
+  <div id="qs-py" role="tabpanel" aria-labelledby="qs-tab-py"><pre class="notranslate"><code><span class="tok-k">from</span> g4f.client <span class="tok-k">import</span> Client
 
-    <script>
-        // Toggle Translation Widget
-        document.getElementById("translate-toggle").addEventListener("click", function() {
-            const el = document.getElementById("google_translate_element");
-            el.style.display = (el.style.display === "none") ? "block" : "none";
-        });
+client = Client()
+response = client.chat.completions.create(
+    model=<span class="tok-s">"gpt-4o-mini"</span>,
+    messages=[{<span class="tok-s">"role"</span>: <span class="tok-s">"user"</span>, <span class="tok-s">"content"</span>: <span class="tok-s">"Hello"</span>}],
+    web_search=<span class="tok-k">False</span>,
+)
+<span class="tok-f">print</span>(response.choices[<span class="tok-n">0</span>].message.content)</code></pre></div>
+  <div id="qs-img" role="tabpanel" aria-labelledby="qs-tab-img" hidden><pre class="notranslate"><code><span class="tok-k">from</span> g4f.client <span class="tok-k">import</span> Client
 
-        function googleTranslateElementInit() {
-            new google.translate.TranslateElement({
-                pageLanguage: 'en',
-                layout: google.translate.TranslateElement.InlineLayout.SIMPLE
-            }, 'google_translate_element');
-        }
-    </script>
-    <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+client = Client()
+response = client.images.generate(
+    model=<span class="tok-s">"flux"</span>,
+    prompt=<span class="tok-s">"a white siamese cat"</span>,
+    response_format=<span class="tok-s">"url"</span>,
+)
+<span class="tok-f">print</span>(response.data[<span class="tok-n">0</span>].url)</code></pre></div>
+  <div id="qs-js" role="tabpanel" aria-labelledby="qs-tab-js" hidden><pre class="notranslate"><code><span class="tok-k">import</span> { Client } <span class="tok-k">from</span> <span class="tok-s">"https://g4f.dev/dist/js/client.js"</span>;
 
-    <script>
-        // Enhanced syntax highlighting with error handling
-        document.addEventListener('DOMContentLoaded', function() {
-            try {
-                // Generate table of contents
-                generateTableOfContents();
-            } catch (error) {
-                console.error('Error generating table of contents:', error);
-            }
-        });
+<span class="tok-k">const</span> client = <span class="tok-k">new</span> <span class="tok-f">Client</span>();
+<span class="tok-k">const</span> result = <span class="tok-k">await</span> client.chat.completions.<span class="tok-f">create</span>({
+  model: <span class="tok-s">"gpt-4.1"</span>,
+  messages: [{ role: <span class="tok-s">"user"</span>, content: <span class="tok-s">"Hello"</span> }],
+});
+console.<span class="tok-f">log</span>(result.choices[<span class="tok-n">0</span>].message.content);</code></pre></div>
+  <div id="qs-sh" role="tabpanel" aria-labelledby="qs-tab-sh" hidden><pre class="notranslate"><code><span class="tok-c"># Python package: client, API server and GUI</span>
+pip install -U g4f
 
-        function generateTableOfContents() {
-            const headings = document.querySelectorAll('main h2, main h3');
-            const tocList = document.getElementById('toc-list');
-            
-            if (!tocList || headings.length === 0) return;
-            
-            tocList.innerHTML = '';
-            
-            headings.forEach(function(heading, index) {
-                const id = heading.id || `heading-${index}`;
-                if (!heading.id) {
-                    heading.id = id;
-                }
-                
-                const li = document.createElement('li');
-                const a = document.createElement('a');
-                a.href = `#${id}`;
-                a.textContent = heading.textContent;
-                a.setAttribute('aria-label', `Jump to ${heading.textContent}`);
-                
-                if (heading.tagName === 'H3') {
-                    li.style.marginLeft = '1rem';
-                    li.style.fontSize = '0.9em';
-                }
-                
-                li.appendChild(a);
-                tocList.appendChild(li);
-        });
-        }
+<span class="tok-c"># Start the OpenAI-compatible API and the web GUI</span>
+python -m g4f --port 8080
 
-        // Smooth scrolling for anchor links
-        document.addEventListener('click', function(e) {
-            if (e.target.tagName === 'A' && e.target.getAttribute('href').startsWith('#')) {
-                e.preventDefault();
-                const target = document.querySelector(e.target.getAttribute('href'));
-                if (target) {
-                    target.scrollIntoView({
-                        behavior: 'smooth',
-                        block: 'start'
-                    });
-                }
-            }
-        });
-
-        // Add copy button to code blocks
-        document.querySelectorAll('pre code, .highlight pre').forEach(function(block) {
-            const button = document.createElement('button');
-            button.textContent = 'Copy';
-            button.className = 'copy-button';
-            button.style.cssText = `
-                position: absolute;
-                top: 0.5rem;
-                right: 0.5rem;
-                background: rgba(139, 61, 255, 0.8);
-                color: white;
-                border: none;
-                padding: 0.25rem 0.5rem;
-                border-radius: 4px;
-                cursor: pointer;
-                font-size: 0.8rem;
-                opacity: 0;
-                transition: opacity 0.3s ease;
-            `;
-            
-            const pre = block.parentElement;
-            pre.style.position = 'relative';
-            pre.appendChild(button);
-            
-            pre.addEventListener('mouseenter', function() {
-                button.style.opacity = '1';
-            });
-            
-            pre.addEventListener('mouseleave', function() {
-                button.style.opacity = '0';
-            });
-            
-            button.addEventListener('click', function() {
-                navigator.clipboard.writeText(block.textContent).then(function() {
-                    button.textContent = 'Copied!';
-                    setTimeout(function() {
-                        button.textContent = 'Copy';
-                    }, 2000);
-                });
-            });
-        });
-    </script>
+<span class="tok-c"># Or run everything in Docker</span>
+docker run -p 8080:8080 hlohaus789/g4f</code></pre></div>
+</div>
+<p class="faint" style="font-size:14px">Prefer a binary? The <a href="/#download">g4f-go launcher and the Android app</a> install everything on first run.</p>
+<section class="hub-section">
+<h2>Get started</h2>
+<div class="cells grid-3">
+<a class="cell" href="/docs/requirements.html"><span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="m4.5 6 2 2-2 2M8.5 10.5h3"/></svg></span><h3>Install</h3><p>Requirements, pip, Git and Docker setups for every platform.</p></a>
+<a class="cell" href="/docs/ready_to_use.html"><span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="10.5" r="3"/><path d="m7.6 8.4 5.9-5.9M11.5 4.5l1.75 1.75M10 6l1.25 1.25"/></svg></span><h3>Hosted endpoints</h3><p>Base URLs you can use right now from any OpenAI SDK.</p></a>
+<a class="cell" href="/docs/selecting_a_provider.html"><span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="m10.5 5.5-1.5 3.5-3.5 1.5 1.5-3.5Z"/></svg></span><h3>Selecting a provider</h3><p>How models are matched to providers and how to pin one.</p></a>
+</div>
+</section>
+<section class="hub-section">
+<h2>Clients</h2>
+<div class="cells grid-3">
+<a class="cell" href="/docs/client.html"><span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 2.5H5A1.5 1.5 0 0 0 3.5 4v2.2c0 .7-.6 1.3-1.3 1.3h0c.7 0 1.3.6 1.3 1.3V11A1.5 1.5 0 0 0 5 12.5h.5M10.5 2.5h.5A1.5 1.5 0 0 1 12.5 4v2.2c0 .7.6 1.3 1.3 1.3h0c-.7 0-1.3.6-1.3 1.3V11a1.5 1.5 0 0 1-1.5 1.5h-.5"/></svg></span><h3>Python client</h3><p>Chat, streaming, images and vision with the g4f client.</p></a>
+<a class="cell" href="/docs/client_js.html"><span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 4.5-3.5 3.5L5 11.5M11 4.5l3.5 3.5-3.5 3.5M9.25 2.5l-2.5 11"/></svg></span><h3>JavaScript client</h3><p>Use GPT4Free.js in the browser or Node, no backend needed.</p></a>
+<a class="cell" href="/docs/client_cli.html"><span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="m4.5 6 2 2-2 2M8.5 10.5h3"/></svg></span><h3>Command line</h3><p>Chat and scripting from the terminal with the g4f CLI.</p></a>
+</div>
+</section>
+<section class="hub-section">
+<h2>Build</h2>
+<div class="cells grid-3">
+<a class="cell" href="/docs/media.html"><span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><circle cx="5.75" cy="6.25" r="1.25"/><path d="m2.5 12 3.5-3.5 2.5 2.5 2-2 3 3"/></svg></span><h3>Media and vision</h3><p>Generate images, audio and video; send images to vision models.</p></a>
+<a class="cell" href="/docs/mcp-integration.html"><span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="m8 1.75 5.75 3.1v6.3L8 14.25l-5.75-3.1v-6.3Z"/><path d="M2.25 4.85 8 8l5.75-3.15M8 8v6.25"/></svg></span><h3>MCP servers</h3><p>Expose tools to models with the Model Context Protocol.</p></a>
+<a class="cell" href="/docs/config.html"><span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="4.5" rx="1"/><rect x="2" y="9" width="12" height="4.5" rx="1"/><path d="M4.5 4.75h.01M4.5 11.25h.01"/></svg></span><h3>Configuration</h3><p>Environment variables, cookies, proxies and config.yaml routing.</p></a>
+</div>
+</section>
+<section class="hub-section">
+<h2>Providers</h2>
+<div class="cells grid-3">
+<a class="cell" href="/docs/providers/"><span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg></span><h3>All providers</h3><p>Setup guides for Pollinations, Gemini, Groq, Ollama and more.</p></a>
+<a class="cell" href="/docs/providers-and-models.html"><span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 13.5h12M4.5 11V8M8 11V4.5M11.5 11V6.5"/></svg></span><h3>Providers and models</h3><p>An interactive table of providers, models and capabilities.</p></a>
+<a class="cell" href="/docs/guides/create_provider.html"><span class="cell-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="5.5" r="2.5"/><path d="M1.75 13.5c.4-2.3 2.1-3.75 4.25-3.75s3.85 1.45 4.25 3.75M10.5 3.2a2.5 2.5 0 0 1 0 4.6M12.25 9.9c1.1.5 1.8 1.9 2 3.6"/></svg></span><h3>Create a provider</h3><p>Add a new backend to GPT4Free and send it upstream.</p></a>
+</div>
+</section>
+    </article>
+    <footer class="docs-foot">
+      <a class="arrow-link" href="https://github.com/xtekky/gpt4free/tree/main/docs" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg> Edit on GitHub</a>
+      <a class="arrow-link" href="https://github.com/xtekky/gpt4free/issues/new" target="_blank" rel="noopener">Report a problem <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+    </footer>
+  </main>
+  <aside class="docs-toc" aria-label="On this page">
+    <h2>On this page</h2>
+    <ol id="docs-toc-list"></ol>
+  </aside>
+</div>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/"><img src="/dist/img/g4f.svg" alt="" width="24" height="24" loading="lazy"><span>GPT4Free</span></a>
+        <p class="footer-note">An open-source project that makes AI models reachable through one free, OpenAI-compatible interface. Not affiliated with OpenAI.</p>
+      </div>
+      <div>
+        <h2>Product</h2>
+        <ul>
+          <li><a href="/chat/">Chat</a></li>
+          <li><a href="/playground/">Playground</a></li>
+          <li><a href="/search.html">Search</a></li>
+          <li><a href="/home.html">Tools</a></li>
+          <li><a href="/apps/">Apps</a></li>
+          <li><a href="/#download">Downloads</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Developers</h2>
+        <ul>
+          <li><a href="/docs/">Documentation</a></li>
+          <li><a href="/docs/ready_to_use.html">Hosted endpoints</a></li>
+          <li><a href="/api-docs.html">API reference</a></li>
+          <li><a href="/docs/providers/">Providers</a></li>
+          <li><a href="/status.html">Status</a></li>
+          <li><a href="/stats.html">Usage stats</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <ul>
+          <li><a href="/manifesto.html">Manifesto</a></li>
+          <li><a href="/community.html">Community</a></li>
+          <li><a href="/members.html">Members</a></li>
+          <li><a href="/transparency.html">Transparency</a></li>
+          <li><a href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener">GitHub</a></li>
+          <li><a href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener">Discord</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>&copy; <span data-year>2026</span> GPT4Free contributors</span>
+      <span class="cluster" style="--gap:18px"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="https://github.com/gpt4free/g4f.dev" target="_blank" rel="noopener">Site source</a></span>
+    </div>
+  </div>
+</footer>
 </body>
 </html>

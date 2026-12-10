@@ -112,7 +112,7 @@ async function on_api() {
                     customOption.value = "custom";
                     customOption.dataset.live = "true";
                     customOption.dataset.custom = "true";
-                    customOption.text = "Custom Provider 🔧";
+                    customOption.text = "Custom provider";
                     customOptgroup.appendChild(customOption);
                 } 
                 // Load custom providers from API and add to toggle list
@@ -508,9 +508,9 @@ Example:
 \`\`\`json
 {
     "q": [
-        "🤖 What are the latest advancements in AI?",
-        "🗾✈️ Can you help me plan a trip to Japan?",
-        "🥗🍎 What are some healthy meal ideas?"
+        "What are the latest advancements in AI?",
+        "Can you help me plan a trip to Japan?",
+        "What are some healthy meal ideas?"
     ]
 }
 \`\`\``;
@@ -539,16 +539,16 @@ async function load_follow_up_questions(messages, new_response) {
     let prompt = `Suggest 3-4 follow-up questions that sound like they come from the user.
     Use first-person language and reflect the user's intent, curiosity, or goals.
     Stay relevant, avoid generic questions, and help deepen the conversation naturally.
-    Generate a short conversation title with emojis. Keep it natural and relevant. Return as JSON with "questions" and "title" keys.`;
+    Generate a short conversation title without emoji. Keep it natural and relevant. Return as JSON with "questions" and "title" keys.`;
     prompt += `
 \`\`\`json
 {
-  "title": "✨ 🧠 The Next Steps",
+  "title": "Weekend project ideas",
   "q": [
-    "🛠️ Can you help me brainstorm ideas for a weekend project?",
-    "🇩🇪 What are some interesting facts about Germany I might not know?",
-    "🌙 How do I stay productive when working late at night?",
-    "😌 What are some relaxing things to do before bed?"
+    "Can you help me brainstorm ideas for a weekend project?",
+    "What are some interesting facts about Germany I might not know?",
+    "How do I stay productive when working late at night?",
+    "What are some relaxing things to do before bed?"
   ]
 }
 \`\`\``;

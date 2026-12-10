@@ -36,19 +36,16 @@ npm install @gpt4free/g4f.dev
 You can initialize a client using one of the following providers:
 
 ```js
-import { Client, PollinationsAI, Puter, HuggingFace } from '@gpt4free/g4f.dev';
+import { Client, Pollinations, DeepInfra, Puter, HuggingFace, Kilo } from '@gpt4free/g4f.dev';
 
 // Pollinations
-const client = new PollinationsAI({ apiKey: 'optional' });
+const client = new Pollinations({ apiKey: 'optional' });
 
 // DeepInfra
 const client = new DeepInfra({ apiKey: 'optional' });
 
 // HuggingFace
 const client = new HuggingFace({ apiKey: 'required' });
-
-// Together.AI
-const client = new Together({ apiKey: 'required' });
 
 // Puter
 const client = new Puter();

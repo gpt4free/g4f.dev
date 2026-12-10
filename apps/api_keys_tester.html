@@ -12,7 +12,7 @@
     --border: #2a2a3a;
     --text: #e0e0f0;
     --text-dim: #9090a8;
-    --accent: #8b5cf6;
+    --accent: #ff5a1f;
     --success: #22c55e;
     --fail: #ef4444;
     --warn: #f59e0b;
@@ -26,7 +26,7 @@
     flex-direction: column;
     background: var(--bg);
     color: var(--text);
-    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: "Mona Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   }
   button, input, select, textarea { font: inherit; }
   button {
@@ -37,7 +37,7 @@
     cursor: pointer;
   }
   button:disabled { cursor: not-allowed; opacity: .5; }
-  .primary { color: white; background: var(--accent); box-shadow: 0 0 20px #8b5cf640; }
+  .primary { color: white; background: var(--accent); box-shadow: 0 0 20px #ff5a1f40; }
   .secondary { color: var(--text); background: var(--surface2); border: 1px solid var(--border); }
   .danger { color: var(--fail); background: #ef444425; border: 1px solid #ef444450; }
 
@@ -57,7 +57,7 @@
   }
   h1 {
     font-size: 1.35rem;
-    background: linear-gradient(135deg, var(--accent), #a78bfa);
+    background: linear-gradient(135deg, var(--accent), #ff5a1f);
     background-clip: text;
     color: transparent;
   }
@@ -104,7 +104,7 @@
   .stat.pending strong { color: var(--warn); }
   .progress-wrap { padding: 0 24px 12px; background: var(--surface); border-bottom: 1px solid var(--border); }
   .progress { height: 6px; overflow: hidden; border-radius: 3px; background: var(--surface2); }
-  .progress-fill { width: 0; height: 100%; background: linear-gradient(90deg, var(--accent), #a78bfa); transition: width .25s; }
+  .progress-fill { width: 0; height: 100%; background: linear-gradient(90deg, var(--accent), #ff5a1f); transition: width .25s; }
   .progress-label { margin-top: 6px; color: var(--text-dim); font-size: .72rem; }
 
   .table-wrap { flex: 1; overflow: auto; padding: 16px 24px; }
@@ -123,13 +123,13 @@
     text-transform: uppercase;
   }
   td { padding: 12px 14px; vertical-align: middle; border-bottom: 1px solid var(--border); }
-  tr:hover td { background: #8b5cf60a; }
+  tr:hover td { background: #ff5a1f0a; }
   .key { font-family: "JetBrains Mono", "Fira Code", monospace; font-size: .8rem; }
   .badge { display: inline-block; padding: 3px 9px; border-radius: 20px; font-size: .68rem; font-weight: 700; }
   .badge-ok { color: var(--success); background: #22c55e25; }
   .badge-error { color: var(--fail); background: #ef444425; }
   .badge-pending { color: var(--warn); background: #f59e0b25; }
-  .badge-testing { color: #a78bfa; background: #8b5cf625; }
+  .badge-testing { color: #ff5a1f; background: #ff5a1f25; }
   .mono { font-family: "JetBrains Mono", "Fira Code", monospace; font-size: .78rem; }
   .preview { max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); }
   .empty { padding: 40px !important; text-align: center; color: var(--text-dim); }
@@ -155,14 +155,17 @@
     .preview { max-width: 180px; }
   }
 </style>
+  <link rel="stylesheet" href="/dist/css/miniapp.css">
+  <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
 </head>
 <body>
+<a class="g4f-back" href="/apps/" aria-label="Back to all apps"><img src="/dist/img/g4f.svg" alt="" width="18" height="18"><span>Apps</span></a>
 <header>
-  <h1>⚡ G4F API Keys Tester</h1>
+  <h1>G4F API Keys Tester</h1>
   <div class="header-actions">
-    <button class="secondary" id="fetchModels">📡 Fetch Models</button>
-    <button class="primary" id="testKeys">▶ Test Keys</button>
-    <button class="danger" id="stopTests" disabled>⏹ Stop</button>
+    <button class="secondary" id="fetchModels">Fetch Models</button>
+    <button class="primary" id="testKeys">Test Keys</button>
+    <button class="danger" id="stopTests" disabled>Stop</button>
   </div>
 </header>
 

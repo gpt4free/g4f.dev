@@ -1,13 +1,13 @@
 {
   "id": "/chat/",
-  "name": "G4F Chat",
-  "short_name": "G4F Chat",
+  "name": "GPT4Free Chat",
+  "short_name": "GPT4Free",
   "description": "Private, customizable AI chat powered by GPT4Free.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "theme_color": "#0b0a10",
-  "background_color": "#0b0a10",
+  "theme_color": "#0a0a0b",
+  "background_color": "#0a0a0b",
   "icons": [
     {
       "src": "/dist/img/g4f.svg",
