@@ -2536,6 +2536,10 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
     if (chatUrls.includes(subPath)) {
       fetchOptions.method = "POST";
       const testBody = {...requestBody};
+      delete testBody.web_search;
+      if (testBody.reasoning_effort === "x-high") {
+        testBody.reasoning_effort = "xhigh";
+      }
       if (isPromptCacheUnsupportedProvider(server, targetUrl)) {
         delete testBody.prompt_cache_key;
       }
