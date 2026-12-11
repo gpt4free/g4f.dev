@@ -374,7 +374,7 @@ console.log(result);
                 </div>
                 <button class="expand-btn" onclick="toggleExample('python-example')">Show Python Example</button>
                 <div class="example-content" id="python-example">
-                    <pre><code class="language-python">from g4f.client import ClientFactory
+                    <pre><code class="language-python">from g4f import ClientFactory
 
 client = ClientFactory.create_client("default")
 response = client.chat.completions.create(
@@ -420,7 +420,7 @@ print(response.json())
         </div>
             <button class="expand-btn" onclick="toggleExample('python-clientfactory-example')">Show Python ClientFactory Example</button>
             <div class="example-content" id="python-clientfactory-example">
-    <pre><code class="language-python">from g4f.client import ClientFactory
+    <pre><code class="language-python">from g4f import ClientFactory
 
 client = ClientFactory.create_client("custom:srv_mjlq1ncq8a3f7fe0aea0", api_key="g4f_api_key")
 response = client.chat.completions.create(
@@ -453,7 +453,7 @@ console.log(result);
         </div>
 <button class="expand-btn" onclick="toggleExample('python-core-example')">Show Python Example</button>
 <div class="example-content" id="python-core-example">
-<pre><code class="language-python">from g4f.client import ClientFactory
+<pre><code class="language-python">from g4f import ClientFactory
 
 client = ClientFactory.create_client("PollinationsAI")
 response = client.chat.completions.create(
@@ -1036,7 +1036,7 @@ print(response)
             // Python code
             let pythonCode;
             if (provider.startsWith('core:')) {
-                pythonCode = `from g4f.client import ClientFactory
+                pythonCode = `from g4f import ClientFactory
 
 client = ClientFactory.create_client("${displayProvider}")
 response = client.chat.completions.create(
@@ -1045,7 +1045,7 @@ response = client.chat.completions.create(
 )
 print(response.choices[0].message.content)`;
             } else if (provider && provider !== 'default') {
-                pythonCode = `from g4f.client import ClientFactory
+                pythonCode = `from g4f import ClientFactory
 
 client = ClientFactory.create_client("${provider}")
 response = client.chat.completions.create(
