@@ -29,13 +29,13 @@
 const SEARCH_STORAGE_KEY = "webSearch";
 const CODING_STORAGE_KEY = "codingMode";
 const REASONING_STORAGE_KEY = "reasoningEffort";
-const REASONING_VALUES = new Set(["", "none", "low", "medium", "high", "x-high"]);
+const REASONING_VALUES = new Set(["", "none", "low", "medium", "high", "xhigh"]);
 const REASONING_LABELS = {
     none: "None",
     low: "Low",
     medium: "Medium",
     high: "High",
-    "x-high": "Extra high",
+    xhigh: "Extra high",
 };
 
 function storage() {

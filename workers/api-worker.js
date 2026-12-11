@@ -981,6 +981,9 @@ function getDefaultModel(s, messages = []) {
   if (lastNvidia) {
     return lastNvidia;
   }
+  if (s.allowed_models.includes("openai/gpt-oss-120b")) {
+    return "openai/gpt-oss-120b";
+  }
   if (s.allowed_models.length > 0) {
     return s.allowed_models[0];
   }
