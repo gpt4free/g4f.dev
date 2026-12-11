@@ -482,28 +482,29 @@ const load_conversations = async () => {
         //     appStorage.removeItem(`conversation:${conversation.id}`);
         //     return;
         // }
+        const safeId = JSON.stringify(String(conversation.id ?? "")).replace(/"/g, "&quot;");
         const shareIcon = conversation.share ? '<i class="fa-solid fa-qrcode"></i>': '';
-        const starIcon = conversation.star ? `<i onclick="on_preset_conversation('${conversation.id}', this); return false;" class="fa-solid fa-star" style="margin-right: 12px;"></i>`: '';
+        const starIcon = conversation.star ? `<i onclick="on_preset_conversation(${safeId}, this); return false;" class="fa-solid fa-star" style="margin-right: 12px;"></i>`: '';
         let convo = document.createElement("div");
         convo.classList.add("convo");
-        convo.id = `convo-${conversation.id}`;
+        convo.id = `convo-${framework.escape(String(conversation.id ?? ""))}`;
         let choise;
         if (document.body.classList.contains("screen-reader")) {
-            choise = `<button onclick="on_delete_conversation('${conversation.id}')" class="delete">
+            choise = `<button onclick="on_delete_conversation(${safeId})" class="delete">
                     ${framework.translate('Delete Conversation')}
                 </button>`;
         } else {
             choise = `
-                <i onclick="show_option('${conversation.id}')" class="fa-solid fa-ellipsis-vertical" id="conv-${conversation.id}"></i>
-                <div id="cho-${conversation.id}" class="choise" style="display:none;">
-                    <i onclick="on_star_conversation('${conversation.id}', this)" class="fa-solid fa-star ${conversation.star ? 'active' : ''}"></i>
-                    <i onclick="on_delete_conversation('${conversation.id}')" class="fa-solid fa-trash"></i>
-                    <i onclick="hide_option('${conversation.id}')" class="fa-regular fa-x"></i>
+                <i onclick="show_option(${safeId})" class="fa-solid fa-ellipsis-vertical" id="conv-${framework.escape(String(conversation.id ?? ""))}"></i>
+                <div id="cho-${framework.escape(String(conversation.id ?? ""))}" class="choise" style="display:none;">
+                    <i onclick="on_star_conversation(${safeId}, this)" class="fa-solid fa-star ${conversation.star ? 'active' : ''}"></i>
+                    <i onclick="on_delete_conversation(${safeId})" class="fa-solid fa-trash"></i>
+                    <i onclick="hide_option(${safeId})" class="fa-regular fa-x"></i>
                 </div>
             `;
         }
         convo.innerHTML = `
-            <a class="left" href="#${conversation.id}" onclick="set_conversation('${conversation.id}'); return false;">
+            <a class="left" href="#${encodeURIComponent(String(conversation.id ?? ""))}" onclick="set_conversation(${safeId}); return false;">
                 <i class="fa-regular fa-comments"></i>
                 <span class="datetime">${conversation.updated ? toLocaleDateString(conversation.updated) : ""}</span>
                 <span class="convo-title">${shareIcon} ${framework.escape(conversation.new_title ? conversation.new_title : conversation.title)}</span>

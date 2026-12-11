@@ -571,9 +571,9 @@ async function load_follow_up_questions(messages, new_response) {
             throw new Error(`HTTP ${response.status}: ${await response.text()}`);
         }
         window.captureUserTierHeaders?.(response.headers);
-        const follow_up_questions = await response.json()
+        let follow_up_questions = await response.json();
         follow_up_questions = follow_up_questions.choices?.[0]?.message?.content;
-        follow_up_questions = JSON.parse(follow_up_questions);
+        follow_up_questions = typeof follow_up_questions === "string" ? JSON.parse(follow_up_questions) : follow_up_questions;
         suggestions = follow_up_questions.q || follow_up_questions.questions || follow_up_questions;
         const conversation = await get_conversation(window.conversation_id);
         conversation.title = follow_up_questions.title || conversation.title || "";
