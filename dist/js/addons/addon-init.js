@@ -1342,7 +1342,6 @@ function insertBackticksInTextarea(el) {
 // MCP (Model Context Protocol) Integration
 // ============================================================
 
-const DEFAULT_MCP_REMOTE_URL = 'https://mcp.g4f.space/mcp';
 const MOBILE_MCP_ORIGIN = 'http://127.0.0.1:1338';
 const MOBILE_MCP_TOOLS = [
     'turnOnFlashlight', 'turnOffFlashlight', 'createContact', 'sendEmail',
@@ -1364,11 +1363,6 @@ try {
     add_error(e)
 }
 
-function isMcpG4fHost() {
-    return window.location.hostname === 'g4f.dev'
-        || window.location.hostname.endsWith('.g4f.dev');
-}
-
 /**
  * Resolve the MCP endpoint that belongs to the current backend.
  *
@@ -1379,9 +1373,6 @@ function isMcpG4fHost() {
  * tools.
  */
 function getDefaultMCPServerUrl() {
-    if (isMcpG4fHost()) {
-        return DEFAULT_MCP_REMOTE_URL;
-    }
     const baseUrl = framework.backendUrl || window.location.origin;
     try {
         return new URL('/mcp', baseUrl).toString();
