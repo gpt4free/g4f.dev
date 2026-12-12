@@ -1562,6 +1562,7 @@ function renderMCPServers() {
                 <label for="mcp-server-${server.id}" class="mcp-server-name">${escapeHtml(server.name)}</label>
                 <span class="mcp-server-url">${escapeHtml(server.url)}</span>
             </div>
+            ${renderMCPAuthButton(server)}
             <button type="button" 
                     class="mcp-remove-btn" 
                     onclick="removeMCPServer('${server.id}')"
@@ -1571,6 +1572,42 @@ function renderMCPServers() {
         </div>
     `).join('');
 }
+
+// OAuth sign-in for MCP servers that answer 401 (see mcp-client.js).
+function renderMCPAuthButton(server) {
+    const state = typeof mcpClient.getAuthState === 'function' ? mcpClient.getAuthState(server.url) : null;
+    if (state === 'required') {
+        return `<button type="button" class="mcp-auth-btn" onclick="signInMCPServer('${server.id}')" title="This server requires sign-in">Sign in</button>`;
+    }
+    if (state === 'signed-in') {
+        return `<button type="button" class="mcp-auth-btn signed-in" onclick="signOutMCPServer('${server.id}')" title="Signed in with OAuth. Click to sign out">Sign out</button>`;
+    }
+    return '';
+}
+
+async function signInMCPServer(serverId) {
+    const server = mcpClient.servers.find(s => s.id === serverId);
+    if (!server) return;
+    try {
+        await mcpClient.signIn(server.url);
+    } catch (error) {
+        alert('Sign-in failed: ' + error.message);
+    }
+}
+
+function signOutMCPServer(serverId) {
+    const server = mcpClient.servers.find(s => s.id === serverId);
+    if (!server) return;
+    mcpClient.signOut(server.url);
+    renderMCPServers();
+    refreshMCPTools();
+}
+window.signInMCPServer = signInMCPServer;
+window.signOutMCPServer = signOutMCPServer;
+window.addEventListener('mcp-auth-changed', () => {
+    renderMCPServers();
+    renderMCPTools();
+});
 
 function renderMCPTools() {
     const container = document.getElementById('mcp-tools-list');
@@ -1665,9 +1702,13 @@ async function refreshMCPTools() {
 
         renderMCPTools();
 
+        const needsAuth = enabledServers.filter(server => mcpClient.getAuthState?.(server.url) === 'required');
+        if (needsAuth.length) renderMCPServers();
         if (enabledServers.length > 0 && mcpClient.getAllTools().length === 0) {
             const container = document.getElementById('mcp-tools-list');
-            if (container) {
+            if (container && needsAuth.length === enabledServers.length) {
+                container.innerHTML = `<div class="mcp-empty">Sign in to ${needsAuth.map(server => escapeHtml(server.name)).join(', ')} to load its tools.</div>`;
+            } else if (container) {
                 const urls = enabledServers.map(server => escapeHtml(server.url)).join(', ');
                 container.innerHTML = `<div class="mcp-empty">No tools available. Could not load tools from ${urls}. Check that the server is running and allows requests from this page.</div>`;
             }

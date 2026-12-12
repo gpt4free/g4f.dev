@@ -4,6 +4,9 @@
  * Provider loading, model fetching, filtering, favorites, and quota info.
  * ================================================================== */
 
+// Display label for a model option ("models/…", "@cf/…" prefixes removed).
+const modelLabel = (text) => (typeof window.cleanModelLabel === "function" ? window.cleanModelLabel(text) : String(text ?? ""));
+
 (function () {
     'use strict';
 
@@ -266,7 +269,7 @@ function setFavoriteModels(provider, defaultModel) {
     Object.keys(selected).forEach((key) => {
         const option = document.createElement('option');
         option.value = key;
-        option.text = key;
+        option.text = modelLabel(key);
         const value_option = modelSelect.querySelector(`option[value="${key}"]`)
         if (value_option) {
             const option = value_option.cloneNode(true);
@@ -429,7 +432,7 @@ function renderLoadingModelOptions() {
     if (!modelSelect) return;
     const savedModel = appStorage.getItem("model");
     modelSelect.innerHTML = savedModel
-        ? `<option value="${escapeHtml(savedModel)}" selected>${escapeHtml(savedModel)}</option>`
+        ? `<option value="${escapeHtml(savedModel)}" selected>${escapeHtml(modelLabel(savedModel))}</option>`
         : `<option value="" selected>${framework.translate("Model: Default")}</option>`;
 }
 
@@ -513,13 +516,21 @@ function setProviderModels(models, provider, quota=null) {
             if (!model.models) {
                 let option = document.createElement('option');
                 option.dataset.label = model.label || model.id || model;
-                if (window.convertModel && model.id) convertModel(model);
+                // Capability tags (🎨 👓 🧰 🧠 🆓 …) from the raw provider data,
+                // e.g. OpenRouter's architecture / supported_parameters.
+                const converted = window.convertModel && model.id ? convertModel(model) : null;
+                const tags = (converted && converted.tags || "").trim();
+                const cost = converted && converted.cost_label;
+                let text = modelLabel(model.label || model.id || model);
+                if (cost && !text.includes(cost)) text += ` (${cost})`;
+                if (tags && !text.includes(tags)) text += ` ${tags}`;
                 option.value = model.id || model;
-                option.text = model.label || model.id || model;
-                if (model.type) {
-                    option.dataset.type = model.type;
+                option.text = text;
+                const type = model.type || (converted && converted.type);
+                if (type) {
+                    option.dataset.type = type;
                 }
-                if (model.audio) {
+                if (model.audio || (converted && converted.audio)) {
                     option.dataset.audio = "true";
                 }
                 if (model.remaining_percent !== undefined) {
@@ -652,7 +663,7 @@ async function loadClientModels() {
             }
             const opt = document.createElement('option');
             opt.value = model.id;
-            opt.text = model.label;
+            opt.text = modelLabel(model.label);
             if (model.type) {
                 opt.dataset.type = model.type;
             }

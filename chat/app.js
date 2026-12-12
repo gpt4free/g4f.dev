@@ -40,17 +40,29 @@
       loadChats: async () => JSON.parse(localStorage.getItem("g4f.chats") || "null"),
       saveChats: async (d) => localStorage.setItem("g4f.chats", JSON.stringify(d)),
       models: async (s) => {
+        await ensureFreshToken(s);
         const provider = (s.provider || "").trim();
         const path = provider ? "/api/" + encodeURIComponent(provider) + "/models" : "/v1/models";
         const r = await fetch(base(s) + path, { headers: headers(s) });
         if (!r.ok) throw new Error("HTTP " + r.status);
-        return ((await r.json()).data || []).map((m) => m.id);
+        const json = await r.json();
+        const data = Array.isArray(json) ? json : json.data || json.models || [];
+        const ids = [], prices = {};
+        for (const m of data) {
+          const id = m && (m.id || m.model_name || m.name);
+          if (!id) continue;
+          ids.push(id);
+          const price = modelPrice(m);
+          if (price) prices[id] = price;
+        }
+        return { ids, prices };
       },
       providers: async (s) => await (await fetch(base(s) + "/v1/providers", { headers: headers(s) })).json(),
       check: async (s) => { const r = await fetch(base(s) + "/v1/models", { headers: headers(s) }); if (!r.ok) throw new Error("HTTP " + r.status); return { ok: true }; },
       async chat(id, s, messages, onEvent) {
         const ctrl = (ctrls[id] = new AbortController());
         try {
+          await ensureFreshToken(s);
           const body = { messages, stream: true, model: s.model || undefined, provider: s.provider || undefined };
           const r = await fetch(base(s) + "/v1/chat/completions", { method: "POST", headers: headers(s), body: JSON.stringify(body), signal: ctrl.signal });
           if (!r.ok) { const t = await r.text(); let m = t; try { m = JSON.parse(t).error.message; } catch (_) {} throw new Error(m); }
@@ -85,6 +97,7 @@
   let activeId = null;
   let running = null; // { requestId, chatId, msg }
   let models = [];
+  let modelPrices = {}; // id -> { input, output, currency } per 1M tokens | { free } | { variable }
   let modelsKey = null;
   let modelsRequest = 0;
   let pendingFiles = []; // {id,name,type,dataUrl,text,size}
@@ -286,7 +299,7 @@
         "<summary>" + ICONS.chevron + '<span class="label">' + (thinking ? "Thinking..." : "Thought process") + "</span></summary>" +
         '<div class="body">' + md.escape(m.reasoning) + "</div></details>";
     }
-    if (m.content) html += '<div class="md">' + md.render(m.content) + "</div>";
+    if (m.content) html += '<div class="g4f-md">' + md.render(m.content) + "</div>";
     else if (streaming) html += '<div class="typing"><i></i><i></i><i></i></div>';
     if (m.error) html += '<div class="error-box">' + md.escape(m.error) + "</div>";
     // Keep the reasoning panel's open state while streaming.
@@ -339,9 +352,9 @@
   el.scrollDown.addEventListener("click", () => scrollToBottom(true));
 
   el.messages.addEventListener("click", (e) => {
-    const copyCode = e.target.closest(".copy-code");
+    const copyCode = e.target.closest(".g4f-copy-code");
     if (copyCode) {
-      const code = copyCode.closest(".code").querySelector("code").innerText;
+      const code = copyCode.closest(".g4f-code").querySelector("code").innerText;
       navigator.clipboard.writeText(code).then(() => { copyCode.lastChild.textContent = "Copied"; setTimeout(() => (copyCode.lastChild.textContent = "Copy"), 1400); });
       vibrate(8);
       return;
@@ -502,6 +515,60 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { document.querySelectorAll(".sheet.open").forEach(closeSheet); closeDrawer(); } });
 
   // model picker
+  // ---- model pricing, normalized to amounts per 1M tokens
+  //   OpenRouter / Kilo: pricing.prompt|completion (USD per token, "-1" = variable)
+  //   Hugging Face:      providers[].pricing.input|output (USD per 1M, cheapest live provider)
+  //   DeepInfra:         metadata.pricing.input_tokens|output_tokens (USD per 1M)
+  //                      or pricing.cents_per_input_token|cents_per_output_token (/models/list)
+  //   Pollinations:      pricing.promptTextTokens|completionTextTokens (pollen per token)
+  const num = (v) => (v === null || v === undefined || v === "" ? NaN : Number(v));
+  function modelPrice(m) {
+    const p = m.pricing || (m.metadata && m.metadata.pricing) || null;
+    const free = m.isFree === true || m.is_free === true || /(:|\/)free$/.test(m.id || "");
+    let input = NaN, output = NaN, currency = "USD", via = null;
+    if (p) {
+      if (!isNaN(num(p.prompt)) || !isNaN(num(p.completion))) {
+        if (num(p.prompt) < 0 || num(p.completion) < 0) return free ? { free: true } : { variable: true };
+        input = num(p.prompt) * 1e6; output = num(p.completion) * 1e6;
+      } else if (!isNaN(num(p.input_tokens)) || !isNaN(num(p.output_tokens))) {
+        input = num(p.input_tokens); output = num(p.output_tokens);
+      } else if (!isNaN(num(p.cents_per_input_token)) || !isNaN(num(p.cents_per_output_token))) {
+        input = num(p.cents_per_input_token) * 1e4; output = num(p.cents_per_output_token) * 1e4;
+      } else if (!isNaN(num(p.promptTextTokens)) || !isNaN(num(p.completionTextTokens))) {
+        input = num(p.promptTextTokens) * 1e6; output = num(p.completionTextTokens) * 1e6;
+        if (p.currency && p.currency.toLowerCase() !== "usd") currency = p.currency;
+      } else if (!isNaN(num(p.input)) || !isNaN(num(p.output))) {
+        input = num(p.input); output = num(p.output);
+      }
+    } else if (Array.isArray(m.providers)) {
+      let best = null;
+      for (const pr of m.providers) {
+        if (pr.status && pr.status !== "live") continue;
+        if (pr.is_free) return { free: true, via: pr.provider_name || pr.provider };
+        const q = pr.pricing;
+        if (!q || isNaN(num(q.input))) continue;
+        const cost = num(q.input) + (isNaN(num(q.output)) ? 0 : num(q.output));
+        if (!best || cost < best.cost) best = { cost, input: num(q.input), output: num(q.output), via: pr.provider_name || pr.provider };
+      }
+      if (best) { input = best.input; output = best.output; via = best.via; }
+    }
+    if (isNaN(input) && isNaN(output)) return free ? { free: true } : null;
+    if ((input || 0) === 0 && (output || 0) === 0) return { free: true };
+    return { input, output, currency, via };
+  }
+  function formatAmount(v, currency) {
+    if (isNaN(v)) return "?";
+    const n = v === 0 ? "0" : v < 0.01 ? v.toPrecision(2) : v < 100 ? v.toFixed(2) : v.toFixed(0);
+    return currency && currency !== "USD" ? n + " " + currency : "$" + n;
+  }
+  function formatPrice(p) {
+    if (p.free) return "free";
+    if (p.variable) return "varies";
+    const unit = p.currency !== "USD" ? " " + p.currency : "";
+    const f = (v) => formatAmount(v, "USD").replace(/^\$/, unit ? "" : "$");
+    return (isNaN(p.output) ? f(p.input) : f(p.input) + " / " + f(p.output)) + unit;
+  }
+
   function renderModels() {
     const q = $("#model-search").value.trim().toLowerCase();
     const list = $("#model-list");
@@ -512,7 +579,18 @@
       b.className = m === (settings.model || "") ? "selected" : "";
       b.style.animationDelay = Math.min(i * 12, 240) + "ms";
       b.innerHTML = "<span></span>";
-      b.firstChild.textContent = m || "Auto - best available model";
+      b.firstChild.textContent = m ? modelLabel(m) : "Auto - best available model";
+      if (m) b.title = m;
+      const price = m && modelPrices[m];
+      if (price) {
+        const tag = document.createElement("span");
+        tag.className = "price" + (price.free ? " free" : "");
+        tag.textContent = formatPrice(price);
+        tag.title = price.free ? "Free" : price.variable ? "Price depends on the routed model"
+          : "Per 1M tokens: " + formatAmount(price.input, price.currency) + " input" + (isNaN(price.output) ? "" : ", " + formatAmount(price.output, price.currency) + " output")
+            + (price.via ? " (cheapest: " + price.via + ")" : "");
+        b.appendChild(tag);
+      }
       b.addEventListener("click", () => {
         settings.model = m; updateModelLabel(); backend.saveSettings(settings).catch(() => {});
         closeSheet($("#model-sheet")); vibrate(8);
@@ -520,8 +598,12 @@
       list.appendChild(b);
     });
     if (!all.length) list.innerHTML = '<p class="muted small">No models found.</p>';
+    else if (Object.keys(modelPrices).length) list.insertAdjacentHTML("afterbegin", '<p class="muted small price-note">Prices per 1M tokens: input / output</p>');
   }
-  function updateModelLabel() { el.modelLabel.textContent = settings.model || "auto"; }
+  // Display only: drop "models/" (Gemini) and "@cf/" (Cloudflare) namespaces;
+  // keep in sync with cleanModelLabel() in /dist/js/model.js.
+  function modelLabel(id) { return String(id || "").replace(/(^|[\s:(·/])(?:models\/|@cf\/|cf@\/)/gi, "$1"); }
+  function updateModelLabel() { el.modelLabel.textContent = settings.model ? modelLabel(settings.model) : "auto"; }
   const modelKey = (s) => (s.server_url || "") + "\u0000" + (s.provider || "");
   $("#model-chip").addEventListener("click", async () => {
     openSheet($("#model-sheet")); renderModels();
@@ -538,14 +620,16 @@
     if (!force && key === modelsKey) return models;
     const request = ++modelsRequest;
     try {
-      const list = await backend.models(snapshot);
+      const res = await backend.models(snapshot);
       if (request !== modelsRequest) return models;
-      models = list;
+      models = Array.isArray(res) ? res : res.ids;
+      modelPrices = (res && res.prices) || {};
       modelsKey = key;
       el.dot.className = "dot ok";
     } catch (e) {
       if (request !== modelsRequest) return models;
       models = [];
+      modelPrices = {};
       modelsKey = null;
       el.dot.className = "dot err";
     }
@@ -577,7 +661,168 @@
       tts: !!($("#tts") && $("#tts").checked),
     });
   }
-  const openSettings = () => { fillSettings(); openSheet($("#settings-sheet")); closeDrawer(); loadProviders(); };
+  // ------------------------------------------- provider detection + OAuth
+  // Providers whose keys can be issued by the central G4F OAuth server
+  // (client id "g4f-web-<name>", same list as the members login links).
+  const OAUTH_PROVIDERS = ["pollinations", "huggingface", "airforce"];
+  // Fallback host map when providers.json is unavailable (e.g. desktop app).
+  const KNOWN_HOSTS = {
+    "openrouter.ai": "openrouter", "api.groq.com": "groq", "generativelanguage.googleapis.com": "gemini",
+    "router.huggingface.co": "huggingface", "api-inference.huggingface.co": "huggingface",
+    "integrate.api.nvidia.com": "nvidia", "api.airforce": "airforce", "text.pollinations.ai": "pollinations",
+    "gen.pollinations.ai": "pollinations", "api.openai.com": "openai", "api.anthropic.com": "anthropic",
+    "api.deepseek.com": "deepseek", "api.mistral.ai": "mistral", "api.together.xyz": "together",
+  };
+  let providerIndex = null;
+  function loadProviderIndex() {
+    if (!providerIndex) {
+      providerIndex = fetch("/dist/js/providers.json")
+        .then((r) => (r.ok ? r.json() : {}))
+        .then((j) => j.providers || {})
+        .catch(() => ({}));
+    }
+    return providerIndex;
+  }
+  const trimUrl = (u) => String(u || "").replace(/\/+$/, "").toLowerCase();
+  // Returns { name, oauth, hosted } for a server URL, or null when unknown.
+  async function detectProvider(raw) {
+    let url;
+    try { url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : "https://" + raw); } catch (_) { return null; }
+    const host = url.hostname.toLowerCase();
+    const path = url.pathname.replace(/\/+$/, "");
+    const full = trimUrl(url.origin + path);
+    const hosted = /(^|\.)g4f\.(space|dev)$/.test(host);
+    const providers = await loadProviderIndex();
+    let name = null;
+    // 1. Exact/prefix match against the known provider endpoints.
+    for (const [key, p] of Object.entries(providers)) {
+      if (key === "default") continue;
+      const urls = [p.baseUrl, p.backupUrl, p.workerUrl].filter(Boolean).map(trimUrl);
+      if (urls.some((u) => full === u || full.startsWith(u + "/"))) { name = key; break; }
+    }
+    // 2. g4f.space routes: /api/<name>, /custom/<server id>, <name>.g4f.space
+    if (!name && hosted) {
+      let m;
+      if ((m = path.match(/^\/api\/([^/]+)/i))) name = decodeURIComponent(m[1]).replace(/^api\./, "").toLowerCase();
+      else if ((m = path.match(/^\/custom\/([^/]+)/i))) {
+        const id = m[1];
+        name = (Object.entries(providers).find(([, p]) => p.id === id) || [id])[0];
+      } else if ((m = host.match(/^([a-z0-9-]+)\.g4f\.space$/)) && !["www", "auth", "api"].includes(m[1])) name = m[1];
+      else name = "g4f";
+    }
+    // 3. Well-known upstream hosts.
+    if (!name) name = KNOWN_HOSTS[host] || KNOWN_HOSTS[host.replace(/^www\./, "")] || null;
+    if (!name && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(host)) name = "g4f (local)";
+    if (!name) return null;
+    const oauthName = name.replace(/\.swarm$/, "");
+    return { name, hosted, oauth: OAUTH_PROVIDERS.includes(oauthName) ? oauthName : (hosted ? "" : null) };
+  }
+  // ---- OAuth sign-in for the server URL's provider
+  // Discovery and the sign-in flows live in /dist/js/provider-oauth.js
+  // (shared with the main chat); this adds the settings UI around them.
+  const PO = () => window.G4FProviderOAuth || null;
+  const discoverWellKnown = (raw) => (PO() ? PO().discover(raw) : Promise.resolve(null));
+  // The rust chat appends /v1/... itself.
+  const chatBase = (apiBase) => (apiBase ? apiBase.replace(/\/v1\/?$/, "") : null);
+
+  let detectSeq = 0;
+  async function updateDetectedProvider() {
+    const seq = ++detectSeq;
+    const raw = $("#server-url").value.trim() || DEFAULTS.server_url;
+    const box = $("#detected-provider"), btn = $("#oauth-login"), label = $("#detected-provider-name");
+    const [info, wk] = await Promise.all([detectProvider(raw), discoverWellKnown(raw)]);
+    if (seq !== detectSeq) return;
+    box.hidden = !info && !wk;
+    if (box.hidden) return;
+    btn.dataset.mode = "";
+    btn.hidden = true;
+    label.textContent = wk ? wk.name + " · " + new URL(wk.issuer).host : info.name;
+    label.title = !wk ? "" : wk.login === "openrouter" ? "OpenRouter PKCE key flow"
+      : "OAuth metadata from " + wk.issuer + "/.well-known" + (wk.login ? "" : " (no client registration offered)");
+    if (window.__TAURI__) return;
+    if (wk && PO().canSignIn(wk)) {
+      const signedIn = settings.oauth && settings.oauth.issuer === wk.issuer && settings.api_key;
+      btn.hidden = false;
+      btn.dataset.mode = "wellknown";
+      btn.textContent = (signedIn ? "Re-sign in with " : "Sign in with ") + wk.name;
+    } else if (info && info.oauth !== null && window.G4FOAuth) {
+      // oauth: "<provider>" -> G4F-issued provider key, "" -> plain G4F login
+      btn.hidden = false;
+      btn.dataset.mode = "g4f";
+      btn.dataset.provider = info.oauth || "";
+      btn.textContent = info.oauth ? "Sign in for " + info.oauth : "Sign in with G4F";
+    }
+  }
+  let detectTimer = null;
+  $("#server-url").addEventListener("input", () => { clearTimeout(detectTimer); detectTimer = setTimeout(updateDetectedProvider, 400); });
+
+  // Refresh a short-lived OAuth token (e.g. Kilo) shortly before it expires.
+  let refreshing = null;
+  async function ensureFreshToken(s) {
+    const o = settings.oauth;
+    if (!o || !o.refresh_token || !o.expires_at || Date.now() < o.expires_at - 60000 || !PO()) return;
+    if (s && s.api_key && s.api_key !== settings.api_key) return; // a different key is in use
+    refreshing = refreshing || (async () => {
+      try {
+        const res = await PO().refresh(o);
+        settings.api_key = res.token;
+        settings.oauth = res.oauth;
+        await backend.saveSettings(settings).catch(() => {});
+      } catch (e) { toast("Session expired, please sign in again"); settings.oauth = { issuer: o.issuer }; }
+      finally { refreshing = null; }
+    })();
+    await refreshing;
+    if (s) s.api_key = settings.api_key;
+  }
+
+  $("#oauth-login").addEventListener("click", async () => {
+    const btn = $("#oauth-login");
+    const form = readForm();
+    try {
+      if (btn.dataset.mode === "wellknown") {
+        if (!PO()) return toast("Provider sign-in not loaded");
+        return await PO().signIn(form.server_url, { app: "rust", server_url: form.server_url });
+      }
+      if (!window.G4FOAuth) return toast("OAuth client not loaded");
+      const provider = btn.dataset.provider || null;
+      await window.G4FOAuth.authorize(location.origin + location.pathname, { server_url: form.server_url, provider }, provider);
+    } catch (e) { toast("Sign-in failed: " + (e && e.message ? e.message : e)); }
+  });
+  // Complete an OAuth redirect: provider sign-in first (provider-oauth.js has
+  // already taken its code off the URL), then the G4F members login.
+  async function handleOAuthCallback() {
+    try {
+      const result = PO() ? await PO().callback : null;
+      if (result) {
+        settings.api_key = result.token;
+        settings.server_url = chatBase(result.apiBase) || (result.context && result.context.server_url) || settings.server_url;
+        settings.oauth = result.oauth;
+        await backend.saveSettings(settings).catch(() => {});
+        toast("Signed in with " + result.name);
+        return;
+      }
+    } catch (e) { toast("Sign-in failed: " + String(e && e.message ? e.message : e)); return; }
+    const query = new URLSearchParams(location.search);
+    if (!query.get("code") && !query.get("error")) return;
+    try {
+      if (query.get("error")) throw new Error(query.get("error_description") || query.get("error"));
+      if (!window.G4FOAuth) return;
+      const result = await window.G4FOAuth.handleCallback(location.origin + location.pathname);
+      if (!result || !result.token) return;
+      const data = result.stateData || {};
+      settings.api_key = result.token;
+      settings.oauth = null;
+      if (data.server_url) settings.server_url = data.server_url;
+      await backend.saveSettings(settings).catch(() => {});
+      toast(data.provider ? "Signed in for " + data.provider : "Signed in");
+    } catch (e) { toast("Sign-in failed: " + String(e && e.message ? e.message : e)); }
+    finally {
+      ["code", "state", "error", "error_description", "iss"].forEach((k) => query.delete(k));
+      history.replaceState({}, document.title, location.pathname + (query.toString() ? "?" + query : "") + location.hash);
+    }
+  }
+
+  const openSettings = () => { fillSettings(); openSheet($("#settings-sheet")); closeDrawer(); loadProviders(); updateDetectedProvider(); };
   $("#open-settings").addEventListener("click", openSettings);
   $("#open-settings-2").addEventListener("click", openSettings);
   document.querySelectorAll("#theme button").forEach((b) => b.addEventListener("click", () => { settings.theme = b.dataset.theme; applyTheme(); }));
@@ -680,6 +925,9 @@
   // ----------------------------------------------------------------- init
   (async function init() {
     try { settings = Object.assign({}, DEFAULTS, (await backend.loadSettings()) || {}); } catch (_) {}
+    // oauth-client.js is deferred: wait until it has run before the callback.
+    if (document.readyState === "loading") await new Promise((r) => document.addEventListener("DOMContentLoaded", r, { once: true }));
+    await handleOAuthCallback();
     try {
       const data = (await backend.loadChats()) || {};
       chats = Array.isArray(data.chats) ? data.chats : [];

@@ -345,4 +345,7 @@
     global.ChatAddonManager = { open: openManager, close: closeManager, scan: scanWorkspace };
 })(window);
 
-export default window.ChatAddonManager;
+// v2.js copies every default-export key onto window: exporting
+// { open, close, scan } directly would replace window.open/window.close,
+// so popups (e.g. the Puter sign-in) would open this addon menu instead.
+export default { ChatAddonManager: window.ChatAddonManager };

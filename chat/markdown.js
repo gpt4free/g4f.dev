@@ -16,13 +16,13 @@
     let last = 0, m;
     while ((m = re.exec(code))) {
       out.push(plain(code.slice(last, m.index)));
-      out.push(m[1] ? '<span class="tok-c">' + esc(m[1]) + "</span>" : '<span class="tok-s">' + esc(m[2]) + "</span>");
+      out.push(m[1] ? '<span class="g4f-tok-c">' + esc(m[1]) + "</span>" : '<span class="g4f-tok-s">' + esc(m[2]) + "</span>");
       last = re.lastIndex;
     }
     out.push(plain(code.slice(last)));
     return out.join("");
     function plain(s) {
-      return esc(s).replace(KEYWORDS, '<span class="tok-k">$1</span>').replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="tok-n">$1</span>');
+      return esc(s).replace(KEYWORDS, '<span class="g4f-tok-k">$1</span>').replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="g4f-tok-n">$1</span>');
     }
   }
 
@@ -58,7 +58,7 @@
         i++;
         while (i < lines.length && !lines[i].trim().startsWith(fence[1])) body.push(lines[i++]);
         i++; // closing fence (or end of a still-streaming block)
-        html.push('<div class="code"><div class="code-head"><span>' + esc(lang) + '</span><button class="copy-code">' + COPY + "Copy</button></div><pre><code>" + highlight(body.join("\n"), lang) + "</code></pre></div>");
+        html.push('<div class="g4f-code"><div class="g4f-code-head"><span>' + esc(lang) + '</span><button type="button" class="g4f-copy-code">' + COPY + "Copy</button></div><pre><code>" + highlight(body.join("\n"), lang) + "</code></pre></div>");
         continue;
       }
       if (/^\s*$/.test(line)) { i++; continue; }

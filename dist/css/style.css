@@ -3950,6 +3950,27 @@ form textarea {
   opacity: 0.8;
 }
 
+.mcp-auth-btn {
+  background: var(--accent, #8b5cf6);
+  color: white;
+  border: none;
+  padding: 4px 10px;
+  margin: 0 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mcp-auth-btn.signed-in {
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--blur-border, rgba(255,255,255,.2));
+}
+
+.mcp-auth-btn:hover {
+  opacity: 0.8;
+}
+
 .mcp-server-tools {
   margin: 10px 0;
 }

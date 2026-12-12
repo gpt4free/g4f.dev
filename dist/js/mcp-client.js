@@ -5,6 +5,20 @@
 
 const MCP_TOOL_CACHE_KEY = 'mcp_tools_cache';
 const MCP_REQUEST_TIMEOUT_MS = 20000;
+// OAuth access token per server URL (written by provider-oauth.js, which
+// also refreshes it before it expires).
+const MCP_AUTH_PREFIX = 'mcp_auth_token:';
+const MCP_PROTOCOL_VERSION = '2025-06-18';
+
+/** Parse `Bearer resource_metadata="…", scope="…"` from WWW-Authenticate. */
+function parseWwwAuthenticate(header) {
+    const out = {};
+    if (!header) return out;
+    const re = /([a-zA-Z_]+)="([^"]*)"/g;
+    let m;
+    while ((m = re.exec(header))) out[m[1]] = m[2];
+    return { resourceMetadata: out.resource_metadata || null, scope: out.scope || null, error: out.error || null };
+}
 
 class MCPClient {
     constructor(options = {}) {
@@ -14,6 +28,142 @@ class MCPClient {
         this.requestTimeoutMs = options.requestTimeoutMs || MCP_REQUEST_TIMEOUT_MS;
         this._fetchToolsPromises = new Map();
         this._fetchAllPromise = null;
+        this._sessions = new Map();      // server URL -> { id, version } (id null: no session)
+        this._sessionPromises = new Map();
+        this.authRequired = new Map();   // server URL -> { resourceMetadata, scope }
+        this._watchOAuthCallback();
+    }
+
+    // ---------------------------------------------------------------- auth
+
+    getAuthToken(serverUrl) {
+        try { return localStorage.getItem(MCP_AUTH_PREFIX + serverUrl) || null; } catch (e) { return null; }
+    }
+
+    /** 'required' (sign-in needed), 'signed-in', or null (no auth in use). */
+    getAuthState(serverUrl) {
+        if (this.authRequired.has(serverUrl)) return 'required';
+        return this.getAuthToken(serverUrl) ? 'signed-in' : null;
+    }
+
+    /** Start the OAuth flow for a server (navigates away). */
+    async signIn(serverUrl) {
+        const PO = typeof window !== 'undefined' ? window.G4FProviderOAuth : null;
+        if (!PO || !PO.discoverMcp) throw new Error('OAuth support not loaded');
+        const info = await PO.discoverMcp(serverUrl, this.authRequired.get(serverUrl) || {});
+        if (!info) throw new Error('This MCP server publishes no OAuth metadata');
+        if (!PO.canSignIn(info)) throw new Error('This MCP server offers no client registration for this page');
+        await PO.signIn(info, { storageKey: MCP_AUTH_PREFIX + serverUrl, mcpServerUrl: serverUrl });
+    }
+
+    signOut(serverUrl) {
+        try {
+            localStorage.removeItem(MCP_AUTH_PREFIX + serverUrl);
+            localStorage.removeItem('g4f.provider_oauth:' + MCP_AUTH_PREFIX + serverUrl);
+        } catch (e) { /* ignore */ }
+        this._sessions.delete(serverUrl);
+        this.tools.delete(serverUrl);
+        this.saveToolCache();
+    }
+
+    /** After a sign-in redirect for one of our servers: reconnect it. */
+    _watchOAuthCallback() {
+        const PO = typeof window !== 'undefined' ? window.G4FProviderOAuth : null;
+        if (!PO || !PO.callback) return;
+        PO.callback.then((result) => {
+            const url = result && result.context && result.context.mcpServerUrl;
+            if (!url) return;
+            this.authRequired.delete(url);
+            this._sessions.delete(url);
+            this.fetchTools(url).catch(() => {}).finally(() => {
+                window.dispatchEvent(new CustomEvent('mcp-auth-changed', { detail: { serverUrl: url, state: this.getAuthState(url) } }));
+            });
+        }, () => {});
+    }
+
+    _markAuthRequired(serverUrl, response) {
+        const info = parseWwwAuthenticate(response.headers.get('www-authenticate'));
+        // The token was rejected (expired/revoked): drop it.
+        if (this.getAuthToken(serverUrl)) this.signOut(serverUrl);
+        this.authRequired.set(serverUrl, { resourceMetadata: info.resourceMetadata, scope: info.scope });
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('mcp-auth-changed', { detail: { serverUrl, state: 'required' } }));
+        }
+        const error = new Error(`Sign-in required for ${serverUrl}`);
+        error.authRequired = true;
+        return error;
+    }
+
+    // ------------------------------------------------------------ sessions
+
+    _headers(serverUrl, acceptHeader, withSession) {
+        const headers = {
+            'Content-Type': 'application/json',
+            'Accept': acceptHeader || this._getDefaultAcceptHeader()
+        };
+        const token = this.getAuthToken(serverUrl);
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        const session = withSession ? this._sessions.get(serverUrl) : null;
+        if (session && session.id) headers['Mcp-Session-Id'] = session.id;
+        if (session && session.version) headers['MCP-Protocol-Version'] = session.version;
+        return headers;
+    }
+
+    /**
+     * MCP lifecycle: initialize once per server and keep the session id the
+     * server assigns (Streamable HTTP). Servers without sessions (like the
+     * built-in g4f server) simply return none. Only 401 is fatal here.
+     */
+    async _ensureSession(serverUrl) {
+        if (this._sessions.has(serverUrl)) return;
+        if (this._sessionPromises.has(serverUrl)) return this._sessionPromises.get(serverUrl);
+        const promise = (async () => {
+            const id = this._nextRequestId();
+            let response;
+            try {
+                response = await this._fetchWithTimeout(serverUrl, {
+                    method: 'POST',
+                    headers: this._headers(serverUrl, null, false),
+                    body: JSON.stringify({
+                        jsonrpc: '2.0', id, method: 'initialize',
+                        params: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'g4f-chat', version: '1.0.0' } }
+                    })
+                });
+            } catch (error) {
+                return; // network error: let the real request report it
+            }
+            if (response.status === 401) throw this._markAuthRequired(serverUrl, response);
+            if (!response.ok) {
+                this._sessions.set(serverUrl, { id: null, version: null });
+                return;
+            }
+            let version = null;
+            try {
+                const payload = await this._readJsonRpcResponse(response, id);
+                version = payload && payload.result && payload.result.protocolVersion || null;
+            } catch (e) { /* tolerate odd initialize replies */ }
+            const sessionId = response.headers.get('mcp-session-id');
+            this._sessions.set(serverUrl, { id: sessionId || null, version });
+            if (sessionId) {
+                this._fetchWithTimeout(serverUrl, {
+                    method: 'POST',
+                    headers: this._headers(serverUrl, null, true),
+                    body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })
+                }).catch(() => {});
+            }
+        })().finally(() => this._sessionPromises.delete(serverUrl));
+        this._sessionPromises.set(serverUrl, promise);
+        return promise;
+    }
+
+    async _fetchWithTimeout(url, init) {
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), this.requestTimeoutMs) : null;
+        try {
+            return await fetch(url, Object.assign({}, init, { signal: controller ? controller.signal : undefined }));
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
     }
 
     /**
@@ -176,7 +326,8 @@ class MCPClient {
      * Send a JSON-RPC request and return the decoded response payload.
      * The timeout covers both the initial request and reading the response.
      */
-    async _requestJsonRpc(serverUrl, method, params, acceptHeader) {
+    async _requestJsonRpc(serverUrl, method, params, acceptHeader, retried = false) {
+        await this._ensureSession(serverUrl);
         const id = this._nextRequestId();
         const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const timeoutMs = this.requestTimeoutMs;
@@ -187,10 +338,7 @@ class MCPClient {
         try {
             const response = await fetch(serverUrl, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': acceptHeader || this._getDefaultAcceptHeader()
-                },
+                headers: this._headers(serverUrl, acceptHeader, true),
                 body: JSON.stringify({
                     jsonrpc: '2.0',
                     method,
@@ -200,10 +348,25 @@ class MCPClient {
                 signal: controller ? controller.signal : undefined
             });
 
+            if (response.status === 401) {
+                throw this._markAuthRequired(serverUrl, response);
+            }
+            // Session expired (404) or the server wants one we do not have
+            // (400 "Session ID required"): start a new session and retry once.
+            if (!retried && (response.status === 404 || response.status === 400)) {
+                const text = await response.clone().text().catch(() => '');
+                const hadSession = !!(this._sessions.get(serverUrl) || {}).id;
+                if ((response.status === 404 && hadSession) || /session/i.test(text)) {
+                    this._sessions.delete(serverUrl);
+                    if (timer) clearTimeout(timer);
+                    return this._requestJsonRpc(serverUrl, method, params, acceptHeader, true);
+                }
+            }
             if (!response.ok) {
                 throw new Error(`Request failed: ${response.status}`);
             }
 
+            this.authRequired.delete(serverUrl);
             return await this._readJsonRpcResponse(response, id);
         } catch (error) {
             if (error && error.name === 'AbortError') {
@@ -298,10 +461,10 @@ class MCPClient {
         this.servers = this.servers.filter(s => s.id !== serverId);
         this.saveServers();
         
-        // Remove tools from this server
+        // Remove tools (and any OAuth token / session) of this server
         if (server) {
-            this.tools.delete(server.url);
-            this.saveToolCache();
+            this.signOut(server.url);
+            this.authRequired.delete(server.url);
         }
         
         // Remove selected tools from this server

@@ -10,13 +10,22 @@ const modelTags = {
     reasoning: "🧠",
 };
 
+// Provider namespaces that only clutter the model selection: Gemini's
+// "models/gemini-…" and Cloudflare Workers AI's "@cf/meta/…" (also seen
+// as "cf@/"). Display only: the model id sent to the API is unchanged.
+const MODEL_LABEL_PREFIXES = /(^|[\s:(·/])(?:models\/|@cf\/|cf@\/)/gi;
+function cleanModelLabel(label) {
+    return String(label ?? "").replace(MODEL_LABEL_PREFIXES, "$1");
+}
+
 function getModelLabel(model) {
     let label = model.label;
     if (model.title) {
-        label = `${model.title} (${model.id})`;
+        label = `${model.title} (${cleanModelLabel(model.id)})`;
     } else if (!label) {
-        label = `${model.id || ""}`.replace("models/", "");
+        label = `${model.id || ""}`;
     }
+    label = cleanModelLabel(label);
     if (model.default) {
         label += ` (${window?.framework?.translate ? framework.translate("default") : "default"})`;
     }
@@ -237,6 +246,16 @@ function convertModel(inputModel, options = {}) {
     if (options.defaultModel && model.id === options.defaultModel) {
         model.default = true;
     }
+    // Pollinations sends category; image-only output means an image model.
+    if (!model.type && ["image", "video", "audio"].includes(model.category)) {
+        model.type = model.category;
+    }
+    if (!model.type) {
+        const outputs = model.output_modalities || model.architecture?.output_modalities || [];
+        if (outputs.length && outputs.every((m) => m === "image")) {
+            model.type = "image";
+        }
+    }
     if (!model.type) {
         if (model.task?.name === "Text Generation") {
             model.type = "chat";
@@ -284,7 +303,16 @@ function convertModel(inputModel, options = {}) {
     if (inputModalities.includes("audio") || model.id.includes("audio")) {
         model.audio = true;
     }
-    if (model.supports_tools) {
+    // OpenRouter / Kilo: image output and capabilities in supported_parameters
+    const outputModalities = model.output_modalities || model.architecture?.output_modalities || [];
+    if (outputModalities.includes("image")) {
+        model.image = true;
+    }
+    const supportedParameters = Array.isArray(model.supported_parameters) ? model.supported_parameters : [];
+    if (supportedParameters.includes("reasoning") || supportedParameters.includes("include_reasoning")) {
+        model.reasoning = true;
+    }
+    if (model.supports_tools || supportedParameters.includes("tools")) {
         model.tools = true;
     } else if (model.providers && model.providers.length > 0) {
         model.tools = model.providers[0].supports_tools;
@@ -320,9 +348,20 @@ function convertModel(inputModel, options = {}) {
         if (cost) {
             model.total_cost = cost.per_million;
             model.cost_label = cost.label;
+            // Pollinations prices are in pollen, not dollars.
+            const currency = String(model.pricing.currency || "").toLowerCase();
+            if (currency && currency !== "usd" && model.cost_label.startsWith("$")) {
+                // "$0.004/img" -> "0.004 pollen/img"
+                model.cost_label = model.cost_label.replace(/^\$([^/]+)(\/.*)?$/, (_, amount, unit) => `${amount} ${currency}${unit || ""}`);
+            }
             model.free = false;
         } else {
-            model.free = true;
+            // Free only when every listed amount is 0: no amounts at all
+            // (unknown price) or negative ones (variable routing price) are not.
+            const amounts = Object.values(model.pricing).map(Number).filter((n) => !Number.isNaN(n));
+            if (amounts.length && amounts.every((n) => n === 0)) {
+                model.free = true;
+            }
         }
     }
     model.label = getModelLabel(model);
@@ -336,4 +375,4 @@ function isValidModel(model) {
     return !model.type || ["chat", "image", "image-edit", "video"].includes(model.type);
 }
 
-export { modelTags, getModelLabel, getModelTags, convertModel, isValidModel, estimateModelCost };
+export { modelTags, cleanModelLabel, getModelLabel, getModelTags, convertModel, isValidModel, estimateModelCost };

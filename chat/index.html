@@ -42,7 +42,7 @@
          HTML parsing instead of after the stylesheet is parsed. -->
     <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
 
-    <link rel="stylesheet" href="/dist/css/style.css?v=2026.12.09" />
+    <link rel="stylesheet" href="/dist/css/style.css?v=2026.12.12" />
     <link rel="stylesheet" href="/dist/css/chat-modern.css?v=2026.12.09" />
     <link rel="stylesheet" href="/dist/css/brand-icons.css?v=2026.12.09" />
     <link rel="stylesheet" href="/dist/css/social-links.css?v=2026.12.09" media="print" onload="this.media='all'" />
@@ -75,7 +75,8 @@
     <!-- Deferred classic scripts keep document order, so framework.js is still
          ready before the v2.js module starts loading addons. -->
     <script src="/dist/js/web-mcp.js?v=2026.12.09" defer></script>
-    <script src="/dist/js/mcp-client.js?v=2026.12.09" defer></script>
+    <script src="/dist/js/mcp-client.js?v=2026.12.12" defer></script>
+    <script src="/dist/js/provider-oauth.js?v=2026.12.12.2" defer></script>
     <script src="/dist/js/oauth-client.js?v=2026.12.09" defer></script>
     <script src="/dist/js/framework.js?v=2026.12.09" defer></script>
     <script>
@@ -102,8 +103,8 @@
         return renderLibsPromise;
       };
     </script>
-    <script src="./markdown.js?v=2026.12.10" defer></script>
-    <script src="/dist/js/v2.js?v=2026.12.09" type="module" defer></script>
+    <script src="./markdown.js?v=2026.12.12" defer></script>
+    <script src="/dist/js/v2.js?v=2026.12.12.3" type="module" defer></script>
     <!-- Load the select menu explicitly as well as through v2.js so the
          provider/model controls upgrade even while an older cached v2.js
          bundle is still being served by the chat service worker. -->

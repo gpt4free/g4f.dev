@@ -154,9 +154,9 @@
     const base = framework.backendUrl || "";
     list.innerHTML = items.map((p) => {
       const tags = [];
-      if (p.working) tags.push('<span class="tag tag-ok">working</span>');
-      if (p.auth) tags.push('<span class="tag">auth</span>');
-      if (p.image) tags.push('<span class="tag">image</span>');
+      if (p.working) tags.push('<span class="tag tag-ok">' + escapeHtml(t("working")) + "</span>");
+      if (p.auth) tags.push('<span class="tag">' + escapeHtml(t("auth")) + "</span>");
+      if (p.image) tags.push('<span class="tag">' + escapeHtml(t("image")) + "</span>");
       return '<li><a class="catalog-item" href="' + escapeHtml(base + "/providers/" + encodeURIComponent(p.name)) + '" target="_blank" rel="noopener">' +
         '<img src="' + escapeHtml(logoUrl(p.name)) + '" alt="" width="20" height="20" loading="lazy" onerror="this.style.visibility=\'hidden\'">' +
         '<span class="catalog-name">' + escapeHtml(p.label || p.name) + "</span>" +
@@ -169,7 +169,9 @@
     if (!response.ok) throw new Error("HTTP " + response.status);
     providers = await response.json();
     if (!Array.isArray(providers)) providers = [];
-    count.textContent = providers.length + " " + t("providers");
+    // Number and word in separate nodes: the page-wide translation pass
+    // (framework.translateElements) matches whole text nodes only.
+    count.innerHTML = escapeHtml(providers.length) + " <span>" + escapeHtml(t("providers")) + "</span>";
     catalog.hidden = false;
     render(providers);
   }

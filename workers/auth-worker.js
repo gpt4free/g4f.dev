@@ -1793,6 +1793,42 @@ var USER_TIER_LIMITS = {
   }
 
   /**
+   * Pollinations accounts sign in with GitHub or Google. A Google account has
+   * no GitHub login (preferred_username / githubUsername is empty) and a
+   * googleusercontent.com avatar or a Gmail address: it is stored with
+   * provider "google" and the email address as username.
+   * Returns { provider, username } or null when no identity can be derived.
+   */
+  function isGoogleAvatar(url) {
+      try { return /(^|\.)googleusercontent\.com$/i.test(new URL(url).hostname); } catch { return false; }
+  }
+  function pollinationsIdentity({ githubUsername, email, picture }) {
+      if (githubUsername) return { provider: "github", username: githubUsername };
+      const mail = typeof email === "string" ? email.trim().toLowerCase() : "";
+      if (mail && (isGoogleAvatar(picture) || /@(gmail|googlemail)\.com$/.test(mail))) {
+          return { provider: "google", username: mail };
+      }
+      return null;
+  }
+
+  /**
+   * Accounts created before Google detection were stored as
+   * github:<pollinations sub>. Point the new google:<email> lookup at that
+   * account (and drop the old alias) so the login updates it instead of
+   * creating a duplicate.
+   */
+  async function migratePollinationsGoogleLookup(env, sub, email) {
+      if (!sub || !email) return;
+      const newKey = `user_lookup:google:${email}`;
+      if (await env.MEMBERS_KV.get(newKey)) return;
+      const oldKey = `user_lookup:github:${sub}`;
+      const userId = await env.MEMBERS_KV.get(oldKey);
+      if (!userId) return;
+      await env.MEMBERS_KV.put(newKey, userId);
+      await env.MEMBERS_KV.delete(oldKey);
+  }
+
+  /**
    * Fetch user profile from Pollinations API.
    * @param {string} apiKey - Pollinations API key
    * @returns {Promise<Object|null>} Profile object or null on failure
@@ -1859,17 +1895,18 @@ var USER_TIER_LIMITS = {
           return jsonResponse({ error: "Invalid Pollinations API key" }, 401, getCorsHeaders(request));
       }
   
-      // Pollinations profile includes GitHub identity fields
-      const githubUsername = profile.githubUsername;
-      if (!githubUsername) {
-          return jsonResponse({ error: "Pollinations profile missing GitHub identity", profile}, 502, getCorsHeaders(request));
+      // Pollinations profile includes GitHub identity fields; Google
+      // accounts only carry their email address.
+      const identity = pollinationsIdentity({ githubUsername: profile.githubUsername, email: profile.email, picture: profile.image });
+      if (!identity) {
+          return jsonResponse({ error: "Pollinations profile missing GitHub or Google identity" }, 502, getCorsHeaders(request));
       }
-  
-      // Create or update the user, linked to the GitHub identity
+
+      // Create or update the user, linked to the GitHub / Google identity
       const user = await createOrUpdateUser(env, {
-          provider: "github",
-          username: githubUsername,
-          name: profile.name || githubUsername,
+          provider: identity.provider,
+          username: identity.username,
+          name: profile.name || identity.username,
           email: profile.email || null,
           avatar: profile.image || null,
           pollinations: {...profile, api_key: pollinationsKey}
@@ -1993,15 +2030,23 @@ var USER_TIER_LIMITS = {
           return redirectWithError(pollinationsUser.error_description || pollinationsUser.error || "Failed to fetch user profile");
       }
 
-      // Pollinations uses GitHub as identity provider; userinfo returns
-      // sub (user-id), preferred_username, name, email, picture
-      const username = pollinationsUser.preferred_username || pollinationsUser.sub;
-      if (!username) {
+      // Pollinations signs in with GitHub or Google; userinfo returns
+      // sub (user-id), preferred_username (GitHub login, null for Google),
+      // name, email, picture
+      let identity = pollinationsIdentity({ githubUsername: pollinationsUser.preferred_username, email: pollinationsUser.email, picture: pollinationsUser.picture });
+      if (identity && identity.provider === "google") {
+          await migratePollinationsGoogleLookup(env, pollinationsUser.sub, identity.username);
+      }
+      if (!identity && pollinationsUser.sub) {
+          identity = { provider: "github", username: pollinationsUser.sub }; // previous behaviour
+      }
+      if (!identity) {
           return redirectWithError("Pollinations profile missing username");
       }
+      const username = identity.username;
 
       const user = await createOrUpdateUser(env, {
-          provider: "github", // Pollinations identity is backed by GitHub
+          provider: identity.provider,
           username,
           name: pollinationsUser.name || username,
           email: pollinationsUser.email || null,
@@ -3575,6 +3620,8 @@ ${buttonsHtml}
       github: [userData.github_id, userData.github && userData.github.id],
       huggingface: [userData.huggingface_id, userData.huggingface && userData.huggingface.id],
       airforce: [userData.airforce_id, userData.airforce && userData.airforce.id],
+      // Google identities arrive through Pollinations; its sub is stable.
+      google: [userData.google_id, userData.pollinations && userData.pollinations.sub],
       pollinations: [
         userData.pollinations_id,
         userData.pollinations && userData.pollinations.id,
@@ -7035,5 +7082,7 @@ const body = await request.json().catch(() => ({}));
     getDiscordLink,
     getUserProviderId,
     linkDiscordToUser,
+    migratePollinationsGoogleLookup,
+    pollinationsIdentity,
     unregisterDiscordAccount
   };

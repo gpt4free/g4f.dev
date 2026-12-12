@@ -210,6 +210,7 @@
         document.body.appendChild(panel);
 
         let isOpen = false, timer = null, activeIdx = -1, tipRow = null;
+        let prevFocus = null; // element focused before the search input took focus
         const savedTab = select.getAttribute('tabindex');
         select.setAttribute('tabindex', '-1');
 
@@ -327,7 +328,11 @@
             btn.setAttribute('aria-expanded', 'true');
             pos();
             list.querySelector(`.${CLS}-row.selected`)?.scrollIntoView({ block: 'nearest' });
-            if (opts?.focus && !window.matchMedia('(pointer:coarse)').matches) {
+            // Focus the search field whenever the menu opens (hover included),
+            // except on touch devices where it would pop up the keyboard.
+            if (!window.matchMedia('(pointer:coarse)').matches) {
+                const active = document.activeElement;
+                prevFocus = active && active !== document.body && active !== btn ? active : null;
                 input.focus({ preventScroll: true });
             }
         }
@@ -343,6 +348,14 @@
             input.value = '';
             activeIdx = -1;
             syncLabel();
+            // Hand focus back (e.g. to the chat input) instead of leaving it
+            // on the now hidden search field. Callers that focus something
+            // themselves (pick, Escape) run after this and win.
+            if (document.activeElement === input) {
+                const back = prevFocus && prevFocus.isConnected ? prevFocus : null;
+                if (back) back.focus({ preventScroll: true }); else input.blur();
+            }
+            prevFocus = null;
         }
 
         function delayClose() { clearTimeout(timer); timer = setTimeout(close, DELAY); }

@@ -4,22 +4,71 @@
         "comment": "UI text snippets of the community forum (community.html) grouped by the headline/title of the section they appear in. The group name is sent as translation context alongside each snippet in the challenge worker's batch translation challenges (kind=translations). Groups starting with '_' are metadata. Mirrors dist/js/snippets/chat.context.json."
     },
     "Navigation": [
-        "Home",
+        "Skip to content",
+        "GPT4Free home",
+        "Main",
+        "Chat",
         "Docs",
+        "API",
+        "Tools",
+        "Apps",
+        "Community",
+        "GPT4Free on GitHub",
+        "Toggle color theme",
+        "Sign in",
+        "Open chat",
+        "Menu"
+    ],
+    "Page": [
+        "Community"
+    ],
+    "Community forum": [
+        "Community forum",
+        "Ask a question, share an idea or help someone out. Posts are mirrored with our Discord server.",
+        "Join the Discord",
+        "Report an issue",
+        "New post",
+        "Ask a question or share something with the community",
+        "Markdown links, images and",
+        "are supported.",
+        "to post.",
+        "Post"
+    ],
+    "Latest posts": [
+        "Latest posts",
+        "Refresh",
+        "Loading posts..."
+    ],
+    "Footer": [
+        "An open-source project that makes AI models reachable through one free, OpenAI-compatible interface. Not affiliated with OpenAI.",
+        "Product",
+        "Chat",
+        "Playground",
+        "Search",
+        "Tools",
+        "Apps",
+        "Downloads",
+        "Developers",
+        "Documentation",
+        "Hosted endpoints",
+        "API reference",
+        "Providers",
+        "Status",
+        "Usage stats",
+        "Project",
+        "Manifesto",
+        "Community",
         "Members",
-        "Discord",
-        "Get Started"
+        "Transparency",
+        "GPT4Free contributors",
+        "Privacy",
+        "Terms",
+        "Site source"
     ],
     "Community Forum": [
-        "✦ Community",
-        "Community Forum",
-        "Ask a question, share an idea or help someone out. Join our Discord:",
-        "Logged in as {0}",
-        "Login to post"
+        "Logged in as {0}"
     ],
     "New Post": [
-        "Ask a question or post to the Community...",
-        "Post",
         "Posting...",
         "Error posting: {0}",
         "You are not authenticated. Please log in again.",
@@ -27,9 +76,6 @@
         "Authentication token was missing from response."
     ],
     "Posts": [
-        "✦ Posts",
-        "Latest Posts",
-        "Loading posts...",
         "No posts yet.",
         "Unknown",
         "Copy",
@@ -40,16 +86,5 @@
         "Failed to submit report.",
         "Failed to copy post content.",
         "Failed to load posts."
-    ],
-    "Footer": [
-        "Documentation",
-        "Chat",
-        "Members",
-        "Manifesto",
-        "GitHub",
-        "Community",
-        "Privacy Policy",
-        "Terms of Service",
-        "© 2026 GPT4Free Project. Open source and free forever. ✨"
     ]
 }

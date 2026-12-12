@@ -1,0 +1,37 @@
+{
+  "client_id": "https://g4f.dev/chat/oauth-client.json",
+  "client_name": "G4F Chat",
+  "client_uri": "https://g4f.dev/chat/",
+  "logo_uri": "https://g4f.dev/dist/img/g4f-180x180.png",
+  "redirect_uris": [
+    "https://g4f.dev/chat/",
+    "https://g4f.dev/chat/index.html",
+    "https://g4f.dev/chat/rust.html",
+    "http://localhost:8080/chat/",
+    "http://localhost:8080/chat/index.html",
+    "http://localhost:8080/chat/rust.html",
+    "http://127.0.0.1:8080/chat/",
+    "http://127.0.0.1:8080/chat/index.html",
+    "http://127.0.0.1:8080/chat/rust.html",
+    "http://localhost:8090/chat/",
+    "http://localhost:8090/chat/index.html",
+    "http://localhost:8090/chat/rust.html",
+    "http://127.0.0.1:8090/chat/",
+    "http://127.0.0.1:8090/chat/index.html",
+    "http://127.0.0.1:8090/chat/rust.html",
+    "http://localhost:1337/chat/",
+    "http://localhost:1337/chat/index.html",
+    "http://localhost:1337/chat/rust.html",
+    "http://127.0.0.1:1337/chat/",
+    "http://127.0.0.1:1337/chat/index.html",
+    "http://127.0.0.1:1337/chat/rust.html"
+  ],
+  "grant_types": [
+    "authorization_code",
+    "refresh_token"
+  ],
+  "response_types": [
+    "code"
+  ],
+  "token_endpoint_auth_method": "none"
+}

@@ -4418,6 +4418,9 @@ async function updateUserTokenUsage(env, userId, tokens, ctx) {
   // coalesced — see bufferRateLimitDelta above
   await bufferRateLimitDelta(env, userId, 0, tokens || 0);
 }
+function stripAnyProviderPrefix(model) {
+  return String(model || "").replace(/^AnyProvider:/i, "");
+}
 async function handleV1ChatCompletions(request, env, ctx, pathname, user, cacheKey, rateCheck) {
   if (!modelToServerCache) {
     await handleV1Models(request, env, user);
@@ -4447,7 +4450,10 @@ async function handleV1ChatCompletions(request, env, ctx, pathname, user, cacheK
   }
 
   let selectedServer = null;
-  let model = requestBody.model || "";
+  // "AnyProvider" is the client's "no specific provider" choice: drop the
+  // prefix so e.g. "AnyProvider:auto" uses the auto routing below.
+  let model = stripAnyProviderPrefix(requestBody.model);
+  if (requestBody.model) requestBody.model = model;
   function shuffleArray(array) {
       for (let i = array.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
@@ -4580,7 +4586,8 @@ async function handleV1ImagesGenerations(request, env, ctx, pathname, search, us
   } catch (e) {
     requestBody = {};
   }
-  const model = requestBody.model || "";
+  const model = stripAnyProviderPrefix(requestBody.model);
+  if (requestBody.model) requestBody.model = model;
   const prefixMatch = /^(srv_[^:]+):(.+)$/.exec(model);
   if (!prefixMatch) {
     return await proxyToPassG4f(request, env, pathname, search, user, cacheKey, ctx);

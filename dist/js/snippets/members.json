@@ -8,14 +8,25 @@
         "Docs",
         "GitHub",
         "Start Chat",
-        "User avatar"
+        "User avatar",
+        "GPT4Free home",
+        "Main",
+        "API",
+        "Tools",
+        "Apps",
+        "GPT4Free on GitHub",
+        "Toggle color theme",
+        "Sign in",
+        "Open chat",
+        "Menu",
+        "G4",
+        "F"
     ],
     "Login": [
         "Login Required",
         "Sign in to continue to your application. After signing in, you'll be redirected back with an API key.",
         "Members Area",
         "Sign in to access your dashboard, manage API keys, and view usage statistics.",
-        "🔮 Sign in with G4F Account",
         "By signing in, you agree to our",
         "Terms of Service",
         "and",
@@ -32,7 +43,6 @@
     "Discord Upgrade": [
         "Unlock the Free tier instantly",
         "Join the G4F community",
-        "Connect Discord and join the G4F support server — we'll verify your membership and upgrade your account right away.",
         "Connect Discord and join the G4F support server — we will verify your membership and upgrade your account right away.",
         "Connect Discord",
         "Join support server",
@@ -99,7 +109,6 @@
         "Generate New Key",
         "Base URL",
         "API key loaded from storage",
-        "API key generated successfully! Save it now - you won't see it again.",
         "API key generated successfully!",
         "Error generating API key: {0}",
         "No API key to copy",
@@ -120,9 +129,7 @@
         "Tokens: loading...",
         "Requests: loading...",
         "Tokens: unlimited",
-        "Requests: unlimited",
-        "Tokens: {0} remaining of {1}",
-        "Requests: {0} remaining of {1}"
+        "Requests: unlimited"
     ],
     "Recent Activity": [
         "Recent Activity",
@@ -134,7 +141,6 @@
         "Add your own AI servers for model routing. Tokens are counted per server.",
         "Loading servers...",
         "Add Server",
-        "🤖 Add Puter",
         "No servers added yet",
         "Add your own AI servers to get started",
         "Public",
@@ -171,8 +177,10 @@
         "Puter server updated!",
         "Puter server added successfully!",
         "Failed to setup Puter server: {0}",
-        "Failed to create/update Puter server: {0}",
-        "Failed to sign in with Puter: {0}"
+        "Failed to sign in with Puter: {0}",
+        "Add Puter",
+        "sk-xxx... sk-yyy...",
+        "gpt-4 gpt-3.5-turbo"
     ],
     "Manage API Keys": [
         "Manage API Keys",
@@ -195,14 +203,12 @@
         "Create your first key to get started",
         "Unnamed Key",
         "Created:",
-        "Expires:",
         "Never",
         "Active",
         "Expired",
         "Copy key",
         "Revoke key",
         "API key copied!",
-        "Key value unavailable — copy it immediately after creation",
         "Failed to copy",
         "Revoke this API key? All apps using it will stop working.",
         "API key revoked",
@@ -214,7 +220,8 @@
         "Open Chat",
         "API Documentation",
         "Become a Sponsor",
-        "View on GitHub"
+        "View on GitHub",
+        "GitHub Sponsors receive Pro-level limits automatically"
     ],
     "Cross-Device Secret Sync": [
         "Cross-Device Secret Sync",
@@ -233,63 +240,62 @@
         "Delete Account",
         "Permanently delete your account, API keys, and all associated data. A 24-hour grace period applies — you can cancel during this time.",
         "Cancel Deletion",
-        "⏳ Account deletion scheduled",
         "Your account will be deleted in...",
         "Deletion is being processed...",
         "Scheduling...",
         "Cancelling...",
         "Account deletion scheduled. You have 24 hours to cancel.",
         "Account deletion cancelled successfully",
-        "Error: {0}"
+        "Account deletion scheduled"
     ],
     "Toasts": [
         "Successfully signed in with G4F!",
         "Successfully signed in with {0}!",
-        "Successfully signed in with Hugging Face!",
-        "Successfully signed in with Pollinations AI!",
-        "Successfully signed in with Puter!",
         "Successfully signed out",
         "Authentication failed: {0}",
-        "Authentication failed: Invalid token",
-        "Authentication failed: Access denied",
-        "Authentication failed: Invalid credentials",
         "OAuth client not loaded",
         "Please sign in first",
-        "HuggingFace token expired, please sign in again",
-        "HuggingFace OAuth not configured",
-        "HuggingFace token expired, please try again",
-        "Failed to setup HuggingFace server: {0}",
-        "Failed to create/update HuggingFace server: {0}",
-        "Pollinations server updated with new API key!",
-        "Pollinations server added successfully!",
-        "Failed to setup Pollinations server: {0}",
-        "Failed to create/update Pollinations server: {0}",
-        "Failed to load servers: {0}",
-        "{0} requests",
-        "{0} tokens",
-        "{0} keys",
         "{0} unlinked successfully",
-        "Failed: {0}"
+        "This browser does not support passkeys.",
+        "Successfully signed in with a passkey!",
+        "Passkey login was cancelled.",
+        "Passkey login failed: {0}",
+        "Name this passkey",
+        "Passkey added.",
+        "Passkey registration was cancelled.",
+        "Failed to add passkey: {0}",
+        "Passkey removed.",
+        "Failed to remove passkey: {0}",
+        "Generating...",
+        "API key generated successfully! Save it now - you won't see it again.",
+        "Failed to update Puter server: {0}",
+        "Failed to create Puter server: {0}",
+        "Puter auth invalid or expired, please sign in again",
+        "Key value unavailable — copy it immediately after creation"
     ],
     "G4F Render": [
-        "G4F Render - AI Generated Content",
-        "📄 G4F Render",
-        "Enter a prompt to generate content...",
-        "Generating…",
-        "Generating content...",
-        "Clear",
-        "📋 History",
-        "No history yet"
+        "Clear"
     ],
     "Footer": [
         "Documentation",
         "Chat",
         "Members",
         "Manifesto",
-        "GitHub",
         "Community",
-        "Privacy Policy",
-        "Terms of Service",
-        "© 2026 GPT4Free Project. All rights reserved."
+        "G4F social media",
+        "2026 GPT4Free Project. All rights reserved."
+    ],
+    "Login Required": [
+        "Sign in with G4F Account",
+        "Sign in with a passkey"
+    ],
+    "Members Area": [
+        "Passkeys are handled on auth.g4f.space so your browser can match the saved credential."
+    ],
+    "Passkeys": [
+        "Passkeys",
+        "Add Passkey",
+        "Sign in with your fingerprint, face, device PIN, or security key. Passkeys never leave your device.",
+        "Loading passkeys..."
     ]
 }

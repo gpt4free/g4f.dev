@@ -1549,7 +1549,7 @@ const apiExport = {};
         if (m.cost_label) metaParts.push(m.cost_label);
         row.innerHTML = `
             <div class="picker-model-main">
-                <div class="picker-model-name">${escapeHtml(m.label || m.id)}</div>
+                <div class="picker-model-name">${escapeHtml(window.cleanModelLabel ? window.cleanModelLabel(m.label || m.id) : (m.label || m.id))}</div>
                 <div class="picker-model-meta">${escapeHtml(metaParts.join(' · '))}</div>
             </div>
             <div class="picker-model-tags">${tagsHtml}</div>

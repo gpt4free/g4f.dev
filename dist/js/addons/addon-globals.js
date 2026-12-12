@@ -7,6 +7,8 @@
  * the exports of this module onto `window`).
  * ================================================================== */
 
+import { cleanModelLabel } from '/dist/js/model.js';
+
 addonsLoaded.then(() => {
     ChatAddons.register({
         id: 'builtin:globals',
@@ -121,6 +123,8 @@ let iframe_close;
 // Exports (spread onto `window` by the loader)
 // ------------------------------------------------------------------
 export default {
+    // Model label cleanup (model.js), used by the model selection UIs
+    cleanModelLabel,
     // DOM references
     chatBody,
     userInput,

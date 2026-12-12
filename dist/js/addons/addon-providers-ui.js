@@ -228,6 +228,10 @@ function load_provider_login_urls(providersListContainer, providers = []) {
             <input type="text" id="${inputId}" name="${provider.name}[api_key]" class="${childs}" placeholder="api_key" autocomplete="off" data-storage-key="${storageKey}"/>
         ` + apiKeyLink : ""));
 
+        // Direct OAuth sign-in to the provider (provider-oauth.js): the
+        // issued token lands in this provider's api_key field.
+        if (!oauthButton && apiKeyLink) addProviderSignIn(providerBox, provider.name, label, inputId);
+
         if (provider.name == "Puter") {
             const link = providerBox.querySelector("a");
             link.textContent = framework.translate("Login");
@@ -337,6 +341,99 @@ window.addEventListener("g4f-login:changed", () => {
         window.checkCloudSyncSession();
     }
 });
+
+// ------------------------------------------------------------------
+// Provider OAuth sign-in (see /dist/js/provider-oauth.js)
+// ------------------------------------------------------------------
+const oauthToast = (...args) => (typeof window.showToast === "function" ? window.showToast(...args) : console.info(...args));
+(function injectOAuthCss() {
+    if (document.getElementById("g4f-oauth-css")) return;
+    const style = document.createElement("style");
+    style.id = "g4f-oauth-css";
+    style.textContent = `
+.g4f-oauth-signin { margin-left: 6px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--blur-border, rgba(255,255,255,.15)); background: var(--colour-1, transparent); color: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.g4f-oauth-signin:hover { border-color: var(--accent, #8b5cf6); }
+.g4f-oauth-signin:disabled { opacity: .6; cursor: progress; }
+.g4f-oauth-signin.hidden, .g4f-oauth-detected.hidden { display: none; }
+.g4f-oauth-detected { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 13px; opacity: .85; }`;
+    document.head.appendChild(style);
+})();
+
+function addProviderSignIn(providerBox, providerName, label, inputId) {
+    const PO = window.G4FProviderOAuth;
+    if (!PO || !PO.hintForName(providerName)) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "g4f-oauth-signin hidden";
+    button.textContent = framework.translate("Sign in");
+    button.title = `${framework.translate("Sign in to")} ${label}`;
+    providerBox.appendChild(button);
+    PO.discover(providerName).then((info) => {
+        if (!PO.canSignIn(info)) return;
+        button.classList.remove("hidden");
+        // Direct sign-in replaces the members-page login link.
+        providerBox.querySelector("a[data-members-login]")?.classList.add("hidden");
+    });
+    button.addEventListener("click", async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        button.disabled = true;
+        try {
+            await PO.signIn(providerName, { storageKey: inputId, provider: providerName });
+        } catch (e) {
+            button.disabled = false;
+            oauthToast(`${framework.translate("Sign-in failed")}: ${e.message || e}`, "error");
+        }
+    });
+}
+
+// Base URL field of the Custom provider: detect the provider from its
+// .well-known metadata and offer sign-in; the token goes to Custom-api_key.
+function setupCustomProviderSignIn() {
+    const PO = window.G4FProviderOAuth;
+    const baseInput = document.getElementById("Custom-api_base");
+    if (!PO || !baseInput || baseInput.dataset.oauthReady) return;
+    baseInput.dataset.oauthReady = "1";
+    const row = document.createElement("div");
+    row.className = "g4f-oauth-detected hidden";
+    row.innerHTML = `<span class="g4f-oauth-name"></span><button type="button" class="g4f-oauth-signin"></button>`;
+    baseInput.insertAdjacentElement("afterend", row);
+    const nameEl = row.querySelector(".g4f-oauth-name"), button = row.querySelector("button");
+    let seq = 0, timer = null, current = null;
+    const update = async () => {
+        const id = ++seq;
+        const info = await PO.discover(baseInput.value.trim());
+        if (id !== seq) return;
+        current = info;
+        row.classList.toggle("hidden", !info);
+        if (!info) return;
+        nameEl.textContent = `${info.name} · ${new URL(info.issuer).host}`;
+        button.classList.toggle("hidden", !PO.canSignIn(info));
+        button.textContent = `${framework.translate("Sign in with")} ${info.name}`;
+    };
+    baseInput.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(update, 400); });
+    button.addEventListener("click", async (event) => {
+        event.preventDefault();
+        if (!current) return;
+        button.disabled = true;
+        try {
+            await PO.signIn(current, { storageKey: "Custom-api_key", baseKey: "Custom-api_base", provider: "Custom" });
+        } catch (e) {
+            button.disabled = false;
+            oauthToast(`${framework.translate("Sign-in failed")}: ${e.message || e}`, "error");
+        }
+    });
+    update();
+}
+
+// Report the result of a sign-in redirect that completed on this page load.
+if (window.G4FProviderOAuth) {
+    window.G4FProviderOAuth.callback.then((result) => {
+        if (result) oauthToast(`${framework.translate("Signed in with")} ${result.name}`, "success");
+    }, (e) => oauthToast(`${framework.translate("Sign-in failed")}: ${e.message || e}`, "error"));
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setupCustomProviderSignIn, { once: true });
+else setupCustomProviderSignIn();
 
 export default {
     load_provider_option,
