@@ -92,14 +92,16 @@ const G4F_SPACE_API_PATHS = [
   "/proxy",
   "/cake",
   "/challenge",
-  "/openapi.json"
+  "/openapi.json",
+  "/mcp"
 ];
 const G4F_API_PATHS = [
   "/v1",
   "/api",
   "/custom",
   "/backend-api",
-  "/openapi.json"
+  "/openapi.json",
+  "/mcp"
 ];
 
 function isApiPath(pathname) {
