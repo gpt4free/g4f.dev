@@ -4437,7 +4437,11 @@ async function handleV1ChatCompletions(request, env, ctx, pathname, user, cacheK
   // Repeated requests for an unknown model are served from the error cache
   // instead of re-running the full server lookup (and re-logging the error).
   const requestedModel = requestBody.model || "";
-  if (requestedModel && !["auto", "default"].includes(requestedModel)) {
+  // Colon models are never answered with the cached model_not_found below:
+  // unrouted ones are passed to pass.g4f.space instead (see the fallback at
+  // the end of the routing chain), so a stale cached 404 from before that
+  // fallback existed must not short-circuit them.
+  if (requestedModel && !requestedModel.includes(":") && !["auto", "default"].includes(requestedModel)) {
     const cachedModelError = await getCachedModelError(request, pathname, requestedModel, null, user?.id);
     if (cachedModelError) return cachedModelError;
   }
@@ -4555,6 +4559,16 @@ async function handleV1ChatCompletions(request, env, ctx, pathname, user, cacheK
     }
   }
   if (!selectedServer && !foundServers) {
+    // A model name with a ":" (provider:model style) that no route above
+    // claimed — no model-cache hit, no server-id/label prefix match, no
+    // private or public server offering it — is passed to pass.g4f.space,
+    // which resolves provider:model names itself. The original request is
+    // proxied unchanged (full model name, headers, streaming body), with
+    // the pass proxy's loop guard and concurrency queue. Models without a
+    // colon keep the model_not_found response below.
+    if (model && model.includes(":")) {
+      return await proxyToPassG4f(request, env, pathname, new URL(request.url).search, user, cacheKey, ctx);
+    }
     const notFoundResponse = jsonResponse({ error: { message: `No server found that supports model '${model}'`, type: "model_not_found" } }, 404);
     ctx.waitUntil(setCachedModelError(request, ctx, pathname, model, notFoundResponse, null, user?.id));
     return notFoundResponse;
