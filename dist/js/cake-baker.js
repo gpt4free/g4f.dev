@@ -1436,7 +1436,9 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
             /* On phones the collapsed pill keeps its label and a full-size
                tap target (>= 44px) instead of shrinking to a status dot
                that is almost impossible to hit. */
-            #g4f-cake-panel.minimized .g4f-cake-toggle { display: none; }
+            /* While baking is off the toggle stays visible: it is the only
+               way to turn baking back on from the pill. */
+            #g4f-cake-panel.minimized:not(.off) .g4f-cake-toggle { display: none; }
             #g4f-cake-panel.minimized .g4f-cake-card { padding: 4px 8px 4px 4px; }
             #g4f-cake-panel .g4f-cake-expand { min-height: 44px; padding: 10px 12px; }
             #g4f-cake-panel .g4f-cake-toggle { min-height: 36px; }
@@ -1750,9 +1752,13 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
         const workersVal = panelEl.querySelector('[data-role="workers-val"]');
         const throttleVal = panelEl.querySelector('[data-role="throttle-val"]');
 
-        // A compact pill while off or collapsed; details on demand.
-        const minimized = !settings.enabled || settings.collapsed;
+        // A compact pill while collapsed; details on demand. Only the expand
+        // button decides this: tying it to "off" as well meant a disabled
+        // panel could never be opened again, and on phones (where the pill
+        // hides the toggle) baking could not be re-enabled at all.
+        const minimized = settings.collapsed;
         panelEl.classList.toggle("minimized", minimized);
+        panelEl.classList.toggle("off", !settings.enabled);
         panelEl.classList.toggle("running", Boolean(settings.enabled && state.running));
         const expand = panelEl.querySelector(".g4f-cake-expand");
         if (expand) expand.setAttribute("aria-expanded", String(!minimized));
