@@ -146,6 +146,14 @@ async function api(ressource, args=null, files=null, message_id=null, finish_mes
     if (!response) {
         response = await fetch(url, {headers: headers});
     }
+    // Without a backend (static hosting/CI) /backend-api/* answers with an
+    // HTML error page; parsing that as JSON throws a misleading
+    // SyntaxError. Surface a clear unavailable error instead — callers
+    // already handle a rejected api() as "backend absent".
+    const contentType = response.headers.get("content-type") || "";
+    if (!response.ok || !contentType.includes("json")) {
+        throw new Error(`Backend API ${ressource} unavailable (HTTP ${response.status})`);
+    }
     return await response.json();
 }
 

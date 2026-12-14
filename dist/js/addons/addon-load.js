@@ -137,8 +137,9 @@ async function on_api() {
                 () => api("providers"),
                 renderProviders
             ).catch((e) => {
+                // Backend absent (static hosting/CI): cached providers are
+                // the designed fallback, so warn instead of erroring.
                 console.warn("Providers API failed, using cached providers:", e);
-                add_error(e, true);
                 providerSelect.querySelectorAll("option:not([data-live])").forEach((el)=>el.remove());
                 load_provider_login_urls(providersListContainer, []);
                 load_settings(provider_options);

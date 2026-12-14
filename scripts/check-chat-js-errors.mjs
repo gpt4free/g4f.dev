@@ -14,11 +14,10 @@
 //
 // Failed network requests are reported separately and do not fail the
 // check, except same-origin script/stylesheet/document loads (a missing
-// local asset is a real bug). Backend API calls fail in CI because no g4f
-// server runs there; external calls (MCP, cake credits, CDNs) may fail
-// for network/CORS reasons unrelated to the page code. Known-benign
-// console errors are allowlisted below, each with its reason — anything
-// not matching fails the check.
+// local asset is a real bug). There is no allowlist: every console.error
+// fails the check. Expected failures without a backend (CI serves the
+// site statically) must be handled in the page code and logged below
+// error level, not ignored here.
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 
@@ -26,34 +25,12 @@ const URL_TO_CHECK = process.argv[2] || "http://127.0.0.1:8931/chat/";
 const SETTLE_MS = Number(process.env.SETTLE_MS || 8000);
 const DOM_DUMP = process.env.DOM_DUMP ?? "chat-dom-dump.html";
 
-// Console errors that are expected without a backend / with restricted
-// network, and are not page-code bugs. Keep this list short and specific.
-const ALLOWLIST = [
-  {
-    pattern: /Error fetching tools from https?:\/\/\S+\/mcp/,
-    reason: "MCP server unreachable/CORS-blocked in CI (no backend, external host)",
-  },
-  {
-    pattern: /Failed to fetch|fetch error|NetworkError|Load failed/i,
-    reason: "network fetch failure (backend/external service unavailable in CI)",
-  },
-  {
-    // The static file server answers /backend-api/* with an HTML 404 page,
-    // so the version/providers fetch fails parsing it as JSON.
-    pattern: /SyntaxError: Unexpected token '<', "<!DOCTYPE /,
-    reason: "backend API absent in CI (HTML 404 parsed as JSON)",
-  },
-];
-
 const errors = [];        // fatal: uncaught exceptions, console.error
-const allowed = [];       // allowlisted console errors
 const failedRequests = []; // reported only
 let lastEventAt = Date.now();
 
 function classifyConsoleError(text) {
-  const hit = ALLOWLIST.find((entry) => entry.pattern.test(text));
-  if (hit) allowed.push({ text, reason: hit.reason });
-  else errors.push(`console.error: ${text}`);
+  errors.push(`console.error: ${text}`);
 }
 
 // ── Start Lightpanda (unless CDP_ENDPOINT points at a running one) ──────
@@ -193,10 +170,6 @@ try {
   if (lightpanda) lightpanda.kill();
 }
 
-if (allowed.length) {
-  console.log(`\nAllowlisted console errors (${allowed.length}):`);
-  for (const a of allowed) console.log(`  - ${a.text.slice(0, 200)}\n    (${a.reason})`);
-}
 if (failedRequests.length) {
   console.log(`\nFailed requests (reported, not fatal unless same-origin asset):`);
   const seen = new Set();

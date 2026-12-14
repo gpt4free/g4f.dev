@@ -523,7 +523,9 @@ class MCPClient {
             this.saveToolCache();
             return tools;
         } catch (error) {
-            console.error(`Error fetching tools from ${serverUrl}:`, error);
+            // Unreachable/CORS-blocked MCP servers are expected (offline,
+            // no backend); callers handle the rethrown error.
+            console.warn(`Error fetching tools from ${serverUrl}:`, error);
             throw error;
         }
     }

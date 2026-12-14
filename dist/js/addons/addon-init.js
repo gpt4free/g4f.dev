@@ -804,10 +804,11 @@ async function load_version() {
         }
         document.getElementById("version_text").innerHTML = text;
     }).catch((e)=>{
-        console.error("Error loading version:", e);
+        // No backend (static hosting) is expected; fall back to GitHub.
+        console.warn("Error loading version:", e);
         fetch("https://api.github.com/repos/xtekky/gpt4free/releases/latest").then((response)=>response.json()).then((data)=>{
             document.getElementById("version_text").innerText = withV(data.tag_name);
-        });
+        }).catch((err)=>console.warn("Error loading latest release:", err));
     });
     setTimeout(load_version, 1000 * 60 * 60); // 1 hour
 }

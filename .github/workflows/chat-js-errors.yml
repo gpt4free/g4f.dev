@@ -1,8 +1,8 @@
 # Loads /chat/ in the Lightpanda headless browser and fails on JS errors
 # (uncaught exceptions, console.error, missing same-origin assets).
 # The checked-out code is served locally — this tests the PR, not the
-# live site. Known-benign errors (no backend in CI, external services)
-# are allowlisted with reasons in scripts/check-chat-js-errors.mjs.
+# live site. No allowlist: every console.error fails; expected
+# no-backend failures are handled in the page code below error level.
 name: Chat JS errors (Lightpanda)
 
 on:
