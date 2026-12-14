@@ -1,0 +1,30 @@
+{
+    "_meta": {
+        "page": "logs",
+        "comment": "UI text snippets of logs.html grouped by the headline/title of the section they appear in. The group name is sent as translation context alongside each snippet in the challenge worker's batch translation challenges (kind=translations). Groups starting with '_' are metadata."
+    },
+    "Page": [
+        "G4F - Backend System Logs",
+        "GPT4Free",
+        "Chat",
+        "Docs",
+        "API",
+        "Tools",
+        "Apps",
+        "Community",
+        "Sign in",
+        "Open chat",
+        "Back to Dashboard",
+        "Backend System Logs",
+        "GPT4Free home",
+        "Main",
+        "GPT4Free on GitHub",
+        "Toggle color theme",
+        "Menu"
+    ],
+    "Real-time Backend Logs": [
+        "Real-time Backend Logs",
+        "Refresh",
+        "Loading backend logs..."
+    ]
+}

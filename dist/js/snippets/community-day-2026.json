@@ -1,0 +1,59 @@
+{
+    "_meta": {
+        "page": "community-day-2026",
+        "comment": "UI text snippets of community-day-2026.html grouped by the headline/title of the section they appear in. The group name is sent as translation context alongside each snippet in the challenge worker's batch translation challenges (kind=translations). Groups starting with '_' are metadata."
+    },
+    "Page": [
+        "GPT4Free Community Day – 10 July 2026 | AI, Open Source & New Providers",
+        "Milestones",
+        "Schedule",
+        "Topics",
+        "Join",
+        "Save the Date",
+        "Page navigation"
+    ],
+    "GPT4Free Community Day": [
+        "GPT4Free Community Day",
+        "Friday, 10 July 2026"
+    ],
+    "Anniversary Milestones": [
+        "Anniversary Milestones"
+    ],
+    "3 Years": [
+        "3 Years",
+        "GPT4Free"
+    ],
+    "1 Year": [
+        "1 Year",
+        "g4f.dev"
+    ],
+    "Event Schedule": [
+        "Event Schedule",
+        "18:00 CET",
+        "Welcome & Opening – Heiner (hlohaus)",
+        "18:30 CET",
+        "New Providers Showcase – What's new in GPT4Free",
+        "19:30 CET",
+        "AI & Open Source Talks – Guests from the AI field",
+        "21:00 CET",
+        "Community Q&A & Open Discussion"
+    ],
+    "What to expect": [
+        "What to expect",
+        "AI Innovations",
+        "Open Source",
+        "New Providers",
+        "Guests from the AI field",
+        "Live Demos & Talks"
+    ],
+    "Be a participant – join the conversation!": [
+        "Be a participant – join the conversation!",
+        "Join Discord",
+        "GitHub",
+        "Docs",
+        "Chat",
+        "Manifesto",
+        "2026 GPT4Free Project. All rights reserved.",
+        "Join GPT4Free Discord server"
+    ]
+}

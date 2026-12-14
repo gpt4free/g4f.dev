@@ -1,0 +1,194 @@
+{
+    "_meta": {
+        "page": "terms",
+        "comment": "UI text snippets of terms.html grouped by the headline/title of the section they appear in. The group name is sent as translation context alongside each snippet in the challenge worker's batch translation challenges (kind=translations). Groups starting with '_' are metadata."
+    },
+    "Page": [
+        "Terms of Service · GPT4Free",
+        "Skip to content",
+        "GPT4Free",
+        "Chat",
+        "Docs",
+        "API",
+        "Tools",
+        "Apps",
+        "Community",
+        "Sign in",
+        "Open chat",
+        "Legal",
+        "GPT4Free home",
+        "Main",
+        "GPT4Free on GitHub",
+        "Toggle color theme",
+        "Menu"
+    ],
+    "Terms of Service Nutzungsbedingungen": [
+        "Terms of Service",
+        "Nutzungsbedingungen",
+        "Last updated: October 22, 2026 | Version 1.2",
+        "English",
+        "Deutsch",
+        "Short version:",
+        "Privacy Policy",
+        "Kurzfassung:",
+        "Datenschutzerklärung",
+        "Language"
+    ],
+    "1. Scope and provider": [
+        "1. Scope and provider",
+        "These Terms of Service (\"Terms\") govern the use of the website g4f.dev and its chat interface (",
+        "/chat/",
+        ", the \"Service\"). The Service is provided by the private operator of the GPT4Free project, a privately hosted developer located in Germany (the \"Operator\"), as a non-commercial open-source project. Contact:",
+        "g4f.dev/community"
+    ],
+    "2. Nature of the Service — experimental AI proxy": [
+        "2. Nature of the Service — experimental AI proxy",
+        "The Service is an",
+        "experimental, non-commercial aggregator",
+        "that forwards your prompts to third-party AI endpoints (\"providers\") and returns their responses.",
+        "The Service is offered",
+        "\"as is\"",
+        "and",
+        "\"as available\"",
+        ", without any warranty of availability, correctness, quality, fitness for a particular purpose or non-infringement (§ 444 ff. BGB is waived to the legally permissible extent).",
+        "There is",
+        "no entitlement",
+        "to availability, specific models, specific providers, response speed or quotas. The Operator may restrict, change or discontinue the Service at any time without notice.",
+        "AI-generated content may be",
+        "incomplete, outdated, biased or plainly wrong",
+        "(\"hallucinations\"). Always verify important information independently."
+    ],
+    "3. Acceptable use": [
+        "3. Acceptable use",
+        "You agree",
+        "not",
+        "to use the Service to:",
+        "create multiple accounts or use multiple identities to bypass quotas, bans or other restrictions.",
+        "To enforce these rules, usage logs and excerpts of prompts and responses may be stored for up to 14 days and account data of optional member accounts for at least 90 days (see",
+        ", section 2). The Operator may block access for violations. Since the Service is free and non-commercial, there is no claim to continued access."
+    ],
+    "4. User responsibility for prompts, outputs, and conversation storage": [
+        "4. User responsibility for prompts, outputs, and conversation storage",
+        "You are solely responsible for the prompts you submit and for how you use the generated outputs. You acknowledge that your prompts are forwarded to third-party providers whose data handling is outside the Operator's control (see",
+        ", section 4).",
+        "Do not submit confidential, personal or sensitive data.",
+        "Where conversations are stored:",
+        "By default, all conversations, chat histories, and local settings are stored exclusively on your local device (in browser local storage / IndexedDB). The Operator does not host or store your conversations centrally by default.",
+        "Opt-in synchronization (Secret Storage):"
+    ],
+    "5. Third-party providers and advertising": [
+        "5. Third-party providers and advertising",
+        ", section 7. The chat itself remains free of advertising."
+    ],
+    "6. Limitation of liability": [
+        "6. Limitation of liability",
+        "The Operator's liability for slight negligence is excluded, except in cases of injury to life, body or health, or under the German Product Liability Act (Produkthaftungsgesetz).",
+        "In cases of simple negligence, liability is limited to the foreseeable, typical damage.",
+        "Liability for lost data is limited to the effort required for its restoration had it been backed up properly.",
+        "To the extent permitted by law, the Operator's total liability is limited to EUR 50 per case, reflecting the free, non-commercial nature of the Service."
+    ],
+    "7. License and open source": [
+        "7. License and open source",
+        "The underlying software is open source and licensed under its repository license (",
+        "LICENSE",
+        "). These Terms govern only the use of the hosted Service, not the source code itself."
+    ],
+    "8. Changes and severability": [
+        "8. Changes and severability"
+    ],
+    "9. Governing law": [
+        "9. Governing law",
+        "These Terms are governed by the laws of the Federal Republic of Germany, excluding the UN Convention on Contracts for the International Sale of Goods (CISG). Mandatory consumer protections in your country of residence remain unaffected. The place of jurisdiction, where legally permissible, is the Operator's seat in Germany."
+    ],
+    "1. Geltungsbereich und Anbieter": [
+        "1. Geltungsbereich und Anbieter",
+        "Diese Nutzungsbedingungen („AGB“) regeln die Nutzung der Website g4f.dev und ihrer Chat-Oberfläche (",
+        ", der „Dienst“). Der Dienst wird vom privaten Betreiber des GPT4Free-Projekts, einem privat gehosteten Entwickler mit Sitz in Deutschland (der „Betreiber“), als nicht-kommerzielles Open-Source-Projekt bereitgestellt. Kontakt:"
+    ],
+    "2. Art des Dienstes — experimenteller KI-Proxy": [
+        "2. Art des Dienstes — experimenteller KI-Proxy",
+        "Der Dienst ist ein",
+        "experimenteller, nicht-kommerzieller Aggregator",
+        ", der Ihre Prompts an externe KI-Endpunkte („Provider“) weiterleitet und deren Antworten zurückgibt.",
+        "Der Dienst wird",
+        "„wie besehen“",
+        "und",
+        "„wie verfügbar“",
+        "angeboten, ohne jegliche Gewähr für Verfügbarkeit, Richtigkeit, Qualität, Eignung für einen bestimmten Zweck oder Nichtverletzung von Rechten, soweit gesetzlich zulässig.",
+        "Es besteht",
+        "kein Anspruch",
+        "auf Verfügbarkeit, bestimmte Modelle, bestimmte Provider, Antwortgeschwindigkeit oder Kontingente. Der Betreiber darf den Dienst jederzeit ohne Ankündigung einschränken, ändern oder einstellen.",
+        "KI-generierte Inhalte können",
+        "unvollständig, veraltet, einseitig oder schlicht falsch",
+        "sein („Halluzinationen“). Prüfen Sie wichtige Informationen immer unabhängig nach."
+    ],
+    "3. Zulässige Nutzung": [
+        "3. Zulässige Nutzung",
+        "Sie verpflichten sich, den Dienst",
+        "nicht",
+        "zu verwenden, um:",
+        "Mehrfachkonten anzulegen oder mehrere Identitäten zu verwenden, um Kontingente, Sperren oder andere Beschränkungen zu umgehen.",
+        "Zur Durchsetzung dieser Regeln können Nutzungsprotokolle und Auszüge aus Prompts und Antworten bis zu 14 Tage sowie Kontodaten optionaler Mitgliedskonten mindestens 90 Tage gespeichert werden (siehe",
+        ", Abschnitt 2). Der Betreiber darf bei Verstößen den Zugang sperren. Da der Dienst kostenlos und nicht-kommerziell ist, besteht kein Anspruch auf fortgesetzte Nutzung."
+    ],
+    "4. Verantwortung für Prompts, Ergebnisse und Unterhaltungsspeicherung": [
+        "4. Verantwortung für Prompts, Ergebnisse und Unterhaltungsspeicherung",
+        "Sie sind allein verantwortlich für die von Ihnen übermittelten Prompts und für die Verwendung der erzeugten Ergebnisse. Sie erkennen an, dass Ihre Prompts an externe Anbieter weitergeleitet werden, deren Datenverarbeitung außerhalb der Kontrolle des Betreibers liegt (siehe",
+        ", Abschnitt 4).",
+        "Übermitteln Sie keine vertraulichen, personenbezogenen oder sensiblen Daten.",
+        "Speicherort von Unterhaltungen:",
+        "Standardmäßig werden sämtliche Unterhaltungen, Chatverläufe und lokalen Einstellungen ausschließlich auf Ihrem eigenen Endgerät (im Browser-Speicher / IndexedDB) abgelegt. Der Betreiber speichert Ihre Unterhaltungen standardmäßig nicht zentral.",
+        "Opt-in-Synchronisierung (Secret Storage):"
+    ],
+    "5. Externe Anbieter und Werbung": [
+        "5. Externe Anbieter und Werbung",
+        ", Abschnitt 7. Der Chat selbst bleibt werbefrei."
+    ],
+    "6. Haftungsbegrenzung": [
+        "6. Haftungsbegrenzung",
+        "Die Haftung des Betreibers für leichte Fahrlässigkeit ist ausgeschlossen, außer bei Verletzung von Leben, Körper oder Gesundheit sowie nach dem Produkthaftungsgesetz.",
+        "Bei einfacher Fahrlässigkeit ist die Haftung auf den vorhersehbaren, typischerweise eintretenden Schaden begrenzt.",
+        "Die Haftung für verlorene Daten ist auf den Aufwand begrenzt, der für deren Wiederherstellung bei ordnungsgemäßer Datensicherung erforderlich gewesen wäre.",
+        "Soweit gesetzlich zulässig, ist die Gesamthaftung des Betreibers auf 50 EUR pro Fall begrenzt — entsprechend dem kostenlosen, nicht-kommerziellen Charakter des Dienstes."
+    ],
+    "7. Lizenz und Open Source": [
+        "7. Lizenz und Open Source",
+        "Die zugrunde liegende Software ist Open Source und unter der Repository-Lizenz lizenziert (",
+        "). Diese AGB regeln ausschließlich die Nutzung des gehosteten Dienstes, nicht den Quellcode selbst."
+    ],
+    "8. Änderungen und Salvatorische Klausel": [
+        "8. Änderungen und Salvatorische Klausel"
+    ],
+    "9. Anwendbares Recht": [
+        "9. Anwendbares Recht",
+        "Es gilt das Recht der Bundesrepublik Deutschland unter Ausschluss des UN-Kaufrechts (CISG). Zwingende Verbraucherschutzvorschriften Ihres Wohnsitzlandes bleiben unberührt. Gerichtsstand ist, soweit gesetzlich zulässig, der Sitz des Betreibers in Deutschland.",
+        "An open-source project that makes AI models reachable through one free, OpenAI-compatible interface. Not affiliated with OpenAI."
+    ],
+    "Product": [
+        "Product",
+        "Playground",
+        "Search",
+        "Downloads"
+    ],
+    "Developers": [
+        "Developers",
+        "Documentation",
+        "Hosted endpoints",
+        "API reference",
+        "Providers",
+        "Status",
+        "Usage stats"
+    ],
+    "Project": [
+        "Project",
+        "Manifesto",
+        "Members",
+        "Transparency",
+        "GitHub",
+        "Discord",
+        "GPT4Free contributors",
+        "Privacy",
+        "Terms",
+        "Site source"
+    ]
+}

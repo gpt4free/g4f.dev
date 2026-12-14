@@ -1,0 +1,86 @@
+{
+    "_meta": {
+        "page": "transparency",
+        "comment": "UI text snippets of transparency.html grouped by the headline/title of the section they appear in. The group name is sent as translation context alongside each snippet in the challenge worker's batch translation challenges (kind=translations). Groups starting with '_' are metadata."
+    },
+    "Page": [
+        "Transparency and progress · GPT4Free",
+        "Skip to content",
+        "GPT4Free",
+        "Chat",
+        "Docs",
+        "API",
+        "Tools",
+        "Apps",
+        "Community",
+        "Sign in",
+        "Open chat",
+        "Transparency report",
+        "GPT4Free home",
+        "Main",
+        "GPT4Free on GitHub",
+        "Toggle color theme",
+        "Menu"
+    ],
+    "Transparency and progress: a response to recent research.": [
+        "Transparency and progress: a response to recent research.",
+        "Published September 17, 2026",
+        "Regarding research on G4F infrastructure",
+        "At GPT4Free, our mission has always been to democratize access to AI technology. We believe that innovation should not be gated behind paywalls or restricted by corporate silos. Recently, Gen Threat Labs published an insightful analysis of our hosted infrastructure. We view this research as a constructive wake-up call regarding the complexities of running a decentralized AI aggregator."
+    ],
+    "Acknowledging the findings": [
+        "Acknowledging the findings",
+        "The research highlighted several areas where our transparency fell short of the standards our community deserves. Specifically, it pointed to inconsistencies in model identification, the unintended behavior of our logging mechanisms, and the lack of accessible legal documentation. We appreciate the thorough work of the researchers in bringing these issues to light."
+    ],
+    "Our commitment to action": [
+        "Our commitment to action",
+        "Immediate steps we are taking:",
+        "UI transparency.",
+        "We are updating the frontend to explicitly reflect real-time model routing. If a selected model is unavailable and we route to a fallback, the interface now clearly indicates that shift to the user.",
+        "Data privacy.",
+        "We are purging the legacy logging modules identified in the research and rewriting our data handling practices to prioritize minimalism.",
+        "Legal clarity.",
+        "We have restored our",
+        "Privacy Policy",
+        "and",
+        "Terms of Service",
+        ". These documents now clearly define what data is, and is not, retained."
+    ],
+    "Addressing the technical architecture": [
+        "Addressing the technical architecture",
+        "The \"Custom Providers\" list and our use of third-party endpoints are essential to keeping G4F free and accessible. However, we recognize that \"decentralized\" does not mean we are exempt from the responsibility of informing our users. We are working to better audit the endpoints included in our provider lists to ensure that users are aware of the nature of the systems their prompts are routed through."
+    ],
+    "The road ahead": [
+        "The road ahead",
+        "Building an open ecosystem is difficult. There is a constant tension between maintaining uptime for our users and ensuring the privacy and integrity of every request. We are committed to refining our code, being more transparent about our routing, and ensuring that our community remains informed.",
+        "We invite our users and the security community to continue auditing our open-source repositories. We are stronger as a project when we are held to the highest standards of transparency.",
+        "An open-source project that makes AI models reachable through one free, OpenAI-compatible interface. Not affiliated with OpenAI."
+    ],
+    "Product": [
+        "Product",
+        "Playground",
+        "Search",
+        "Downloads"
+    ],
+    "Developers": [
+        "Developers",
+        "Documentation",
+        "Hosted endpoints",
+        "API reference",
+        "Providers",
+        "Status",
+        "Usage stats"
+    ],
+    "Project": [
+        "Project",
+        "Manifesto",
+        "Members",
+        "Transparency",
+        "GitHub",
+        "Discord",
+        "GPT4Free contributors",
+        "Privacy",
+        "Terms",
+        "Site source"
+    ]
+}

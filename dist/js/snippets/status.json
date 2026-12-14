@@ -1,0 +1,30 @@
+{
+    "_meta": {
+        "page": "status",
+        "comment": "UI text snippets of status.html grouped by the headline/title of the section they appear in. The group name is sent as translation context alongside each snippet in the challenge worker's batch translation challenges (kind=translations). Groups starting with '_' are metadata."
+    },
+    "Page": [
+        "G4F - Provider Quota Status",
+        "GPT4Free",
+        "Chat",
+        "Docs",
+        "API",
+        "Tools",
+        "Apps",
+        "Community",
+        "Sign in",
+        "Open chat",
+        "GPT4Free home",
+        "Main",
+        "GPT4Free on GitHub",
+        "Toggle color theme",
+        "Menu"
+    ],
+    "Provider Quota Status": [
+        "Provider Quota Status",
+        "Real-time monitoring of G4F provider usage limits and availability",
+        "Refresh Now",
+        "Last updated: --",
+        "Loading providers and quota data..."
+    ]
+}

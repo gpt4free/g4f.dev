@@ -1,0 +1,16 @@
+{
+    "_meta": {
+        "page": "demo",
+        "comment": "UI text snippets of demo.html grouped by the headline/title of the section they appear in. The group name is sent as translation context alongside each snippet in the challenge worker's batch translation challenges (kind=translations). Groups starting with '_' are metadata."
+    },
+    "Page": [
+        "G4F Demo",
+        "Welcome to the G4F Demo!",
+        "AI assistant is ready to assist you.",
+        "Open Chat",
+        "© 2026 G4F. All Rights Reserved.",
+        "Powered by the G4F framework",
+        "Loading...",
+        "Enter your query..."
+    ]
+}

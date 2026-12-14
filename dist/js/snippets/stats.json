@@ -55,6 +55,7 @@
     ],
     "States": [
         "No data available",
-        "Failed to load statistics:"
+        "Failed to load statistics:",
+        "AI Providers"
     ]
 }
