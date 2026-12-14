@@ -4202,7 +4202,7 @@ form label.toogle {
 .chat-empty-state {
     display: flex;
     justify-content: center;
-    align-items: center;
+    align-items: flex-start;
     flex: 1;
     height: 100%;
     width: 100%;
@@ -4215,7 +4215,7 @@ form label.toogle {
 .empty-state-content {
     text-align: center;
     max-width: 600px;
-    padding: 20px;
+    padding: 12px 20px 20px;
     max-height: 100%;
 }
 

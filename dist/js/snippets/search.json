@@ -1,0 +1,53 @@
+{
+    "_meta": {
+        "page": "search",
+        "comment": "UI text snippets of search.html grouped by the headline/title of the section they appear in. The group name is sent as translation context alongside each snippet in the challenge worker's batch translation challenges (kind=translations). Groups starting with '_' are metadata."
+    },
+    "Page": [
+        "G4F Search — Answers from the live web",
+        "GPT4Free",
+        "Chat",
+        "Docs",
+        "API",
+        "Tools",
+        "Apps",
+        "Community",
+        "Sign in",
+        "Open chat",
+        "G4F Search",
+        "AI tools",
+        "Browser & PA Studio",
+        "Live web intelligence",
+        "GPT4Free home",
+        "Main",
+        "GPT4Free on GitHub",
+        "Toggle color theme",
+        "Menu",
+        "G4F home",
+        "Main navigation",
+        "Browser automation, session snapshots, and PA Provider Studio"
+    ],
+    "Find the signal. Skip the noise.": [
+        "Find the signal.",
+        "Skip the noise.",
+        "Ask a question and get a clear, AI-written answer grounded in live web search, with links to explore the sources yourself.",
+        "Search",
+        "Press",
+        "Enter",
+        "to search · Powered by your connected G4F backend",
+        "Renewable energy",
+        "AI research",
+        "Travel ideas",
+        "Connecting to a G4F backend…",
+        "What would you like to know?",
+        "Search the web",
+        "Example searches"
+    ],
+    "Your search workspace": [
+        "Your search workspace",
+        "Ready when you are",
+        "Your next useful answer is one search away.",
+        "Results are generated from live web sources and include citations when available.",
+        "Search results and summaries depend on the connected backend and its available search providers. Follow the source links to verify details and read the original pages."
+    ]
+}

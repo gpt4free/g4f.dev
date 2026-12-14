@@ -1,0 +1,13 @@
+{
+    "_meta": {
+        "page": "render",
+        "comment": "UI text snippets of render.html grouped by the headline/title of the section they appear in. The group name is sent as translation context alongside each snippet in the challenge worker's batch translation challenges (kind=translations). Groups starting with '_' are metadata."
+    },
+    "Page": [
+        "G4F Render",
+        "Generate",
+        "History",
+        "No history yet",
+        "Enter a prompt to generate content..."
+    ]
+}

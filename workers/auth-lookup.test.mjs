@@ -554,13 +554,16 @@ console.log("PASS: unlinking a shared Discord account keeps the other accounts c
 console.log("PASS: replacing a Discord link moves the account to the new identity");
 
 // Pollinations accounts backed by Google (no GitHub login) use provider
-// "google" with the email as username; GitHub-backed ones stay "github".
+// "google" with the email as username minus @gmail.com/@googlemail.com;
+// other Google domains keep the full address. GitHub-backed stay "github".
 {
   const avatar = "https://lh3.googleusercontent.com/a/example=s96-c";
   assert.deepEqual(__test.pollinationsIdentity({ githubUsername: null, email: "Someone@Example.org", picture: avatar }),
     { provider: "google", username: "someone@example.org" });
   assert.deepEqual(__test.pollinationsIdentity({ githubUsername: null, email: "someone@gmail.com", picture: null }),
-    { provider: "google", username: "someone@gmail.com" });
+    { provider: "google", username: "someone" });
+  assert.deepEqual(__test.pollinationsIdentity({ githubUsername: null, email: "Someone@Googlemail.com", picture: null }),
+    { provider: "google", username: "someone" });
   assert.deepEqual(__test.pollinationsIdentity({ githubUsername: "octocat", email: "someone@gmail.com", picture: avatar }),
     { provider: "github", username: "octocat" });
   assert.equal(__test.pollinationsIdentity({ githubUsername: null, email: "someone@example.org", picture: "https://example.org/a.png" }), null);
@@ -571,16 +574,32 @@ console.log("PASS: replacing a Discord link moves the account to the new identit
     provider: "github", username: "pollinations-sub-1", email: "someone@gmail.com",
     pollinations: { sub: "pollinations-sub-1" }
   });
-  await __test.migratePollinationsGoogleLookup(env, "pollinations-sub-1", "someone@gmail.com");
+  await __test.migratePollinationsGoogleLookup(env, "pollinations-sub-1", "someone", "someone@gmail.com");
   const migrated = await __test.createOrUpdateUser(env, {
-    provider: "google", username: "someone@gmail.com", email: "someone@gmail.com",
+    provider: "google", username: "someone", email: "someone@gmail.com",
     pollinations: { sub: "pollinations-sub-1" }
   });
   assert.equal(migrated.id, legacy.id);
   assert.equal(migrated.provider, "google");
-  assert.equal(migrated.username, "someone@gmail.com");
-  assert.equal(await env.MEMBERS_KV.get("user_lookup:google:someone@gmail.com"), legacy.id);
+  assert.equal(migrated.username, "someone");
+  assert.equal(await env.MEMBERS_KV.get("user_lookup:google:someone"), legacy.id);
   assert.equal(await env.MEMBERS_KV.get("user_lookup_id:google:pollinations-sub-1"), legacy.id);
   assert.equal(await env.MEMBERS_KV.get("user_lookup:github:pollinations-sub-1"), null);
+}
+{
+  // Account stored with the full Gmail address as username (before the
+  // suffix was stripped) resolves via the legacy lookup and is renamed.
+  const env = makeEnv();
+  const legacy = await __test.createOrUpdateUser(env, {
+    provider: "google", username: "legacy.user@gmail.com", email: "legacy.user@gmail.com"
+  });
+  await __test.migratePollinationsGoogleLookup(env, null, "legacy.user", "legacy.user@gmail.com");
+  const migrated = await __test.createOrUpdateUser(env, {
+    provider: "google", username: "legacy.user", email: "legacy.user@gmail.com"
+  });
+  assert.equal(migrated.id, legacy.id, "legacy google:<email> account must not duplicate");
+  assert.equal(migrated.username, "legacy.user");
+  assert.equal(await env.MEMBERS_KV.get("user_lookup:google:legacy.user"), legacy.id);
+  assert.equal(await env.MEMBERS_KV.get("user_lookup:google:legacy.user@gmail.com"), null);
 }
 console.log("PASS: Pollinations Google accounts use provider google and keep their account");

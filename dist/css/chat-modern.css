@@ -625,7 +625,7 @@ label[for="micro"] { top: auto; left: 78px; bottom: 10px; }
 /* ---------------------------------------------------------------------
    8. Empty state
    --------------------------------------------------------------------- */
-.chat-empty-state { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 24px 24px 200px; pointer-events: none; }
+.chat-empty-state { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-start; justify-content: center; padding: 16px 24px 200px; pointer-events: none; }
 .chat-empty-state.hidden { display: none; }
 .empty-state-content { pointer-events: auto; width: 100%; max-width: 640px; text-align: left; }
 .empty-state-icon { margin: 0 0 22px; animation: none; }
@@ -779,7 +779,7 @@ form .field input[type="text"], form .field input[type="url"], form .field input
     .code { left: 102px; }
     .chat-footer .send-buttons { right: 8px; bottom: 8px; }
     .scroll-bottom-btn { bottom: 196px; }
-    .chat-empty-state { padding: 56px 16px 220px; align-items: flex-start; }
+    .chat-empty-state { padding: 12px 16px 220px; align-items: flex-start; }
     .empty-state-suggestions { grid-template-columns: minmax(0, 1fr); }
     .chat-top-panel { padding: 6px 10px; }
     #chatPrompt { padding-left: 40px; }

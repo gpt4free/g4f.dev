@@ -1483,6 +1483,15 @@ function ensureDefaultMCPServer() {
 }
 
 /**
+ * True on g4f's own hosts (g4f.dev / *.g4f.space, see isG4fHost in
+ * framework.js), where the default MCP server is the shared service and
+ * must not be migrated to a detected local backend.
+ */
+function isMcpG4fHost() {
+    return typeof isG4fHost !== 'undefined' && isG4fHost;
+}
+
+/**
  * framework.connectToBackend() runs asynchronously while this addon loads, so
  * framework.backendUrl can still be empty when the default MCP server is
  * created. Once detection has finished, move the auto-created server to the
@@ -2269,6 +2278,9 @@ function handleCloudSyncCallback() {
                 if (user.huggingface?.access_token) {
                     if (!isTokenExpired(user.huggingface.expires)) {
                         appStorage.setItem("HuggingFace-api_key", user.huggingface.access_token);
+                        // After login with HuggingFace, select/show it.
+                        appStorage.setItem("provider", "HuggingFace");
+                        window.dispatchEvent(new CustomEvent("g4f-provider-login", { detail: { provider: "HuggingFace" } }));
                         if (user.huggingface.expires) {
                             appStorage.setItem("HuggingFace-expires", user.huggingface.expires);
                         } else {

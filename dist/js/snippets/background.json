@@ -1,0 +1,10 @@
+{
+    "_meta": {
+        "page": "background",
+        "comment": "UI text snippets of background.html grouped by the headline/title of the section they appear in. The group name is sent as translation context alongside each snippet in the challenge worker's batch translation challenges (kind=translations). Groups starting with '_' are metadata."
+    },
+    "Page": [
+        "Image Feed",
+        "Video Feed"
+    ]
+}

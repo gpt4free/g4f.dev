@@ -1433,10 +1433,13 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
         }
         @media (max-width: 640px) {
             #g4f-cake-panel { right: 10px; bottom: auto; top: 60px; }
-            /* On phones the collapsed pill shrinks to a status dot. */
-            #g4f-cake-panel.minimized .g4f-cake-title,
+            /* On phones the collapsed pill keeps its label and a full-size
+               tap target (>= 44px) instead of shrinking to a status dot
+               that is almost impossible to hit. */
             #g4f-cake-panel.minimized .g4f-cake-toggle { display: none; }
-            #g4f-cake-panel.minimized .g4f-cake-card { padding: 8px 10px; }
+            #g4f-cake-panel.minimized .g4f-cake-card { padding: 4px 8px 4px 4px; }
+            #g4f-cake-panel .g4f-cake-expand { min-height: 44px; padding: 10px 12px; }
+            #g4f-cake-panel .g4f-cake-toggle { min-height: 36px; }
         }
         #g4f-cake-panel .g4f-cake-card {
             width: 232px; padding: 10px 12px 12px;
@@ -1449,24 +1452,30 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
         }
         #g4f-cake-panel.g4f-cake-dragging .g4f-cake-card { opacity: 0.92; }
         #g4f-cake-panel .g4f-cake-head {
-            display: flex; align-items: center; gap: 8px;
+            display: flex; align-items: center; gap: 8px; min-height: 36px;
             margin-bottom: 10px; cursor: grab; touch-action: none;
             -webkit-user-select: none; user-select: none;
         }
         #g4f-cake-panel.g4f-cake-dragging .g4f-cake-head { cursor: grabbing; }
         #g4f-cake-panel .g4f-cake-expand {
-            display: inline-flex; align-items: center; gap: 7px; flex: 1; min-width: 0;
-            padding: 0; border: 0; background: none; color: #a1a1aa; cursor: pointer;
-            font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: 0.05em; text-transform: uppercase;
+            display: inline-flex; align-items: center; gap: 8px; flex: 1; min-width: 0;
+            /* Generous hit area: this button is the opener for the whole
+               widget, and also its drag handle (click vs. drag is decided
+               by movement, see onPanelPointerDown). */
+            min-height: 36px; padding: 8px 10px; margin: -4px 0 -4px -6px;
+            border: 0; border-radius: 999px; background: none; color: #a1a1aa; cursor: grab;
+            touch-action: none;
+            font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1; letter-spacing: 0.05em; text-transform: uppercase;
         }
+        #g4f-cake-panel.g4f-cake-dragging .g4f-cake-expand { cursor: grabbing; }
         #g4f-cake-panel .g4f-cake-expand:hover { color: #f4f4f5; }
-        #g4f-cake-panel .g4f-cake-dot { width: 6px; height: 6px; border-radius: 50%; background: #52525b; flex: none; }
+        #g4f-cake-panel .g4f-cake-dot { width: 8px; height: 8px; border-radius: 50%; background: #52525b; flex: none; }
         #g4f-cake-panel.running .g4f-cake-dot { background: #3fcf8e; box-shadow: 0 0 0 3px rgba(63, 207, 142, 0.18); }
-        #g4f-cake-panel .g4f-cake-chevron { width: 10px; height: 10px; flex: none; transition: transform 0.15s; transform: rotate(180deg); }
+        #g4f-cake-panel .g4f-cake-chevron { width: 14px; height: 14px; flex: none; transition: transform 0.15s; transform: rotate(180deg); }
         #g4f-cake-panel.minimized .g4f-cake-chevron { transform: none; }
         #g4f-cake-panel .g4f-cake-toggle {
-            border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px; padding: 3px 10px;
-            font-family: inherit; font-size: 10.5px; font-weight: 600; line-height: 1.2; cursor: pointer; letter-spacing: 0.04em;
+            border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px; padding: 6px 12px; min-height: 32px;
+            font-family: inherit; font-size: 11.5px; font-weight: 600; line-height: 1.2; cursor: pointer; letter-spacing: 0.04em;
             background: transparent; transition: background 0.15s, color 0.15s, border-color 0.15s;
         }
         #g4f-cake-panel .g4f-cake-toggle.on { color: #3fcf8e; border-color: rgba(63, 207, 142, 0.35); }
@@ -1493,7 +1502,7 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
         }
         #g4f-cake-panel .g4f-cake-limit[hidden] { display: none; }
         #g4f-cake-panel .g4f-cake-limit-icon { flex: 0 0 auto; }
-        #g4f-cake-panel.minimized .g4f-cake-card { width: auto; padding: 6px 6px 6px 12px; border-radius: 999px; }
+        #g4f-cake-panel.minimized .g4f-cake-card { width: auto; padding: 4px 6px 4px 8px; border-radius: 999px; }
         #g4f-cake-panel.minimized .g4f-cake-head { margin-bottom: 0; }
         #g4f-cake-panel.minimized .g4f-cake-row,
         #g4f-cake-panel.minimized .g4f-cake-status,
@@ -1578,6 +1587,9 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
 
         toggle.addEventListener("click", () => setEnabled(!settings.enabled));
         panelEl.querySelector(".g4f-cake-expand").addEventListener("click", () => {
+            // A drag that started on this button ends with a click event;
+            // that click must not toggle the panel open/closed.
+            if (Date.now() < (panelEl._cakeSuppressClickUntil || 0)) return;
             settings.collapsed = !settings.collapsed;
             saveSettings();
             syncControlPanel();
@@ -1654,40 +1666,57 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
         saveSettings();
     }
 
+    // Movement (px) before a press on the header counts as a drag rather
+    // than a click on the expand button.
+    const DRAG_THRESHOLD_PX = 6;
+
     function onPanelPointerDown(e) {
         // Left button / any touch; ignore the ON/OFF toggle and inputs.
+        // The expand button is NOT excluded: it fills most of the header,
+        // so excluding it left almost nothing to grab. Click vs. drag is
+        // decided by movement in onPanelPointerMove instead.
         if (typeof e.button === "number" && e.button !== 0) return;
         if (e.target.closest(".g4f-cake-toggle")) return;
-        if (e.target.closest("input, select, textarea, a, button")) return;
+        if (e.target.closest("input, select, textarea, a")) return;
         const rect = panelEl.getBoundingClientRect();
-        applyPanelPosition(rect.left, rect.top);
         dragState = {
             pointerId: e.pointerId,
             startX: e.clientX,
             startY: e.clientY,
             left: rect.left,
             top: rect.top,
+            moved: false,
         };
-        panelEl.classList.add("g4f-cake-dragging");
-        try { panelEl.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-        e.preventDefault();
+        // No preventDefault / pointer capture yet: a plain tap must still
+        // produce a normal click on the expand button.
     }
 
     function onPanelPointerMove(e) {
         if (!dragState || e.pointerId !== dragState.pointerId) return;
-        const pos = clampPanelPos(
-            dragState.left + (e.clientX - dragState.startX),
-            dragState.top + (e.clientY - dragState.startY)
-        );
+        const dx = e.clientX - dragState.startX;
+        const dy = e.clientY - dragState.startY;
+        if (!dragState.moved) {
+            if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+            dragState.moved = true;
+            applyPanelPosition(dragState.left, dragState.top);
+            panelEl.classList.add("g4f-cake-dragging");
+            try { panelEl.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+        }
+        const pos = clampPanelPos(dragState.left + dx, dragState.top + dy);
         applyPanelPosition(pos.x, pos.y);
         e.preventDefault();
     }
 
     function onPanelPointerUp(e) {
         if (!dragState || e.pointerId !== dragState.pointerId) return;
+        const moved = dragState.moved;
+        dragState = null;
+        if (!moved) return; // plain tap: let the click open/close the panel
         panelEl.classList.remove("g4f-cake-dragging");
         try { panelEl.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-        dragState = null;
+        // Swallow the click that follows this drag so dropping the widget
+        // does not also toggle it.
+        panelEl._cakeSuppressClickUntil = Date.now() + 350;
         savePanelPos();
     }
 

@@ -197,45 +197,15 @@ async function on_api() {
             update_systemPrompt_icon(event.target.checked);
         }) : null;
     }
-    const darkMode = document.getElementById("darkMode");
-    if (darkMode) {
-        darkMode.addEventListener('change', async (event) => {
-            if (event.target.checked) {
-                document.body.classList.remove("white");
-            } else {
-                document.body.classList.add("white");
-            }
-        });
-    }
-    const liquid = document.getElementById("liquid");
-    if (liquid) {
-        liquid.addEventListener('change', async (event) => {
-            if (event.target.checked) {
-                document.body.classList.add("liquid");
-            } else {
-                document.body.classList.remove("liquid");
-            }
-        });
-    }
-    const modernUI = document.getElementById("modernUI");
-    if (modernUI) {
-        modernUI.addEventListener('change', async (event) => {
-            const link = document.querySelector('link[href*="chat-modern.css"]');
-            if (link) {
-                link.disabled = !event.target.checked;
-            }
-        });
-    }
-    const disableAnimations = document.getElementById("disableAnimations");
-    if (disableAnimations) {
-        disableAnimations.addEventListener('change', async (event) => {
-            if (event.target.checked) {
-                document.body.classList.add("no-animations");
-            } else {
-                document.body.classList.remove("no-animations");
-            }
-        });
-    }
+    // Theme settings (dark mode, liquid, modern design, animations) are
+    // edited in the Theme Manager; apply the stored values here so they
+    // also take effect when the theme-manager addon is disabled. Storage
+    // keys are unchanged from the old Appearance settings tab.
+    document.body.classList.toggle("white", appStorage.getItem("darkMode") == "false");
+    document.body.classList.toggle("liquid", appStorage.getItem("liquid") == "true");
+    document.body.classList.toggle("no-animations", appStorage.getItem("disableAnimations") == "true");
+    const modernLink = document.querySelector('link[href*="chat-modern.css"]');
+    if (modernLink) modernLink.disabled = appStorage.getItem("modernUI") == "false";
 
     document.getElementById('recognition-language').placeholder = await get_recognition_language();
 }

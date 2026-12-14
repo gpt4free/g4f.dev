@@ -118,7 +118,7 @@ async function load_providers(providers, provider_options, providersListContaine
                 option.dataset.coreToggle = "true";
                 let api_key = appStorage.getItem(`${name}-api_key`);
                 option.innerHTML = `
-                    <span class="label">${framework.translate("Enable")} ${provider.label}</span>
+                    <span class="label provider-name" title="${framework.escape(framework.translate("Enable") + " " + provider.label)}">${framework.translate("Enable")} ${framework.escape(provider.label)}</span>
                     <input id="Provider${name}" type="checkbox" name="Provider${name}" value="${name}" class="provider" ${(provider.active_by_default || api_key) ? 'checked="checked"' : ''}/>
                     <label for="Provider${name}" class="toogle" title="Remove provider from dropdown"></label>
                 `;
@@ -134,7 +134,7 @@ async function load_providers(providers, provider_options, providersListContaine
         liveProvidersToggle.dataset.coreToggle = "true";
         const liveEnabled = appStorage.getItem("enableLiveProviders") !== "false";
         liveProvidersToggle.innerHTML = `
-            <span class="label">Enable Live Providers</span>
+            <span class="label provider-name" title="Enable Live Providers">Enable Live Providers</span>
             <input id="enableLiveProviders" type="checkbox" name="enableLiveProviders" value="live" class="provider-toggle" ${liveEnabled ? 'checked="checked"' : ''}/>
             <label for="enableLiveProviders" class="toogle" title="Enable or disable all live providers in dropdown"></label>
         `;
@@ -153,7 +153,7 @@ async function load_providers(providers, provider_options, providersListContaine
         customProvidersToggle.dataset.coreToggle = "true";
         const customEnabled = appStorage.getItem("enableCustomProviders") !== "false";
         customProvidersToggle.innerHTML = `
-            <span class="label">Enable Custom Providers</span>
+            <span class="label provider-name" title="Enable Custom Providers">Enable Custom Providers</span>
             <input id="enableCustomProviders" type="checkbox" name="enableCustomProviders" value="custom" class="provider-toggle" ${customEnabled ? 'checked="checked"' : ''}/>
             <label for="enableCustomProviders" class="toogle" title="Enable or disable custom providers in dropdown"></label>
         `;
@@ -212,24 +212,28 @@ function load_provider_login_urls(providersListContainer, providers = []) {
         const login_provider = provider.name.replace("AI", "").replace("Api", "").toLowerCase();
         let oauthButton = "";
 
-        // Add OAuth button for providers that support it (server-side endpoint)
-        if (provider.login) {
+        // Login button for providers with a backend login flow (CDP
+        // browser login: Gemini/Google, ChatGPT Account, GLM, Ollama,
+        // Arena, GitHub Copilot, …). The named set is a fallback for
+        // provider lists cached before the backend advertised `login`.
+        const BACKEND_LOGIN_PROVIDERS = ["Gemini", "OpenaiAccount", "GLM", "Ollama", "Arena"];
+        if (provider.login || BACKEND_LOGIN_PROVIDERS.includes(provider.name)) {
             oauthButton = `<button class="oauth-btn" data-provider="${provider.name}" data-login-url="/backend-api/v2/oauth/${provider.name}" title="${framework.translate("Login to")} ${framework.escape(label)}">${framework.translate('Login')}</button>`;
         }
 
         const apiKeyLink = ["Pollinations", "HuggingFace", "Airforce"].includes(provider.name)
-            ? `<a href="/members.html?provider=${login_provider}&redirect=${encodeURIComponent(window.location.href.split("#")[0])}" data-members-login title="${framework.translate("Login to")} ${framework.escape(label)}">${framework.translate('Login')}</a>`
-            : (provider.login_url ? `<a href="${framework.escape(provider.login_url)}" target="_blank" title="${framework.translate("Login to")} ${framework.escape(label)}">${framework.translate('Get API key')}</a>` : "");
+            ? `<a class="get-api-key-link" href="/members.html?provider=${login_provider}&redirect=${encodeURIComponent(window.location.href.split("#")[0])}" data-members-login title="${framework.translate("Login to")} ${framework.escape(label)}">${framework.translate('Login')}</a>`
+            : (provider.login_url ? `<a class="get-api-key-link" href="${framework.escape(provider.login_url)}" target="_blank" title="${framework.translate("Login to")} ${framework.escape(label)}">${framework.translate('Get API key')}</a>` : "");
         const inputId = `${provider.name}-api_key`;
         const storageKey = provider.name == "Puter" ? "puter.auth.token" : inputId;
         providerBox.innerHTML = `
             <label for="${inputId}" class="label" title="">${framework.escape(label)}:</label>
-        ` + (oauthButton || (apiKeyLink ? `
+        ` + (apiKeyLink || oauthButton ? `
             <input type="text" id="${inputId}" name="${provider.name}[api_key]" class="${childs}" placeholder="api_key" autocomplete="off" data-storage-key="${storageKey}"/>
-        ` + apiKeyLink : ""));
+        ` : "") + oauthButton + apiKeyLink;
 
-        // Direct OAuth sign-in to the provider (provider-oauth.js): the
-        // issued token lands in this provider's api_key field.
+        // Direct OAuth sign-in to the provider (provider-oauth.js, e.g.
+        // Kilo, HuggingFace): the issued token lands in the api_key field.
         if (!oauthButton && apiKeyLink) addProviderSignIn(providerBox, provider.name, label, inputId);
 
         if (provider.name == "Puter") {
@@ -288,6 +292,7 @@ function load_provider_login_urls(providersListContainer, providers = []) {
                             if (pollResult.status === "success") {
                                 showToast("OAuth authentication successful!", "success");
                                 await load_providers(providers, {}, providersListContainer, null);
+                                selectProviderAfterLogin(provider);
                                 break;
                             }
                             if (pollResult.status !== "pending") {
@@ -303,6 +308,7 @@ function load_provider_login_urls(providersListContainer, providers = []) {
                     } else if (result.status === "success") {
                         showToast("OAuth authentication successful!", "success");
                         await load_providers(providers, {}, providersListContainer, null);
+                        selectProviderAfterLogin(provider);
                     } else {
                         showToast(`OAuth failed: ${result.error?.message || result.message || "Unknown error"}`, "error");
                     }
@@ -351,6 +357,10 @@ const oauthToast = (...args) => (typeof window.showToast === "function" ? window
     const style = document.createElement("style");
     style.id = "g4f-oauth-css";
     style.textContent = `
+.provider-login-box .get-api-key-link { display: block; margin-top: 6px; }
+.provider-item .provider-name { flex: 1 1 auto; min-width: 0; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.provider-item .toogle { flex: 0 0 auto; }
+.provider-login-box .oauth-btn { margin-top: 6px; }
 .g4f-oauth-signin { margin-left: 6px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--blur-border, rgba(255,255,255,.15)); background: var(--colour-1, transparent); color: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .g4f-oauth-signin:hover { border-color: var(--accent, #8b5cf6); }
 .g4f-oauth-signin:disabled { opacity: .6; cursor: progress; }
@@ -364,13 +374,18 @@ function addProviderSignIn(providerBox, providerName, label, inputId) {
     if (!PO || !PO.hintForName(providerName)) return;
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "g4f-oauth-signin hidden";
-    button.textContent = framework.translate("Sign in");
+    button.className = "g4f-oauth-signin";
+    button.textContent = framework.translate("Login");
     button.title = `${framework.translate("Sign in to")} ${label}`;
     providerBox.appendChild(button);
     PO.discover(providerName).then((info) => {
-        if (!PO.canSignIn(info)) return;
-        button.classList.remove("hidden");
+        if (!PO.canSignIn(info)) {
+            // No usable OAuth from this origin: keep the button visible
+            // but disabled, the Get-API-key/members link stays usable.
+            button.disabled = true;
+            button.title = framework.translate("Login is not available here");
+            return;
+        }
         // Direct sign-in replaces the members-page login link.
         providerBox.querySelector("a[data-members-login]")?.classList.add("hidden");
     });
@@ -426,10 +441,43 @@ function setupCustomProviderSignIn() {
     update();
 }
 
+// Select (and show) a provider after a successful login: enable its
+// toggle if needed, persist the selection and fire the change event the
+// model loader listens to. The option may not exist yet when a login
+// redirect returns, so poll briefly for it.
+function selectProviderAfterLogin(providerName) {
+    if (!providerName) return;
+    appStorage.setItem("provider", providerName);
+    let attempts = 0;
+    const timer = setInterval(() => {
+        attempts += 1;
+        const option = providerSelect?.querySelector(`option[value="${providerName}"]`);
+        if (!option && attempts < 50) return;
+        clearInterval(timer);
+        if (!option) return;
+        const toggle = document.getElementById(`Provider${providerName}`);
+        if (toggle && !toggle.checked) {
+            toggle.checked = true;
+            toggle.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        option.removeAttribute("disabled");
+        providerSelect.value = providerName;
+        providerSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    }, 200);
+}
+window.selectProviderAfterLogin = selectProviderAfterLogin;
+window.addEventListener("g4f-provider-login", (event) => {
+    selectProviderAfterLogin(event.detail?.provider);
+});
+
 // Report the result of a sign-in redirect that completed on this page load.
 if (window.G4FProviderOAuth) {
     window.G4FProviderOAuth.callback.then((result) => {
-        if (result) oauthToast(`${framework.translate("Signed in with")} ${result.name}`, "success");
+        if (result) {
+            oauthToast(`${framework.translate("Signed in with")} ${result.name}`, "success");
+            // After login (e.g. HuggingFace) select/show that provider.
+            selectProviderAfterLogin(result.context?.provider);
+        }
     }, (e) => oauthToast(`${framework.translate("Sign-in failed")}: ${e.message || e}`, "error"));
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setupCustomProviderSignIn, { once: true });

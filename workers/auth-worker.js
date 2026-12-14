@@ -1796,36 +1796,49 @@ var USER_TIER_LIMITS = {
    * Pollinations accounts sign in with GitHub or Google. A Google account has
    * no GitHub login (preferred_username / githubUsername is empty) and a
    * googleusercontent.com avatar or a Gmail address: it is stored with
-   * provider "google" and the email address as username.
+   * provider "google" and the email address as username, minus a
+   * @gmail.com/@googlemail.com suffix (the local part is the username;
+   * other Google domains keep the full address to avoid collisions).
    * Returns { provider, username } or null when no identity can be derived.
    */
   function isGoogleAvatar(url) {
       try { return /(^|\.)googleusercontent\.com$/i.test(new URL(url).hostname); } catch { return false; }
   }
+  function googleUsername(mail) {
+      return mail.replace(/@(gmail|googlemail)\.com$/, "");
+  }
   function pollinationsIdentity({ githubUsername, email, picture }) {
       if (githubUsername) return { provider: "github", username: githubUsername };
       const mail = typeof email === "string" ? email.trim().toLowerCase() : "";
       if (mail && (isGoogleAvatar(picture) || /@(gmail|googlemail)\.com$/.test(mail))) {
-          return { provider: "google", username: mail };
+          return { provider: "google", username: googleUsername(mail) };
       }
       return null;
   }
 
   /**
-   * Accounts created before Google detection were stored as
-   * github:<pollinations sub>. Point the new google:<email> lookup at that
-   * account (and drop the old alias) so the login updates it instead of
-   * creating a duplicate.
+   * Point the google:<username> lookup at an existing account so the login
+   * updates it instead of creating a duplicate. Legacy keys, in order:
+   * google:<full email> (before the @gmail.com suffix was stripped from
+   * usernames) and github:<pollinations sub> (before Google detection).
+   * The legacy alias is dropped; createOrUpdateUser then rewrites the
+   * stored username and lookup indexes to the stripped form.
    */
-  async function migratePollinationsGoogleLookup(env, sub, email) {
-      if (!sub || !email) return;
-      const newKey = `user_lookup:google:${email}`;
+  async function migratePollinationsGoogleLookup(env, sub, username, email) {
+      if (!username) return;
+      const newKey = `user_lookup:google:${username}`;
       if (await env.MEMBERS_KV.get(newKey)) return;
-      const oldKey = `user_lookup:github:${sub}`;
-      const userId = await env.MEMBERS_KV.get(oldKey);
-      if (!userId) return;
-      await env.MEMBERS_KV.put(newKey, userId);
-      await env.MEMBERS_KV.delete(oldKey);
+      const legacyKeys = [];
+      const mail = typeof email === "string" ? email.trim().toLowerCase() : "";
+      if (mail && mail !== username) legacyKeys.push(`user_lookup:google:${mail}`);
+      if (sub) legacyKeys.push(`user_lookup:github:${sub}`);
+      for (const oldKey of legacyKeys) {
+          const userId = await env.MEMBERS_KV.get(oldKey);
+          if (!userId) continue;
+          await env.MEMBERS_KV.put(newKey, userId);
+          await env.MEMBERS_KV.delete(oldKey);
+          return;
+      }
   }
 
   /**
@@ -1900,6 +1913,10 @@ var USER_TIER_LIMITS = {
       const identity = pollinationsIdentity({ githubUsername: profile.githubUsername, email: profile.email, picture: profile.image });
       if (!identity) {
           return jsonResponse({ error: "Pollinations profile missing GitHub or Google identity" }, 502, getCorsHeaders(request));
+      }
+
+      if (identity.provider === "google") {
+          await migratePollinationsGoogleLookup(env, profile.sub, identity.username, profile.email);
       }
 
       // Create or update the user, linked to the GitHub / Google identity
@@ -2035,7 +2052,7 @@ var USER_TIER_LIMITS = {
       // name, email, picture
       let identity = pollinationsIdentity({ githubUsername: pollinationsUser.preferred_username, email: pollinationsUser.email, picture: pollinationsUser.picture });
       if (identity && identity.provider === "google") {
-          await migratePollinationsGoogleLookup(env, pollinationsUser.sub, identity.username);
+          await migratePollinationsGoogleLookup(env, pollinationsUser.sub, identity.username, pollinationsUser.email);
       }
       if (!identity && pollinationsUser.sub) {
           identity = { provider: "github", username: pollinationsUser.sub }; // previous behaviour

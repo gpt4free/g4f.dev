@@ -1,0 +1,76 @@
+{
+    "_meta": {
+        "page": "instant-website-creator",
+        "comment": "UI text snippets of instant-website-creator.html grouped by the headline/title of the section they appear in. The group name is sent as translation context alongside each snippet in the challenge worker's batch translation challenges (kind=translations). Groups starting with '_' are metadata."
+    },
+    "Page": [
+        "Instant Website Creator - Build Websites with AI in Seconds",
+        "Opening AI Website Builder...",
+        "Opening g4f.dev with your prompt...",
+        "InstantSite AI",
+        "How it Works",
+        "Features",
+        "Free Forever",
+        "Powered by GPT4Free with MCP Tools"
+    ],
+    "Build Any Website in Seconds with AI": [
+        "Build Any Website",
+        "in Seconds with AI",
+        "Describe your dream website, and our AI will create it instantly. No coding and no sign-up: the chat builds the files for you.",
+        "Important: Enable MCP Tools in Settings",
+        "MCP Tools",
+        "to generate files and create websites instantly.",
+        "Create Website",
+        "Try these examples:",
+        "Coffee Shop",
+        "Portfolio",
+        "Sneaker Store",
+        "Dashboard",
+        "Wedding Site",
+        "Restaurant",
+        "Lines of Code Needed",
+        "Describe your website... (e.g., 'Create a modern portfolio website for a photographer with gallery, about section, and contact form')"
+    ],
+    "30s": [
+        "30s",
+        "Average Build Time",
+        "Possibilities"
+    ],
+    "Why InstantSite AI?": [
+        "Why InstantSite AI?",
+        "The fastest way to go from idea to live website"
+    ],
+    "Instant Generation": [
+        "Instant Generation",
+        "Describe what you want, and AI builds it in real-time. No waiting, no complex setup."
+    ],
+    "Beautiful Design": [
+        "Beautiful Design",
+        "AI creates modern, responsive designs that look professional on any device."
+    ],
+    "MCP Tools Enabled": [
+        "MCP Tools Enabled",
+        "Advanced tools allow AI to generate actual files, code, and deployable websites."
+    ],
+    "Completely Free": [
+        "Completely Free",
+        "Powered by GPT4Free (g4f.dev). No credit card, no subscription, no limits."
+    ],
+    "Mobile Ready": [
+        "Mobile Ready",
+        "Every generated website is automatically responsive and works perfectly on phones."
+    ],
+    "One-Click Deploy": [
+        "One-Click Deploy",
+        "Get shareable links instantly. Show your creation to the world immediately."
+    ],
+    "Ready to Build Something Amazing?": [
+        "Ready to Build Something Amazing?",
+        "Join thousands of creators building websites with AI. No signup required.",
+        "Start Creating Now",
+        "Powered by",
+        "GPT4Free",
+        "• Built with for the community",
+        "Don't forget to enable MCP Tools in settings!"
+    ]
+}
