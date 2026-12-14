@@ -218,16 +218,20 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 0; }
   .menu-btn { display: inline-grid; }
   .site-header .nav {
     position: fixed; inset: var(--header-h) 0 auto 0;
+    max-height: calc(100vh - var(--header-h));
+    max-height: calc(100dvh - var(--header-h));
+    overflow-y: auto;
     flex-direction: column; align-items: stretch; gap: 0;
     padding: 8px var(--gutter) 20px;
     background: var(--bg); border-bottom: 1px solid var(--line);
     box-shadow: var(--shadow-lg);
     visibility: hidden; opacity: 0; transform: translateY(-6px);
-    transition: opacity 0.18s var(--ease), transform 0.18s var(--ease), visibility 0s 0.18s;
+    /* Closed links must leave the tab order immediately. */
+    transition: opacity 0.18s var(--ease), transform 0.18s var(--ease);
   }
   .site-header .nav a { padding: 12px 4px; font-size: 16px; border-radius: 0; border-bottom: 1px solid var(--line); }
   .site-header .nav a:hover { background: none; }
-  .site-header.nav-open .nav { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
+  .site-header.nav-open .nav { visibility: visible; opacity: 1; transform: none; }
   .header-actions .btn { display: none; }
 }
 

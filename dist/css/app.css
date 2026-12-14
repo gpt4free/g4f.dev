@@ -167,9 +167,18 @@ html body .skip-link { position: absolute; left: 12px; top: -48px; z-index: 1001
 html body .skip-link:focus { top: 12px; }
 @media (max-width: 860px) {
   html body .site-header .menu-btn { display: inline-grid; }
-  html body .site-header .nav { position: fixed; top: 60px; left: 0; right: 0; flex-direction: column; align-items: stretch; gap: 0; padding: 8px 20px 20px; background: var(--g-bg); border-bottom: 1px solid var(--g-line); visibility: hidden; opacity: 0; transition: opacity .18s, visibility 0s .18s; }
+  html body .site-header .nav {
+    position: fixed; top: 60px; left: 0; right: 0;
+    box-sizing: border-box;
+    max-height: calc(100vh - 60px);
+    max-height: calc(100dvh - 60px);
+    overflow-y: auto;
+    flex-direction: column; align-items: stretch; gap: 0; padding: 8px 20px 20px;
+    background: var(--g-bg); border-bottom: 1px solid var(--g-line);
+    visibility: hidden; opacity: 0; transition: opacity .18s;
+  }
   html body .site-header .nav a { padding: 12px 4px; font-size: 16px; border-radius: 0; border-bottom: 1px solid var(--g-line); }
-  html body .site-header.nav-open .nav { visibility: visible; opacity: 1; transition-delay: 0s; }
+  html body .site-header.nav-open .nav { visibility: visible; opacity: 1; }
   html body .site-header .header-actions .btn { display: none; }
 }
 
