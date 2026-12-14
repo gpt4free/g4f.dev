@@ -1729,7 +1729,8 @@ async function getMembersKv(env, key) {
 
 async function putMembersKv(env, key, value, options) {
   getMembersKvStats(key).kv_writes += 1;
-  kvMemoryCache.set(key, { time: Date.now(), value });
+  // own writes are current here even right after a server change
+  kvMemoryCache.set(key, { time: Date.now(), value, written: true });
   return env.MEMBERS_KV.put(key, value, options);
 }
 
@@ -1739,10 +1740,53 @@ async function deleteMembersKv(env, key) {
   return env.MEMBERS_KV.delete(key);
 }
 
+// Server records (and the user records holding them) are memoized per
+// isolate for KV_CACHE_TTL, so a server create/update/delete only reached
+// the isolate that handled it: other isolates kept routing with the old
+// api_keys for up to 10 minutes. Server changes stamp SERVERS_REV_KEY;
+// isolates re-read it every SERVERS_REV_CHECK_MS and drop memos (and
+// cached server:* copies) older than the stamp plus KV's propagation delay.
+var SERVERS_REV_KEY = "servers_rev";
+var SERVERS_REV_CHECK_MS = 3e4;
+var KV_PROPAGATION_MS = 6e4;
+var serversRevMemo = { time: 0, value: 0 };
+var SERVER_CACHE_KEY = /^(?:user:|server:|public_servers_index$)/;
+
+async function getServersRev(env) {
+  const now = Date.now();
+  if (now - serversRevMemo.time < SERVERS_REV_CHECK_MS) return serversRevMemo.value;
+  let value = serversRevMemo.value;
+  try {
+    value = Number(await getMembersKv(env, SERVERS_REV_KEY)) || 0;
+  } catch (e) {
+    console.error("Failed to read servers revision:", e);
+  }
+  serversRevMemo = { time: now, value };
+  return value;
+}
+
+// True while a value cached at `cachedAt` may predate the last server change.
+async function isBeforeServersChange(env, cachedAt) {
+  const rev = await getServersRev(env);
+  return rev > 0 && cachedAt < rev + KV_PROPAGATION_MS;
+}
+
+async function bumpServersRev(env) {
+  if (!env.MEMBERS_KV) return;
+  const now = Date.now();
+  serversRevMemo = { time: now, value: now };
+  try {
+    await putMembersKv(env, SERVERS_REV_KEY, String(now));
+  } catch (e) {
+    console.error("Failed to write servers revision:", e);
+  }
+}
+
 async function getCachedKv(env, key, refresh=false) {
   const now = Date.now();
   const memo = kvMemoryCache.get(key);
-  if (!refresh && memo && now - memo.time < KV_CACHE_TTL) {
+  if (!refresh && memo && now - memo.time < KV_CACHE_TTL &&
+      !(SERVER_CACHE_KEY.test(key) && !memo.written && await isBeforeServersChange(env, memo.time))) {
     const stats = getMembersKvStats(key);
     stats.lookups += 1;
     stats.cache_hits += 1;
@@ -1884,6 +1928,7 @@ async function handleCreateServer(request, env) {
   if (server.is_public) {
     await updatePublicServerIndex(env, server, user.id, "add");
   }
+  await bumpServersRev(env);
   const safeServer = { ...server };
   delete safeServer.api_keys;
   safeServer.api_key_count = (server.api_keys || "").split("\n").filter((k) => k.trim()).length;
@@ -1974,6 +2019,7 @@ async function handleUpdateServer(request, env) {
   } else if (server.is_public) {
     await updatePublicServerIndex(env, server, user.id, "update");
   }
+  await bumpServersRev(env);
   const safeServer = { ...server };
   delete safeServer.api_keys;
   safeServer.api_key_count = (server.api_keys || "").split("\n").filter((k) => k.trim()).length;
@@ -2019,6 +2065,7 @@ async function handleDeleteServer(request, env) {
   }
   user.updated_at = (/* @__PURE__ */ new Date()).toISOString();
   await saveUser(env, user);
+  await bumpServersRev(env);
   return jsonResponse({ message: "Server deleted successfully" });
 }
 async function handleGetServerUsage(request, env) {
@@ -2491,6 +2538,8 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
         requestModel = "models/gemini-3.5-flash-lite";
       } else if (requestModel === "models/gemini-2.5-flash") {
         requestModel = "models/gemini-3.5-flash";
+      } else if (requestModel === "models/gemini-4-argon") {
+        requestModel = "models/gemini-4-carbon";
       }
       if (requestModel) {
           requestBody.model = requestModel;
@@ -2534,6 +2583,8 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
       if (requestBody.stream) {
         requestBody.stream_options = { include_usage: true };
       }
+      // Not an OpenAI parameter: strict upstreams reject it (400/422).
+      delete requestBody.enable_thinking;
       requestModel = requestBody.provider ? `${requestBody.provider}:${requestBody.model||""}` : requestModel;
     } catch (e) {
     }
@@ -2835,12 +2886,13 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
         } catch (e) {
           console.error("Failed to truncate upstream message:", e);
         }
-        if (response.status === 400 && firstMessage) {
+        if ((response.status === 400 || response.status === 422) && firstMessage) {
           const requestBodyCopy = {...requestBody}
           if (requestBodyCopy.messages) {
             requestBodyCopy.messages = requestBodyCopy.messages.map(m => ({...m, content: m.content && Array.isArray(m.content) ? m.content.map(c => JSON.stringify(c).substring(0, 100)) : m.content?.substring(0, 100)}));
           }
-          upstreamMessage = `Bad Request: ${upstreamMessage} with ${JSON.stringify(requestBodyCopy)}`;
+          const statusText = response.status === 422 ? "Unprocessable Entity" : "Bad Request";
+          upstreamMessage = `${statusText}: ${upstreamMessage} with ${JSON.stringify(requestBodyCopy)}`;
         }
         const message = `Upstream ${response.status}${upstreamMessage ? `: ${upstreamMessage}` : ""}`;
         const enrichedContext = {
@@ -3711,8 +3763,8 @@ async function getServerById(env, serverId, user = null) {
   }
   if (env.MEMBERS_KV) {
     const cached = await getCachedKv(env, `server:${serverId}`);
-    if (cached) {
-      const parsed = JSON.parse(cached);
+    const parsed = cached ? JSON.parse(cached) : null;
+    if (parsed && !await isBeforeServersChange(env, Number(parsed.cached_at) || 0)) {
       // This Pollinations server is served from its free tier. Patch the
       // returned copy only: mutating the shared public index entry appended
       // another "/free" on every lookup.
@@ -3734,7 +3786,7 @@ async function getServerById(env, serverId, user = null) {
           await putMembersKv(
             env,
             `server:${serverId}`,
-            JSON.stringify(fullServer),
+            JSON.stringify({ ...fullServer, cached_at: Date.now() }),
             { expirationTtl: 300 }
           );
           return { ...fullServer, api_key };
