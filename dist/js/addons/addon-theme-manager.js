@@ -497,12 +497,27 @@
     // applied on load) stay in charge until the user changes it here.
     let liquidMode = null;
     let noAnimations = null;
+    // Moved here from the settings Appearance tab; stored under the same
+    // localStorage keys (darkMode/modernUI/liquid/disableAnimations) so
+    // existing user settings keep working without migration.
+    let darkMode = null;
+    let modernUI = null;
     let previewVars = null;         // temp vars during live preview
 
     // ------------------------------------------------------------------
     // Persistence
     // ------------------------------------------------------------------
     function loadConfig() {
+        // Legacy settings keys (pre-move Appearance tab) seed the toggles
+        // until the theme manager config takes over.
+        const legacy = (key) => {
+            const v = localStorage.getItem(key);
+            return v === null ? null : v === 'true';
+        };
+        liquidMode = legacy('liquid');
+        noAnimations = legacy('disableAnimations');
+        darkMode = legacy('darkMode');
+        modernUI = legacy('modernUI');
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
             if (!raw) return;
@@ -517,8 +532,10 @@
             autoDayNight = !!cfg.autoDayNight;
             autoDayTheme = cfg.autoDayTheme || 'gpt4free-light';
             autoNightTheme = cfg.autoNightTheme === 'midnight-purple' ? 'gpt4free' : (cfg.autoNightTheme || 'gpt4free');
-            liquidMode = typeof cfg.liquidMode === 'boolean' ? cfg.liquidMode : null;
-            noAnimations = typeof cfg.noAnimations === 'boolean' ? cfg.noAnimations : null;
+            if (typeof cfg.liquidMode === 'boolean') liquidMode = cfg.liquidMode;
+            if (typeof cfg.noAnimations === 'boolean') noAnimations = cfg.noAnimations;
+            if (typeof cfg.darkMode === 'boolean') darkMode = cfg.darkMode;
+            if (typeof cfg.modernUI === 'boolean') modernUI = cfg.modernUI;
         } catch (e) {
             console.error('[theme-manager] loadConfig error', e);
         }
@@ -534,7 +551,19 @@
                 autoNightTheme,
                 liquidMode,
                 noAnimations,
+                darkMode,
+                modernUI,
             }));
+            // Keep the legacy settings keys in sync: addon-load applies
+            // them on startup even if this addon is disabled, and the
+            // modernUI key is read before first paint in chat/index.html.
+            const sync = (key, value) => {
+                if (value !== null) localStorage.setItem(key, String(value));
+            };
+            sync('liquid', liquidMode);
+            sync('disableAnimations', noAnimations);
+            sync('darkMode', darkMode);
+            sync('modernUI', modernUI);
         } catch (e) {
             console.error('[theme-manager] saveConfig error', e);
         }
@@ -585,10 +614,19 @@
         // every load.
         if (liquidMode !== null) document.body.classList.toggle('liquid', liquidMode);
         if (noAnimations !== null) document.body.classList.toggle('no-animations', noAnimations);
+        if (darkMode !== null) document.body.classList.toggle('white', !darkMode);
+        if (modernUI !== null) {
+            const link = document.querySelector('link[href*="chat-modern.css"]');
+            if (link) link.disabled = !modernUI;
+        }
         // Light theme detection for body.white (only when the theme sets a
         // background; the default theme follows the Dark Mode setting).
         const bg = vars['background'] || '';
-        if (bg) document.body.classList.toggle('white', isLightColor(bg));
+        if (bg) {
+            const light = isLightColor(bg);
+            document.body.classList.toggle('white', light);
+            darkMode = !light;
+        }
     }
 
     function isLightColor(color) {
@@ -661,6 +699,8 @@
             autoNightTheme,
             liquidMode,
             noAnimations,
+            darkMode,
+            modernUI,
             _exportedAt: new Date().toISOString(),
         };
         return JSON.stringify(data, null, 2);
@@ -676,6 +716,8 @@
             if (data.autoNightTheme) autoNightTheme = data.autoNightTheme;
             if (typeof data.liquidMode === 'boolean') liquidMode = data.liquidMode;
             if (typeof data.noAnimations === 'boolean') noAnimations = data.noAnimations;
+            if (typeof data.darkMode === 'boolean') darkMode = data.darkMode;
+            if (typeof data.modernUI === 'boolean') modernUI = data.modernUI;
             applyTheme();
             saveConfig();
             if (autoDayNight) startAutoDayNight(); else stopAutoDayNight();
@@ -867,8 +909,10 @@
             currentTheme = 'gpt4free';
             customVars = {};
             autoDayNight = false;
-            liquidMode = null;
-            noAnimations = null;
+            liquidMode = false;
+            noAnimations = false;
+            darkMode = true;
+            modernUI = true;
             previewVars = null;
             stopAutoDayNight();
             applyTheme();
@@ -993,7 +1037,15 @@
         let optionsHtml = '<div class="tm-section-title">Options</div>';
         optionsHtml += `
             <div class="tm-row">
-                <label>Liquid Glass Effect</label>
+                <label>Enable Dark Mode</label>
+                <div class="tm-switch"><input type="checkbox" id="tm-dark" ${(darkMode ?? !document.body.classList.contains('white')) ? 'checked' : ''} /><span class="slider"></span></div>
+            </div>
+            <div class="tm-row">
+                <label>Enable Modern Design</label>
+                <div class="tm-switch"><input type="checkbox" id="tm-modern" ${(modernUI ?? true) ? 'checked' : ''} /><span class="slider"></span></div>
+            </div>
+            <div class="tm-row">
+                <label>Enable Liquid Mode</label>
                 <div class="tm-switch"><input type="checkbox" id="tm-liquid" ${(liquidMode ?? document.body.classList.contains('liquid')) ? 'checked' : ''} /><span class="slider"></span></div>
             </div>
             <div class="tm-row">
@@ -1110,6 +1162,24 @@
         if (noAnimCb) {
             noAnimCb.addEventListener('change', () => {
                 noAnimations = noAnimCb.checked;
+                applyTheme();
+                saveConfig();
+            });
+        }
+
+        const darkCb = body.querySelector('#tm-dark');
+        if (darkCb) {
+            darkCb.addEventListener('change', () => {
+                darkMode = darkCb.checked;
+                applyTheme();
+                saveConfig();
+            });
+        }
+
+        const modernCb = body.querySelector('#tm-modern');
+        if (modernCb) {
+            modernCb.addEventListener('change', () => {
+                modernUI = modernCb.checked;
                 applyTheme();
                 saveConfig();
             });
