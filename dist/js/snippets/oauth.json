@@ -1,0 +1,23 @@
+{
+    "_meta": {
+        "page": "oauth",
+        "comment": "UI text snippets of the OAuth sign-in chooser (/members/oauth/authorize, rendered by workers/auth-worker.js) grouped by section. Groups starting with '_' are metadata."
+    },
+    "Sign in": [
+        "Sign in to GPT4Free",
+        "to continue to"
+    ],
+    "Sign-in providers": [
+        "Continue with GitHub",
+        "Continue with Discord",
+        "Continue with HuggingFace",
+        "Continue with Airforce",
+        "Continue with Pollinations"
+    ],
+    "Legal notice": [
+        "By signing in, you agree to our",
+        "Terms of Service",
+        "and",
+        "Privacy Policy"
+    ]
+}

@@ -2229,12 +2229,15 @@ var USER_TIER_LIMITS = {
           }
       }
 
+      // Icon and label are separate elements: framework.js translates text
+      // nodes by their exact text, so "Continue with GitHub" must not share
+      // a node with the icon (snippets: dist/js/snippets/oauth.json).
       const buttonsHtml = providersToShow.map(p => {
           const b = PROVIDER_BUTTONS[p];
-          return `    <a class="btn ${b.cls}" href="${b.href}">
-      ${b.icon}
-      ${b.label}
-    </a>`;
+          return `      <a class="btn provider ${b.cls}" href="${b.href}">
+        <span class="provider-icon notranslate" aria-hidden="true">${b.icon}</span>
+        <span>${b.label}</span>
+      </a>`;
       }).join("\n");
 
       const html = `<!DOCTYPE html>
@@ -2242,59 +2245,58 @@ var USER_TIER_LIMITS = {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sign in to ${clientName} — G4F</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0a0a0b">
+  <title>Sign in to GPT4Free</title>
+  <link rel="icon" href="https://g4f.dev/dist/img/g4f.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://g4f.dev/dist/css/site.css">
+  <script>try{var t=localStorage.getItem("g4f-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
   <script src="https://g4f.dev/dist/js/framework.js" defer></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
-      color: #c9d1d9;
-      min-height: 100vh;
+      min-height: 100vh; margin: 0;
       display: flex; align-items: center; justify-content: center;
+      padding: 24px 16px;
+      background:
+        radial-gradient(600px 300px at 50% -10%, var(--accent-soft), transparent 70%),
+        var(--bg);
     }
-    .card {
-      background: #161b22;
-      border: 1px solid #30363d;
-      border-radius: 12px;
-      padding: 40px;
-      max-width: 400px;
-      width: 90%;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    .auth-card {
+      width: 100%; max-width: 400px;
+      padding: 36px 32px 28px;
+      background: var(--bg-raised);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
       text-align: center;
     }
-    h1 { font-size: 1.3rem; color: #f0f6fc; margin-bottom: 8px; }
-    .sub { font-size: 0.85rem; color: #8b949e; margin-bottom: 28px; }
-    .btn {
-      display: flex; align-items: center; justify-content: center; gap: 10px;
-      width: 100%;
-      padding: 12px 16px;
-      border-radius: 8px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      text-decoration: none;
-      color: #fff;
-      margin-bottom: 12px;
-      transition: opacity 0.2s;
-    }
-    .btn:hover { opacity: 0.85; }
-    .btn.github { background: #238636; }
-    .btn.discord { background: #5865f2; }
-    .btn.huggingface { background: #ff9d00; color: #000; }
-    .btn.airforce { background: #0a84ff; }
-    .btn.pollinations { background: #f59e0b; color: #000; }
-    .divider { margin: 8px 0 20px; font-size: 0.75rem; color: #484f58; }
-    .divider a { color: #8b949e; text-decoration: underline; }
-    .divider a:hover { color: #c9d1d9; }
+    .auth-logo { width: 44px; height: 44px; margin: 0 auto 18px; display: block; }
+    .auth-card h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; margin: 0 0 6px; color: var(--text); }
+    .auth-sub { margin: 0 0 26px; font-size: 14px; color: var(--text-2); }
+    .auth-sub strong { color: var(--text); font-weight: 600; }
+    .providers { display: grid; gap: 10px; }
+    .btn.provider { --btn-h: 44px; width: 100%; justify-content: flex-start; gap: 12px; padding: 0 16px; text-decoration: none; }
+    .btn.provider > span:last-child { flex: 1; text-align: center; margin-right: 30px; }
+    .provider-icon { display: inline-flex; width: 18px; height: 18px; align-items: center; justify-content: center; font-size: 17px; line-height: 1; }
+    .provider-icon svg { width: 18px; height: 18px; }
+    .btn.provider.github .provider-icon { color: var(--text); }
+    .btn.provider.discord .provider-icon { color: #5865f2; }
+    .btn.provider:focus-visible { outline: none; box-shadow: var(--ring); }
+    .auth-legal { margin: 22px 0 0; font-size: 12px; line-height: 1.5; color: var(--text-3); }
+    .auth-legal a { color: var(--text-2); text-decoration: underline; text-underline-offset: 2px; }
+    .auth-legal a:hover { color: var(--accent-text); }
   </style>
 </head>
 <body class="translate">
-  <div class="card">
-    <h1>Sign in to G4F</h1>
-    <p class="sub">to continue to <strong class="notranslate">${clientName}</strong></p>
+  <main class="auth-card">
+    <img class="auth-logo" src="https://g4f.dev/dist/img/g4f.svg" alt="GPT4Free" width="44" height="44">
+    <h1>Sign in to GPT4Free</h1>
+    <p class="auth-sub"><span>to continue to</span> <strong class="notranslate">${clientName}</strong></p>
+    <div class="providers">
 ${buttonsHtml}
-    <div class="divider">By signing in, you agree to our <a href="https://g4f.dev/terms.html" target="_blank" rel="noopener noreferrer">Terms of Service</a> and <a href="https://g4f.dev/privacy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</div>
-  </div>
+    </div>
+    <p class="auth-legal">By signing in, you agree to our <a href="https://g4f.dev/terms.html" target="_blank" rel="noopener noreferrer">Terms of Service</a> and <a href="https://g4f.dev/privacy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</p>
+  </main>
 </body>
 </html>`;
 
