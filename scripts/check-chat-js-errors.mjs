@@ -37,6 +37,12 @@ const ALLOWLIST = [
     pattern: /Failed to fetch|fetch error|NetworkError|Load failed/i,
     reason: "network fetch failure (backend/external service unavailable in CI)",
   },
+  {
+    // The static file server answers /backend-api/* with an HTML 404 page,
+    // so the version/providers fetch fails parsing it as JSON.
+    pattern: /SyntaxError: Unexpected token '<', "<!DOCTYPE /,
+    reason: "backend API absent in CI (HTML 404 parsed as JSON)",
+  },
 ];
 
 const errors = [];        // fatal: uncaught exceptions, console.error
