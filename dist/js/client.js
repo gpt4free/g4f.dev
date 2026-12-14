@@ -1485,6 +1485,20 @@ class ChromeAI extends Client {
     }
 
     /**
+     * Expected input/output languages for the Prompt API. Chrome warns
+     * ("No output language was specified") and may refuse output unless
+     * availability() and create() both name supported languages.
+     */
+    static get languageOptions() {
+        const languages = [...new Set(["en", ChromeAI.currentLanguage])]
+            .filter((lang) => ChromeAI.allowedLanguages.includes(lang));
+        return {
+            expectedInputs: [{ type: "text", languages }],
+            expectedOutputs: [{ type: "text", languages }],
+        };
+    }
+
+    /**
      * Check whether the Chrome built-in Prompt API is available.
      * @returns {Promise<boolean>}
      */
@@ -1492,7 +1506,7 @@ class ChromeAI extends Client {
         if (!ChromeAI.allowedLanguages.includes(ChromeAI.currentLanguage)) return false;
         if (typeof self === 'undefined' || !self.LanguageModel) return false;
         try {
-            const availability = await self.LanguageModel.availability();
+            const availability = await self.LanguageModel.availability(ChromeAI.languageOptions);
             return !!availability && availability !== 'unavailable';
         } catch {
             return false;
@@ -1508,12 +1522,7 @@ class ChromeAI extends Client {
     async _getSession(systemMessages = []) {
         if (!this._session) {
             this._session = await LanguageModel.create({
-                expectedInputs: [
-                    { type: "text", languages: ["en", this.currentLanguage] }
-                ],
-                expectedOutputs: [
-                    { type: "text", languages: ["en", this.currentLanguage] }
-                ],
+                ...ChromeAI.languageOptions,
                 initialPrompts: [],
                 monitor: this.progressCallback ? (monitor) => {
                     monitor.addEventListener('downloadprogress', (e) => {
