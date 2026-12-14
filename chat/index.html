@@ -42,8 +42,8 @@
          HTML parsing instead of after the stylesheet is parsed. -->
     <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
 
-    <link rel="stylesheet" href="/dist/css/style.css?v=2026.12.12" />
-    <link rel="stylesheet" href="/dist/css/chat-modern.css?v=2026.12.09" />
+    <link rel="stylesheet" href="/dist/css/style.css?v=2026.12.13" />
+    <link rel="stylesheet" href="/dist/css/chat-modern.css?v=2026.12.13" />
     <link rel="stylesheet" href="/dist/css/brand-icons.css?v=2026.12.09" />
     <link rel="stylesheet" href="/dist/css/social-links.css?v=2026.12.09" media="print" onload="this.media='all'" />
     <script src="/dist/js/social-links.js?v=2026.12.09" defer></script>
@@ -362,10 +362,6 @@
                         <i class="fa-solid fa-sliders" aria-hidden="true"></i>
                         <span>General</span>
                     </button>
-                    <button class="settings-tab" data-tab="appearance" role="tab" aria-selected="false" aria-controls="tab-appearance">
-                        <i class="fa-solid fa-palette" aria-hidden="true"></i>
-                        <span>Appearance</span>
-                    </button>
                     <button class="settings-tab" data-tab="prompts" role="tab" aria-selected="false" aria-controls="tab-prompts">
                         <i class="fa-solid fa-comment" aria-hidden="true"></i>
                         <span>Prompts</span>
@@ -451,6 +447,11 @@
                           <option value="">Loading voices...</option>
                       </select>
                   </div>
+                  <div class="field">
+                      <span class="label">Hide System Prompt</span>
+                      <input type="checkbox" id="hide-systemPrompt" />
+                      <label for="hide-systemPrompt" class="toogle" title="Hide system prompt for more space on phones"></label>
+                  </div>
                   <div class="bottom_buttons">
                       <button type="button" onclick="delete_conversations()" aria-label="Clear all conversations">
                           <i class="fa-solid fa-trash" aria-hidden="true"></i>
@@ -485,35 +486,6 @@
                           <i class="fa-solid fa-terminal" aria-hidden="true"></i>
                           <span>Show log</span>
                       </button>
-                  </div>
-                  </div>
-
-                  <!-- Appearance Tab -->
-                  <div class="settings-tab-content" id="tab-appearance" role="tabpanel" aria-labelledby="tab-appearance">
-                  <div class="field">
-                      <span class="label">Enable Dark Mode</span>
-                      <input type="checkbox" id="darkMode" checked />
-                      <label for="darkMode" class="toogle" title="Toggle Dark Mode"></label>
-                  </div>
-                  <div class="field">
-                      <span class="label">Enable Liquid Mode</span>
-                      <input type="checkbox" id="liquid" />
-                      <label for="liquid" class="toogle" title="Toggle Liquid Mode"></label>
-                  </div>
-                  <div class="field">
-                      <span class="label">Enable Modern Design</span>
-                      <input type="checkbox" id="modernUI" checked />
-                      <label for="modernUI" class="toogle" title="Toggle the modern design. Disable to switch back to the classic design"></label>
-                  </div>
-                  <div class="field">
-                      <span class="label">Disable Animations</span>
-                      <input type="checkbox" id="disableAnimations" />
-                      <label for="disableAnimations" class="toogle" title="Disable animations"></label>
-                  </div>
-                  <div class="field">
-                      <span class="label">Hide System Prompt</span>
-                      <input type="checkbox" id="hide-systemPrompt" />
-                      <label for="hide-systemPrompt" class="toogle" title="Hide system prompt for more space on phones"></label>
                   </div>
                   </div>
 
