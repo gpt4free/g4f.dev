@@ -903,6 +903,39 @@ let waitForProviders = (env)=>fetch("https://g4f.dev/dist/js/providers.json")
      }
     return true;
   }).catch(console.error);
+var HUGGINGFACE_ROUTER_URL = "https://router.huggingface.co/v1";
+// Provider boilerplate removed from error messages before they reach the
+// caller: support links and account details that mean nothing to g4f users
+// (and leak upstream account ids).
+var ERROR_MESSAGE_NOISE = [
+  /\s*See https:\/\/curl\.se\/libcurl\/c\/libcurl-errors\.html first for more details\.?/g,
+  / in organization `[^`]*` service tier `[^`]*`/g,
+  /\s*Need more tokens\? Upgrade to Dev Tier today at https:\/\/console\.groq\.com\/settings\/billing\.?/g
+];
+function cleanErrorText(text) {
+  if (typeof text !== "string" || !text) return text;
+  let result = text;
+  for (const pattern of ERROR_MESSAGE_NOISE) result = result.replace(pattern, "");
+  return result;
+}
+// Clean every string inside an error payload (message, details, nested
+// arrays from Gemini, ...). Returns the same value when nothing changed.
+function cleanErrorPayload(value, depth = 0) {
+  if (typeof value === "string") return cleanErrorText(value);
+  if (!value || typeof value !== "object" || depth > 6) return value;
+  if (Array.isArray(value)) return value.map((item) => cleanErrorPayload(item, depth + 1));
+  const out = {};
+  for (const [key, item] of Object.entries(value)) out[key] = cleanErrorPayload(item, depth + 1);
+  return out;
+}
+function hasErrorNoise(text) {
+  return typeof text === "string" && ERROR_MESSAGE_NOISE.some((pattern) => {
+    pattern.lastIndex = 0;
+    const found = pattern.test(text);
+    pattern.lastIndex = 0;
+    return found;
+  });
+}
 var SERVER_TO_PROVIDER = {
   "srv_mkoloq41e34074b6133e": "pollinations",
   "srv_mp5miql908c8738d71be": "pollinations",
@@ -2277,6 +2310,15 @@ async function handleModels(request, env, ctx, serverId, user, server, cacheKey,
   }
 }
 async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey, user = null, pathname = null, userProvidedKey = null, rateCheck = null, requestBody = null, logging = false) {
+  // Hugging Face: a caller's own access token (hf_...) is used instead of
+  // the server key, so it is billed to and rate limited for that account.
+  if (!userProvidedKey && server && server.id === "huggingface") {
+    const auth = request.headers.get("authorization") || "";
+    const hfToken = auth.startsWith("Bearer ")
+      ? auth.substring(7).split(/\s+/).find((t) => /^hf_[A-Za-z0-9]{8,}$/.test(t))
+      : null;
+    if (hfToken) userProvidedKey = hfToken;
+  }
   if (!server) {
     return jsonResponse({ error: "Server not found" }, 404);
   }
@@ -2528,7 +2570,10 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
   if (server.all_urls) {
     server.base_url = server.all_urls[Math.floor(Math.random() * server.all_urls.length)];
   }
-  if (server.base_url.includes(subPath)) {
+  if (/\/v1\/?$/.test(server.base_url) && (subPath === "/v1" || subPath.startsWith("/v1/"))) {
+    // /api/<label>/v1/... on a base URL that already ends in /v1.
+    targetUrl = server.base_url.replace(/\/v1\/?$/, "") + subPath;
+  } else if (server.base_url.includes(subPath)) {
     targetUrl = server.base_url;
   } else if (server.base_url.includes("/v1/chat/completions")) {
     targetUrl = server.base_url.split("/v1/")[0] + subPath;
@@ -2718,6 +2763,9 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
         "X-Url": user && user.tier == "admin" ? targetUrl : (new URL(targetUrl).pathname),
         ...getCorsHeaders(request)
       });
+    }
+    if (!response.ok) {
+      response = await cleanUpstreamErrorResponse(response);
     }
     if (!response.ok && isGeminiServer(server, targetUrl)
         && (response.headers.get("content-type") || "").includes("json")) {
@@ -2959,13 +3007,48 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
     }, 502);
   }
 }
-// Pass an SSE body through unchanged while collecting its `usage`. Returns
-// the new body and a promise for the usage, settled when the stream ends,
-// fails, or the client goes away. On client disconnect the upstream reader is
-// cancelled, which closes the upstream request.
+// Strip provider boilerplate (see ERROR_MESSAGE_NOISE) from an upstream
+// error body. Bodies are small; anything that is not text is left alone.
+async function cleanUpstreamErrorResponse(response) {
+  const contentType = (response.headers.get("content-type") || "").toLowerCase();
+  if (!/json|text/.test(contentType)) return response;
+  let text;
+  try {
+    text = await response.clone().text();
+  } catch (e) {
+    return response;
+  }
+  if (!hasErrorNoise(text)) return response;
+  let body = cleanErrorText(text);
+  try {
+    body = JSON.stringify(cleanErrorPayload(JSON.parse(text)));
+  } catch (e) {
+  }
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  headers.delete("content-encoding");
+  return new Response(body, { status: response.status, statusText: response.statusText, headers });
+}
+// Pass an SSE body through while collecting its `usage`. Returns the new
+// body and a promise for the usage, settled when the stream ends, fails, or
+// the client goes away. On client disconnect the upstream reader is
+// cancelled, which closes the upstream request. Complete lines are passed on
+// as they arrive (a partial line waits for its newline); error events have
+// provider boilerplate removed (see ERROR_MESSAGE_NOISE).
 function usageTrackingBody(response) {
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  const cleanLine = (line) => {
+    if (!hasErrorNoise(line)) return line;
+    if (line.startsWith("data: ")) {
+      try {
+        return "data: " + JSON.stringify(cleanErrorPayload(JSON.parse(line.slice(6))));
+      } catch (e) {
+      }
+    }
+    return cleanErrorText(line);
+  };
   let buffer = "";
   let usage = {};
   let settle;
@@ -2984,9 +3067,16 @@ function usageTrackingBody(response) {
   const body = new ReadableStream({
     async pull(controller) {
       try {
+       // Read until there is a complete line to pass on (or the end):
+       // returning from pull() without enqueuing can stall the stream.
+       while (true) {
         const { done, value } = await reader.read();
         if (done) {
-          if (buffer) scan(buffer.split("\n"));
+          buffer += decoder.decode();
+          if (buffer) {
+            scan(buffer.split("\n"));
+            controller.enqueue(encoder.encode(buffer.split("\n").map(cleanLine).join("\n")));
+          }
           controller.close();
           settle(usage);
           return;
@@ -2994,8 +3084,11 @@ function usageTrackingBody(response) {
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split("\n");
         buffer = lines.pop() || "";
+        if (!lines.length) continue; // no complete line yet
         scan(lines);
-        controller.enqueue(value);
+        controller.enqueue(encoder.encode(lines.map(cleanLine).join("\n") + "\n"));
+        return;
+       }
       } catch (error) {
         controller.error(error);
         settle(usage);
@@ -3656,9 +3749,18 @@ async function getServerByLabel(env, label, user = null) {
   if (!label) {
     return null;
   }
-  // if (label === "huggingface") {
-  //   return { id: "huggingface", base_url: `https://router.huggingface.co/v1`, allowed_models: []};
-  // }
+  // /api/huggingface/* goes straight to the Hugging Face inference router.
+  // The caller's own HF token is used; HUGGINGFACE_API_KEY (if configured)
+  // is the server key for callers without one.
+  if (label === "huggingface" || label === "huggingface/v1") {
+    return {
+      id: "huggingface",
+      label: "huggingface",
+      base_url: HUGGINGFACE_ROUTER_URL,
+      allowed_models: [],
+      ...(env.HUGGINGFACE_API_KEY ? { api_key: env.HUGGINGFACE_API_KEY } : {})
+    };
+  }
   // if (label === "puter") {
   //   return { id: "puter", base_url: env.PUTER_WORKER_URL || `https://puter.g4f.space`, allowed_models: [], provider_worker: "puter"};
   // }
@@ -4906,6 +5008,9 @@ function jsonResponse(data, status = 200, headers = {}) {
       }));
     }
   }
+  if (status >= 400 && data && typeof data === "object" && "error" in data) {
+    data = { ...data, error: cleanErrorPayload(data.error) };
+  }
   return new Response(JSON.stringify(data), {
     status,
     headers: {
@@ -5229,6 +5334,13 @@ async function proxyToPassG4f(request, env, pathname, search, user, cacheKey, ct
         ...getCorsHeaders(request)
       }
     });
+  }
+  if (!response.ok) {
+    response = await cleanUpstreamErrorResponse(response);
+  } else if ((response.headers.get("content-type") || "").includes("text/event-stream") && response.body) {
+    // Clean error events in streams (curl errors from the Python backend)
+    // and cancel the upstream when the client disconnects.
+    response = new Response(usageTrackingBody(response).body, response);
   }
   const newResponse = sanitizePassProxyResponse(response, request);
   if (request.method === "GET" && response.ok) {
