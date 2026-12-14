@@ -2876,15 +2876,22 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
         let upstreamMessage = body.trim();
         let errorCode = null;
         let errorMessage = null;
-        try {
-          let parsedMessage = JSON.parse(upstreamMessage);
-          parsedMessage = Array.isArray(parsedMessage) ? parsedMessage.pop() : parsedMessage;
-          const upstreamError = parsedMessage.error || {};
-          upstreamMessage = upstreamError.message || upstreamMessage;
-          errorCode = upstreamError.type || upstreamError.status || upstreamError.code || null;
-          errorMessage = upstreamError.message || null;
-        } catch (e) {
-          console.error("Failed to truncate upstream message:", e);
+        // Only JSON bodies carry a structured error; HTML pages and plain
+        // text ("error code: 1033") are logged as they are.
+        if (/^[\[{]/.test(upstreamMessage)) {
+          try {
+            let parsedMessage = JSON.parse(upstreamMessage);
+            parsedMessage = Array.isArray(parsedMessage) ? parsedMessage.pop() : parsedMessage;
+            const upstreamError = (parsedMessage && parsedMessage.error) || {};
+            upstreamMessage = upstreamError.message || upstreamMessage;
+            errorCode = upstreamError.type || upstreamError.status || upstreamError.code || null;
+            errorMessage = upstreamError.message || null;
+          } catch (e) {
+            // malformed JSON: keep the raw text
+          }
+        } else if (upstreamMessage.startsWith("<")) {
+          const title = upstreamMessage.match(/<title[^>]*>([^<]*)<\/title>/i);
+          upstreamMessage = title ? `HTML page: ${title[1].trim()}` : "HTML page";
         }
         if ((response.status === 400 || response.status === 422) && firstMessage) {
           const requestBodyCopy = {...requestBody}
@@ -3224,7 +3231,9 @@ async function persistUsageToDb(env, clientIP, provider, model, tokensUsed, prom
 }
 var ERROR_LOGS_KV_KEY = "error_logs_index";
 var ERROR_LOGS_MAX = 200;
-var errorLogWriteChain = Promise.resolve();
+// Error entries waiting for the request that is writing the KV index.
+var pendingErrorEntries = [];
+var errorLogFlushActive = false;
 
 function getErrorLogSignature(entry) {
   const context = entry?.context && typeof entry.context === "object" ? entry.context : {};
@@ -3262,61 +3271,72 @@ function deduplicateErrorEntries(entries) {
 // aggregated by /api/stats. Best-effort: never throws to the caller.
 async function persistErrorToKv(env, error, context = {}) {
   if (!env.MEMBERS_KV) return;
-  const run = errorLogWriteChain.then(async () => {
-    const ts = (/* @__PURE__ */ new Date()).toISOString();
-    // Keep server/model machine-readable inside `context` so /api/stats can
-    // group errors consistently.
-    const meta = context.context && typeof context.context === "object"
-      ? { ...context.context }
-      : {};
-    if (context.server) meta.server = context.server;
-    if (context.model) meta.model = context.model;
-    if (context.colo) meta.colo = context.colo;
-    const entry = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      timestamp: ts,
-      source: context.source || "unknown",
-      status: context.status || 500,
-      message: (error && error.message) ? String(error.message).substring(0, 1000) : String(error).substring(0, 1000),
-      stack: (error && error.stack) ? String(error.stack).substring(0, 4000) : null,
-      pathname: context.pathname || null,
-      method: context.method || null,
-      ip: context.ip || null,
-      user_id: context.userId || null,
-      user_tier: context.userTier || null,
-      user_agent: context.userAgent ? String(context.userAgent).substring(0, 500) : null,
-      request_id: context.requestId || null,
-      context: Object.keys(meta).length ? meta : null,
-      count: 1,
-      first_timestamp: ts
-    };
-    let entries = [];
-    try {
-      const raw = await getMembersKv(env, ERROR_LOGS_KV_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) entries = deduplicateErrorEntries(parsed);
-      }
-    } catch (e) {
-      entries = [];
-    }
-    const signature = getErrorLogSignature(entry);
-    const existingIndex = entries.findIndex((existing) => getErrorLogSignature(existing) === signature);
-    if (existingIndex >= 0) {
-      const existing = entries.splice(existingIndex, 1)[0];
-      entry.count = (Number(existing.count) || 1) + 1;
-      entry.first_timestamp = existing.first_timestamp || existing.timestamp || ts;
-    }
-    entries.unshift(entry);
-    if (entries.length > ERROR_LOGS_MAX) {
-      entries.length = ERROR_LOGS_MAX;
-    }
-    await putMembersKv(env, ERROR_LOGS_KV_KEY, JSON.stringify(entries));
-  }).catch((e) => {
-    console.error("Failed to persist error:", e);
+  const ts = (/* @__PURE__ */ new Date()).toISOString();
+  // Keep server/model machine-readable inside `context` so /api/stats can
+  // group errors consistently.
+  const meta = context.context && typeof context.context === "object"
+    ? { ...context.context }
+    : {};
+  if (context.server) meta.server = context.server;
+  if (context.model) meta.model = context.model;
+  if (context.colo) meta.colo = context.colo;
+  pendingErrorEntries.push({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    timestamp: ts,
+    source: context.source || "unknown",
+    status: context.status || 500,
+    message: (error && error.message) ? String(error.message).substring(0, 1000) : String(error).substring(0, 1000),
+    stack: (error && error.stack) ? String(error.stack).substring(0, 4000) : null,
+    pathname: context.pathname || null,
+    method: context.method || null,
+    ip: context.ip || null,
+    user_id: context.userId || null,
+    user_tier: context.userTier || null,
+    user_agent: context.userAgent ? String(context.userAgent).substring(0, 500) : null,
+    request_id: context.requestId || null,
+    context: Object.keys(meta).length ? meta : null,
+    count: 1,
+    first_timestamp: ts
   });
-  errorLogWriteChain = run;
-  return run;
+  // Entries are written in batches by the request that started the batch.
+  // A promise chain shared between requests is cancelled by Workers once
+  // the request that created it has ended, which dropped log writes and
+  // logged cross-request promise warnings.
+  if (errorLogFlushActive && Date.now() - errorLogFlushActive < STALE_FLUSH_MS) return;
+  errorLogFlushActive = Date.now();
+  try {
+    while (pendingErrorEntries.length) {
+      const batch = pendingErrorEntries.splice(0);
+      let entries = [];
+      try {
+        const raw = await getMembersKv(env, ERROR_LOGS_KV_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) entries = deduplicateErrorEntries(parsed);
+        }
+      } catch (e) {
+        entries = [];
+      }
+      for (const entry of batch) {
+        const signature = getErrorLogSignature(entry);
+        const existingIndex = entries.findIndex((existing) => getErrorLogSignature(existing) === signature);
+        if (existingIndex >= 0) {
+          const existing = entries.splice(existingIndex, 1)[0];
+          entry.count = (Number(existing.count) || 1) + 1;
+          entry.first_timestamp = existing.first_timestamp || existing.timestamp || entry.timestamp;
+        }
+        entries.unshift(entry);
+      }
+      if (entries.length > ERROR_LOGS_MAX) {
+        entries.length = ERROR_LOGS_MAX;
+      }
+      await putMembersKv(env, ERROR_LOGS_KV_KEY, JSON.stringify(entries));
+    }
+  } catch (e) {
+    console.error("Failed to persist error:", e);
+  } finally {
+    errorLogFlushActive = false;
+  }
 }
 // GET /api/errors — list recent tracked errors from the KV error index.
 // Query params:
@@ -3556,7 +3576,12 @@ function membersKvMetrics() {
 //     into a single read-modify-write), or
 //   - immediately once USAGE_MAX_BUFFERED_DELTAS deltas pile up.
 // The returned promise settles after the flush, so ctx.waitUntil() callers
-// keep the isolate alive until the data is durable. A crash can lose at most
+// keep the isolate alive until the data is durable. Only the request that
+// scheduled a flush gets that promise; later requests just add their deltas
+// and get null. Workers cancel continuations on a promise created by another
+// (possibly finished) request ("A promise was resolved or rejected from a
+// different request context"), so sharing it broke the waiting requests,
+// while the scheduling request already keeps the flush alive for everyone. A crash can lose at most
 // one flush window of usage counters — acceptable for analytics data.
 var USAGE_FLUSH_DELAY_MS = 5 * 1e3;
 var USAGE_MAX_BUFFERED_DELTAS = 100;
@@ -3564,6 +3589,13 @@ var USAGE_MAX_BUFFERED_DELTAS = 100;
 var usageBuffers = new Map();
 // userId -> buffered per-server deltas applied to the owner's user record
 var userUsageBuffers = new Map();
+
+// A flush whose request was cancelled (e.g. past its waitUntil budget)
+// never settles; after this long the next request schedules a new one.
+var STALE_FLUSH_MS = 30 * 1e3;
+function isStaleFlush(entry) {
+  return Date.now() - (entry.scheduledAt || 0) > STALE_FLUSH_MS;
+}
 
 function emptyUsageDelta() {
   return { requests: 0, tokens: 0, models: {}, providers: {} };
@@ -3586,17 +3618,17 @@ function bufferUsageDelta(env, path, inc) {
     usageBuffers.set(path, entry);
   }
   mergeUsageDelta(entry.delta, inc);
-  if (!entry.flushPromise) {
-    if (entry.delta.requests >= USAGE_MAX_BUFFERED_DELTAS) {
-      entry.flushPromise = flushUsageBuffer(env, path);
-    } else {
-      entry.flushPromise = new Promise((resolve) => {
-        entry.timer = setTimeout(() => {
-          entry.timer = null;
-          flushUsageBuffer(env, path).then(resolve, resolve);
-        }, USAGE_FLUSH_DELAY_MS);
-      });
-    }
+  if (entry.flushPromise && !isStaleFlush(entry)) return null;  // flushed by the request that scheduled it
+  entry.scheduledAt = Date.now();
+  if (entry.delta.requests >= USAGE_MAX_BUFFERED_DELTAS) {
+    entry.flushPromise = flushUsageBuffer(env, path);
+  } else {
+    entry.flushPromise = new Promise((resolve) => {
+      entry.timer = setTimeout(() => {
+        entry.timer = null;
+        flushUsageBuffer(env, path).then(resolve, resolve);
+      }, USAGE_FLUSH_DELAY_MS);
+    });
   }
   return entry.flushPromise;
 }
@@ -3668,17 +3700,17 @@ function bufferUserServerUsage(env, userId, serverId, tokens, lastUsed, isPublic
   d.last_used = lastUsed;
   d.is_public = d.is_public || isPublic;
   entry.pending += 1;
-  if (!entry.flushPromise) {
-    if (entry.pending >= USAGE_MAX_BUFFERED_DELTAS) {
-      entry.flushPromise = flushUserUsageBuffer(env, userId);
-    } else {
-      entry.flushPromise = new Promise((resolve) => {
-        entry.timer = setTimeout(() => {
-          entry.timer = null;
-          flushUserUsageBuffer(env, userId).then(resolve, resolve);
-        }, USAGE_FLUSH_DELAY_MS);
-      });
-    }
+  if (entry.flushPromise && !isStaleFlush(entry)) return null;  // flushed by the request that scheduled it
+  entry.scheduledAt = Date.now();
+  if (entry.pending >= USAGE_MAX_BUFFERED_DELTAS) {
+    entry.flushPromise = flushUserUsageBuffer(env, userId);
+  } else {
+    entry.flushPromise = new Promise((resolve) => {
+      entry.timer = setTimeout(() => {
+        entry.timer = null;
+        flushUserUsageBuffer(env, userId).then(resolve, resolve);
+      }, USAGE_FLUSH_DELAY_MS);
+    });
   }
   return entry.flushPromise;
 }
@@ -4412,14 +4444,14 @@ function bufferCakeCreditCharge(env, clientIP, cents) {
     cakeCreditBuffers.set(clientIP, entry);
   }
   entry.cents += cents;
-  if (!entry.flushPromise) {
-    entry.flushPromise = new Promise((resolve) => {
-      entry.timer = setTimeout(() => {
-        entry.timer = null;
-        flushCakeCreditBuffer(env, clientIP).then(resolve, resolve);
-      }, KV_WRITE_FLUSH_DELAY_MS);
-    });
-  }
+  if (entry.flushPromise && !isStaleFlush(entry)) return null;  // flushed by the request that scheduled it
+  entry.scheduledAt = Date.now();
+  entry.flushPromise = new Promise((resolve) => {
+    entry.timer = setTimeout(() => {
+      entry.timer = null;
+      flushCakeCreditBuffer(env, clientIP).then(resolve, resolve);
+    }, KV_WRITE_FLUSH_DELAY_MS);
+  });
   return entry.flushPromise;
 }
 
@@ -4614,17 +4646,17 @@ function bufferRateLimitDelta(env, userId, requests, tokens) {
   }
   entry.requests += requests;
   entry.tokens += tokens;
-  if (!entry.flushPromise) {
-    if (entry.requests >= RATE_LIMIT_MAX_BUFFERED_REQUESTS) {
-      entry.flushPromise = flushRateLimitBuffer(env, userId);
-    } else {
-      entry.flushPromise = new Promise((resolve) => {
-        entry.timer = setTimeout(() => {
-          entry.timer = null;
-          flushRateLimitBuffer(env, userId).then(resolve, resolve);
-        }, KV_WRITE_FLUSH_DELAY_MS);
-      });
-    }
+  if (entry.flushPromise && !isStaleFlush(entry)) return null;  // flushed by the request that scheduled it
+  entry.scheduledAt = Date.now();
+  if (entry.requests >= RATE_LIMIT_MAX_BUFFERED_REQUESTS) {
+    entry.flushPromise = flushRateLimitBuffer(env, userId);
+  } else {
+    entry.flushPromise = new Promise((resolve) => {
+      entry.timer = setTimeout(() => {
+        entry.timer = null;
+        flushRateLimitBuffer(env, userId).then(resolve, resolve);
+      }, KV_WRITE_FLUSH_DELAY_MS);
+    });
   }
   return entry.flushPromise;
 }
