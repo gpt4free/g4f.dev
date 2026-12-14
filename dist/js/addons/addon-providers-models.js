@@ -412,7 +412,14 @@ function filterModels(models, shouldFilter) {
 
 // Look up an option by value without relying on CSS escaping.
 function findModelOption(value) {
-    return Array.from(modelSelect?.options || []).find((opt) => opt.value === value);
+    const options = Array.from(modelSelect?.options || []);
+    const exact = options.find((opt) => opt.value === value);
+    if (exact || !value) return exact;
+    // ?model= links (e.g. from the models page) may differ in case or omit
+    // the vendor prefix ("gpt-4o" for "openai/gpt-4o").
+    const lower = String(value).toLowerCase();
+    return options.find((opt) => opt.value.toLowerCase() === lower)
+        || options.find((opt) => opt.value.toLowerCase().endsWith("/" + lower));
 }
 
 // Set once every provider source has been rendered, so the saved provider
@@ -476,9 +483,14 @@ function selectSavedProvider() {
     if (!providerSelect) return;
     const savedProvider = appStorage.getItem("provider");
     if (savedProvider) {
-        const option = Array.from(providerSelect.options).find((opt) => opt.value === savedProvider && !opt.disabled && opt.dataset.pending !== "true");
+        const usable = Array.from(providerSelect.options).filter((opt) => !opt.disabled && opt.dataset.pending !== "true");
+        const lower = savedProvider.toLowerCase();
+        // ?provider= is matched case-insensitively ("openrouter" → "OpenRouter").
+        const option = usable.find((opt) => opt.value === savedProvider)
+            || usable.find((opt) => opt.value.toLowerCase() === lower);
         if (option) {
-            providerSelect.value = savedProvider;
+            providerSelect.value = option.value;
+            if (option.value !== savedProvider) appStorage.setItem("provider", option.value);
             return;
         }
     }
@@ -497,6 +509,17 @@ function restoreSelectedModel() {
     if (saved) {
         const option = findModelOption(saved);
         if (option && !option.disabled) {
+            modelSelect.value = option.value;
+            return;
+        }
+        // A model asked for in the URL (?model=) stays selected even when
+        // the provider's list does not name it: most providers accept any id.
+        if (window.urlRequestedModel && window.urlRequestedModel === saved) {
+            const custom = document.createElement("option");
+            custom.value = saved;
+            custom.text = modelLabel(saved);
+            custom.dataset.fromUrl = "true";
+            modelSelect.appendChild(custom);
             modelSelect.value = saved;
             return;
         }

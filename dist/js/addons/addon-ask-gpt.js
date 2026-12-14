@@ -635,6 +635,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
             prompt: ["image", "image-edit", "video"].includes(modelType) ? message : null,
             action: action,
             download_media: downloadMedia,
+            ...(document.getElementById("store_request")?.checked ? { store_request: true } : {}),
             debug_mode: appStorage.getItem("debugMode") == "true",
             api_key: apiKey,
             base_url: apiBase,

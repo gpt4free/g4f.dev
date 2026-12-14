@@ -34,6 +34,10 @@ const SKIP_DIRS = new Set([
   "workers", ".vercel", ".wrangler",
 ]);
 const SKIP_FILES = new Set(["404.html", "google-site-verification.html"]);
+// Legal pages are only valid in the English original: a machine or community
+// translation could change their meaning. Locale routes for them redirect to
+// the English page instead of being translated.
+export const UNTRANSLATED_PAGES = new Set(["terms.html", "privacy.html"]);
 const DEFAULT_TRANSLATIONS_URL = "https://g4f.space/challenge/translations";
 const TRANSLATIONS_TIMEOUT_MS = 15000;
 const TRANSLATIONS_CONCURRENCY = 6;
@@ -214,6 +218,7 @@ export function collectMetaSnippets(html) {
 export function buildMetaCatalog(root) {
   const snippets = new Set();
   for (const rel of walk(root).sort()) {
+    if (UNTRANSLATED_PAGES.has(rel)) continue;
     const html = readFileSync(join(root, rel), "utf8");
     for (const text of collectMetaSnippets(html)) snippets.add(text);
   }
@@ -406,6 +411,24 @@ function runtimeScript(locale) {
 `;
 }
 
+export function redirectPage(rel) {
+  const url = pagePath(rel);
+  const escaped = escapeAttribute(url);
+  return `<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="${escapeAttribute(SITE + url)}">
+<meta http-equiv="refresh" content="0; url=${escaped}">
+<title>Redirecting…</title>
+<script>location.replace(${JSON.stringify(url)} + location.hash);</script>
+</head>
+<body><a href="${escaped}">${escapeText(url)}</a></body>
+</html>
+`;
+}
+
 export function localize(html, rel, locale, translations = {}) {
   let result = setHtmlLang(html, locale);
   result = stripSeoTags(result);
@@ -579,6 +602,12 @@ export async function main(argv = process.argv.slice(2)) {
     for (const rel of pages) {
       const source = join(options.root, rel);
       const target = join(localeRoot, rel);
+      if (UNTRANSLATED_PAGES.has(rel)) {
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, redirectPage(rel));
+        written++;
+        continue;
+      }
       const html = localize(
         readFileSync(source, "utf8"),
         rel,

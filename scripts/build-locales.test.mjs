@@ -204,3 +204,21 @@ test("all API locales are unique and include the wider catalog", () => {
   assert.ok(LOCALES.includes("uz"));
   assert.equal(escapeAttribute('<a href="x">'), "&lt;a href=&quot;x&quot;&gt;");
 });
+
+test("legal pages are not translated: locale routes redirect to English", async () => {
+  const { mkdtempSync, writeFileSync: write, readFileSync: read } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join: joinPath } = await import("node:path");
+  const { main } = await import("./build-locales.mjs");
+  const root = mkdtempSync(joinPath(tmpdir(), "g4f-locales-"));
+  write(joinPath(root, "terms.html"), '<!DOCTYPE html><html lang="en"><head><title>Terms of Service</title></head><body><p>Hello</p></body></html>');
+  write(joinPath(root, "about.html"), '<!DOCTYPE html><html lang="en"><head><title>About</title></head><body><p>Hello</p></body></html>');
+  await main(["--root", root, "--no-translations"]);
+  const terms = read(joinPath(root, "de", "terms.html"), "utf8");
+  assert.match(terms, /location\.replace\("\/terms\.html"/);
+  assert.doesNotMatch(terms, /Terms of Service/);
+  assert.match(read(joinPath(root, "de", "about.html"), "utf8"), /lang="de"/);
+  const catalog = JSON.parse(read(joinPath(root, "dist/js/snippets/meta.json"), "utf8"));
+  assert.ok(!catalog.Metadata.includes("Terms of Service"));
+  assert.ok(catalog.Metadata.includes("About"));
+});

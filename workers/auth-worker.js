@@ -5799,17 +5799,39 @@ const body = await request.json().catch(() => ({}));
         await env.MEMBERS_KV.delete(`session:${sessionToken}`);
     }
   
-    // Clear the session cookie
-    const clearCookie = buildClearSessionCookie();
-  
+    // Clear every cookie, not only the session: the session cookie with its
+    // own attributes, each cookie the request carried (HttpOnly ones are
+    // invisible to page scripts), and Clear-Site-Data for browsers that
+    // support it.
+    const headers = new Headers({
+        "Content-Type": "application/json",
+        "Clear-Site-Data": '"cookies"',
+        ...getCorsHeaders(request)
+    });
+    headers.append("Set-Cookie", buildClearSessionCookie());
+    for (const value of buildClearRequestCookies(request)) {
+        headers.append("Set-Cookie", value);
+    }
     return new Response(JSON.stringify({ message: "Logged out successfully" }), {
         status: 200,
-        headers: {
-            "Content-Type": "application/json",
-            "Set-Cookie": clearCookie,
-            ...getCorsHeaders(request)
-        }
+        headers
     });
+  }
+
+  function buildClearRequestCookies(request) {
+    const names = new Set(
+        (request.headers.get("Cookie") || "").split(";")
+            .map((part) => part.split("=")[0].trim())
+            .filter((name) => /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name))
+    );
+    names.delete(SESSION_COOKIE_NAME);
+    const expired = "=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; SameSite=None; Secure";
+    const values = [];
+    for (const name of names) {
+        values.push(`${name}${expired}`);
+        values.push(`${name}${expired}; domain=${SESSION_COOKIE_DOMAIN}`);
+    }
+    return values.slice(0, 100);
   }
   
   async function handleCheckSession(request, env) {

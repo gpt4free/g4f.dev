@@ -163,8 +163,10 @@ const MembersAuth = (() => {
   }
 
   async function logout() {
-    clearSession();
+    // Read the token before clearSession() removes it, so the server-side
+    // logout (which also clears the HttpOnly session cookie) still runs.
     const token = localStorage.getItem(SESSION_KEY);
+    clearSession();
     if (token) {
       try {
         await fetch(`${AUTH_BASE}/members/api/logout`, {
@@ -176,6 +178,7 @@ const MembersAuth = (() => {
       }
     }
     localStorage.removeItem(SESSION_KEY);
+    window.framework?.clearCookies?.();
     setUser(null);
   }
 

@@ -2835,7 +2835,8 @@
             localStorage.removeItem('HuggingFace-api_key');
             localStorage.removeItem('Airforce-api_key');
             localStorage.removeItem('Pollinations-api_key');
-            
+            window.framework?.clearCookies?.();
+
             showToast('Successfully signed out');
             showLogin();
         });

@@ -38,6 +38,7 @@ const new_conversation = async (is_private = false, defer_id = false) => {
     // When defer_id is set (startup), the random conversation id is generated
     // later by addon-load.js. Creating it up front made the initial load ask
     // the backend for an id it cannot know, which always 404'd.
+    window.privateChat = !!is_private;
     if (!defer_id) {
         window.conversation_id = is_private ? null : generateUUID();
     }
@@ -1971,6 +1972,7 @@ async function handleToolCalls(toolCalls, messages, model, provider, message_id,
                 messages: updatedMessages,
                 action: "next",
                 download_media: downloadMedia,
+                ...(document.getElementById("store_request")?.checked ? { store_request: true } : {}),
                 debug_mode: appStorage.getItem("debugMode") == "true",
                 api_key: apiKey,
                 base_url: apiBase,
@@ -2340,6 +2342,7 @@ async function cloudSyncLogout() {
     appStorage.removeItem("g4f_user");
     appStorage.removeItem("g4f_expires");
     appStorage.removeItem("g4f_workspace_secret"); // legacy cache cleanup
+    window.framework?.clearCookies?.();
     showCloudSyncLogin();
 }
 

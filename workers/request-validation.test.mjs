@@ -172,7 +172,7 @@ test("accepts assistant tool calls with null content", async () => {
   upstreamCalls = [];
   const response = await json({
     model: "gpt-test",
-    messages: [{
+    messages: [{ role: "user", content: "read it" }, {
       role: "assistant",
       content: null,
       tool_calls: [{ type: "function", id: "call-1", function: { name: "read_file", arguments: "{}" } }]
@@ -262,4 +262,52 @@ test("enforces the body-size limit from Content-Length and the actual body", asy
   });
   assert.equal(response.status, 413);
   assert.equal(upstreamChatCalls().length, 0);
+});
+
+test("rejects requests without a non-empty user message", async () => {
+  for (const messages of [
+    [{ role: "system", content: "You are helpful." }],
+    [{ role: "user", content: "   " }],
+    [{ role: "user", content: [{ type: "text", text: "" }] }],
+  ]) {
+    upstreamCalls = [];
+    const response = await json({ model: "gpt-test", messages });
+    assert.equal(response.status, 400);
+    const body = await response.json();
+    assert.equal(body.error.param, "messages");
+    assert.match(body.error.message, /user message/);
+    assert.equal(upstreamChatCalls().length, 0);
+  }
+});
+
+test("accepts a user message made of an image part only", async () => {
+  upstreamCalls = [];
+  const response = await json({ model: "gpt-test", messages: [
+    { role: "user", content: [{ type: "image_url", image_url: { url: "data:image/png;base64,AA==" } }] }
+  ] });
+  assert.equal(response.status, 200);
+});
+
+test("rejects unknown message roles", async () => {
+  upstreamCalls = [];
+  const response = await json({ model: "gpt-test", messages: [
+    { role: "user", content: "hi" }, { role: "robot", content: "beep" }
+  ] });
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.equal(body.error.param, "messages[1].role");
+  assert.equal(upstreamChatCalls().length, 0);
+});
+
+test("adds tool_choice auto when tools are sent without one", async () => {
+  const tools = [{ type: "function", function: { name: "read_file", parameters: { type: "object" } } }];
+  upstreamCalls = [];
+  let response = await json({ model: "gpt-test", messages: [{ role: "user", content: "hi" }], tools });
+  assert.equal(response.status, 200);
+  assert.equal(JSON.parse(upstreamChatCalls()[0].body).tool_choice, "auto");
+
+  upstreamCalls = [];
+  response = await json({ model: "gpt-test", messages: [{ role: "user", content: "hi" }], tools, tool_choice: "required" });
+  assert.equal(response.status, 200);
+  assert.equal(JSON.parse(upstreamChatCalls()[0].body).tool_choice, "required");
 });

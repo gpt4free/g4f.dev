@@ -156,3 +156,17 @@ response = await call(router, "https://g4f.space/v1/secret.py", {
 assert.equal(response.status, 404);
 assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://g4f.dev");
 console.log("PASS: router 404s carry CORS headers");
+
+// 7. API worker error responses (validation 400, bad JSON) carry CORS headers
+// and expose Retry-After, so browsers can read the error and the wait.
+for (const body of ["{bad json", JSON.stringify({ messages: [{ role: "system", content: "x" }] })]) {
+  response = await call(worker, "https://g4f.space/v1/chat/completions", {
+    method: "POST",
+    headers: { Origin: "https://g4f.dev", "Content-Type": "application/json" },
+    body
+  });
+  assert.equal(response.status, 400);
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://g4f.dev");
+  assert.match(response.headers.get("Access-Control-Expose-Headers") || "", /Retry-After/);
+}
+console.log("PASS: API worker error responses carry CORS headers");

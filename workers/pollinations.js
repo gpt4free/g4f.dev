@@ -139,6 +139,34 @@ function resolveModel(model) {
   return MODEL_ALIASES[model] || model;
 }
 
+/**
+ * Resolve a model id or alias to the registry's canonical name. The
+ * Pollinations model lists carry `aliases` per entry (e.g. "gpt-5-nano" for
+ * "openai"); a request may use any of them. Matching is case-insensitive.
+ * Returns the input (after static aliases) when no registry entry matches,
+ * so an unknown id is still reported as such by isKnownModel.
+ */
+async function canonicalModel(model, kinds = ["text", "legacy-text"]) {
+  if (!model || typeof model !== "string") return model;
+  const resolved = resolveModel(model.trim());
+  const lower = resolved.toLowerCase();
+  for (const kind of kinds) {
+    const registry = await getPricingRegistry(kind);
+    for (const entry of registry) {
+      if (!entry || typeof entry !== "object" || typeof entry.name !== "string") continue;
+      if (entry.name.toLowerCase() === lower) return entry.name;
+    }
+    for (const entry of registry) {
+      if (!entry || typeof entry !== "object" || typeof entry.name !== "string") continue;
+      if (Array.isArray(entry.aliases)
+        && entry.aliases.some((a) => typeof a === "string" && a.toLowerCase() === lower)) {
+        return entry.name;
+      }
+    }
+  }
+  return resolved;
+}
+
 // ---------------------------------------------------------------------------
 // Pricing cache
 // ---------------------------------------------------------------------------
@@ -1510,8 +1538,10 @@ async function handleChatCompletion(request, env, ctx, mode = null) {
     }
   }
 
-  const rawModel = typeof body.model === "string" ? body.model.trim() : "";
-  const isAuto = !rawModel || ["auto", "default"].includes(rawModel.toLowerCase());
+  const requestedModel = typeof body.model === "string" ? body.model.trim() : "";
+  const isAuto = !requestedModel || ["auto", "default"].includes(requestedModel.toLowerCase());
+  // Accept any alias from the model list; check and send the canonical name.
+  const rawModel = isAuto ? requestedModel : await canonicalModel(requestedModel, ["text", "legacy-text"]);
 
   if (!isAuto) {
     // Reject model ids that are not in the current Pollinations model list
@@ -1708,6 +1738,11 @@ async function handleImageGeneration(request, env, ctx) {
   delete body.size;
   const response_format = body.response_format || "url";
   delete body.response_format;
+
+  // Accept any alias from the model list; check and send the canonical name.
+  if (typeof body.model === "string" && body.model.trim()) {
+    body.model = await canonicalModel(body.model, ["image"]);
+  }
 
   // Reject model ids that are not in the current Pollinations model list
   // (image + free registries; fails open on registry outages).

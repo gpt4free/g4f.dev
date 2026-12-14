@@ -343,11 +343,28 @@ function convertModel(inputModel, options = {}) {
     if (model.multiplier === 1) {
         model.free = true;
     }
+    // HuggingFace router: prices are per inference provider
+    // (providers[].pricing = {input, output} USD per 1M tokens). Show the
+    // cheapest live one; keep every provider's price for details.
+    let pricedProviders = 0;
+    if (!model.pricing && Array.isArray(model.providers)) {
+        const priced = model.providers
+            .filter((p) => p && p.pricing && (!p.status || p.status === "live"))
+            .map((p) => ({ provider: p.provider, input: _num(p.pricing.input), output: _num(p.pricing.output) }))
+            .filter((p) => p.input >= 0 && p.output >= 0 && (p.input > 0 || p.output > 0))
+            .sort((a, b) => (a.input + a.output) - (b.input + b.output));
+        if (priced.length) {
+            model.provider_pricing = priced;
+            model.pricing = { input: priced[0].input, output: priced[0].output };
+            model.pricing_provider = priced[0].provider;
+            pricedProviders = priced.length;
+        }
+    }
     if (model.pricing) {
         const cost = estimateModelCost(model.pricing, model.type, { flat_rate: model.flat_rate });
         if (cost) {
             model.total_cost = cost.per_million;
-            model.cost_label = cost.label;
+            model.cost_label = (pricedProviders > 1 ? "from " : "") + cost.label;
             // Pollinations prices are in pollen, not dollars.
             const currency = String(model.pricing.currency || "").toLowerCase();
             if (currency && currency !== "usd" && model.cost_label.startsWith("$")) {

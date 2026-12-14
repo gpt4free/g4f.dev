@@ -33,7 +33,6 @@ async function on_api() {
         let do_enter = userInput.value.endsWith("\n\n\n\n");
         if (do_enter || !window.matchMedia("(pointer:coarse)").matches && evt.keyCode === 13 && !evt.shiftKey) {
             evt.preventDefault();
-            console.log("pressed enter");
             prompt_lock = true;
             setTimeout(()=>prompt_lock=false, 3000);
             await handle_ask(!do_enter);
@@ -47,7 +46,6 @@ async function on_api() {
         insertBackticksInTextarea(userInput);
     });
     sendButton.addEventListener(`click`, async () => {
-        console.log("clicked send");
         if (prompt_lock) return;
         prompt_lock = true;
         setTimeout(()=>prompt_lock=false, 3000);
@@ -146,7 +144,6 @@ async function on_api() {
             });
         }
 
-        console.log("Loading provider options...");
         await Promise.all([
             updateLiveProviderOptions(optgroup),
             loadCustomProvidersSelect(),
@@ -212,7 +209,6 @@ async function on_api() {
 }
 
 addonsLoaded.then(async () => {
-    console.log("addonsLoaded, calling on_load and on_api");
 
     // Show AI usage consent dialog before any interaction. Called first and
     // independent of backend availability, so it also appears when startup
@@ -243,7 +239,8 @@ addonsLoaded.then(async () => {
             await load_conversations();
         }
         await load_conversation(window.conversation_id);
-    } else {
+    } else if (!window.conversation_id && !window.privateChat) {
+        // Deferred startup id; a private chat (#private) keeps none.
         window.conversation_id = generateUUID();
     }
         
@@ -387,6 +384,7 @@ async function on_load() {
     }
     if (urlModel) {
         appStorage.setItem("model", urlModel);
+        window.urlRequestedModel = urlModel;
     }
     if ((urlProvider || urlModel) && typeof seedSavedSelection === "function") {
         seedSavedSelection();

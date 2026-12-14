@@ -136,6 +136,32 @@ function invalidRequestBodyError(message, param = "body", status = 400) {
 function isFiniteNumber(value) {
   return typeof value === "number" && Number.isFinite(value);
 }
+var CHAT_MESSAGE_ROLES = new Set(["system", "developer", "user", "assistant", "tool", "function"]);
+// A user message counts when it has text that is not only whitespace, or a
+// non-text part (image, audio, file).
+function isNonEmptyUserMessage(message) {
+  if (!message || message.role !== "user") return false;
+  const content = message.content;
+  if (typeof content === "string") return content.trim().length > 0;
+  if (!Array.isArray(content)) return false;
+  return content.some((part) => part && typeof part === "object" && (
+    part.type === "text" || part.type === "input_text"
+      ? typeof part.text === "string" && part.text.trim().length > 0
+      : true
+  ));
+}
+// Fills in defaults a provider may need: tool_choice "auto" when tools are
+// sent without one (some upstreams ignore tools otherwise). Returns true when
+// the body changed.
+function normalizeChatCompletionBody(body) {
+  let changed = false;
+  if (Array.isArray(body.tools) && body.tools.length &&
+      (body.tool_choice === undefined || body.tool_choice === null)) {
+    body.tool_choice = "auto";
+    changed = true;
+  }
+  return changed;
+}
 // Returns { message, param } for the first problem found, or null when valid.
 function validateChatCompletionBody(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -173,6 +199,12 @@ function validateChatCompletionBody(body) {
     }
     if (typeof message.role !== "string" || !message.role.trim()) {
       return { message: `${field}.role must be a non-empty string.`, param: `${field}.role` };
+    }
+    if (!CHAT_MESSAGE_ROLES.has(message.role)) {
+      return {
+        message: `${field}.role must be one of ${[...CHAT_MESSAGE_ROLES].join(", ")} (got "${String(message.role).slice(0, 40)}").`,
+        param: `${field}.role`
+      };
     }
     const hasContent = Object.prototype.hasOwnProperty.call(message, "content");
     if (!hasContent && !("tool_calls" in message) && !("function_call" in message)) {
@@ -226,6 +258,12 @@ function validateChatCompletionBody(body) {
       pendingToolCallIds = null;
     }
   }
+  if (!messages.some(isNonEmptyUserMessage)) {
+    return {
+      message: "`messages` must contain at least one user message with non-empty content.",
+      param: "messages"
+    };
+  }
   if ("model" in body && (typeof body.model !== "string" || !body.model.trim())) {
     return { message: "`model` must be a non-empty string when provided.", param: "model" };
   }
@@ -278,7 +316,13 @@ async function validateIncomingRequest(request, env, pathname) {
     return invalidRequestBodyError("Invalid JSON body.", "body", 400);
   }
   const problem = validateChatCompletionBody(body);
-  return problem ? invalidRequestBodyError(problem.message, problem.param, 400) : null;
+  if (problem) return invalidRequestBodyError(problem.message, problem.param, 400);
+  if (normalizeChatCompletionBody(body)) {
+    const headers = new Headers(request.headers);
+    headers.delete("content-length");
+    return { request: new Request(request, { headers, body: JSON.stringify(body) }) };
+  }
+  return null;
 }
 // ---- CORS proxy (/proxy/<target-url>) -------------------------------------
 // Browser clients fall back to this route for providers that do not send CORS
@@ -560,6 +604,38 @@ function inferProviderWorkerName(server) {
 function getProviderWorker(env, server) {
   const name = inferProviderWorkerName(server);
   return name && env.PROVIDER_WORKERS ? env.PROVIDER_WORKERS[name] : null;
+}
+function isGeminiServer(server, targetUrl) {
+  if (inferProviderWorkerName(server) === "gemini") return true;
+  try {
+    const hostname = new URL(targetUrl || server?.base_url || "").hostname.toLowerCase();
+    return GEMINI_HOSTS.has(hostname) || hostname === "generativelanguage.googleapis.com";
+  } catch {
+    return false;
+  }
+}
+// Gemini's OpenAI-compatible endpoint returns errors as an array
+// ([{"error": {...}}]); OpenAI clients expect one {"error": {...}} object.
+// Returns the normalized object, or null when the body needs no change.
+function normalizeGeminiError(data, status) {
+  let entry = data;
+  if (Array.isArray(entry)) entry = entry.find((item) => item && typeof item === "object") || {};
+  if (!entry || typeof entry !== "object") {
+    return { error: { message: String(data || `Upstream error ${status}`), type: "upstream_error", code: status } };
+  }
+  const error = entry.error && typeof entry.error === "object" ? entry.error
+    : typeof entry.error === "string" ? { message: entry.error } : entry;
+  if (!Array.isArray(data) && data.error && typeof data.error === "object" && data.error.message) {
+    return null; // already an OpenAI-style object
+  }
+  return {
+    error: {
+      message: error.message || `Upstream error ${status}`,
+      type: error.status || error.type || "upstream_error",
+      code: error.code ?? status,
+      ...(error.details ? { details: error.details } : {})
+    }
+  };
 }
 function isPromptCacheUnsupportedProvider(server, targetUrl) {
   const provider = [
@@ -1044,8 +1120,13 @@ async function safe(request, env, ctx) {
     }
     // Reject oversized bodies and malformed chat payloads before auth, rate
     // limits, caching, or any upstream provider call.
-    const validationResponse = await validateIncomingRequest(request, env, pathname);
-    if (validationResponse) return validationResponse;
+    const validation = await validateIncomingRequest(request, env, pathname);
+    if (validation instanceof Response) return validation;
+    if (validation && validation.request) {
+      // Body was normalized (e.g. tool_choice added); continue with it.
+      request = validation.request;
+      currentRequestContext.request = request;
+    }
     if (pathname == "/api/audio/models") {
       return Response.json({ data: [{ id: "gpt-audio", audio: true }, ...GPT_AUDIO_VOICES.map((voice) => {
         return { id: voice, audio: true };
@@ -2536,7 +2617,10 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
   try {
     const fetchOptions = {
       method: request.method,
-      headers: proxyHeaders
+      headers: proxyHeaders,
+      // Abort the upstream request when the client disconnects (where the
+      // runtime exposes request.signal).
+      ...(request.signal ? { signal: request.signal } : {})
     };
     if (chatUrls.includes(subPath)) {
       fetchOptions.method = "POST";
@@ -2544,6 +2628,13 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
       delete testBody.web_search;
       if (testBody.reasoning_effort === "x-high") {
         testBody.reasoning_effort = "xhigh";
+      }
+      // Server keys on Gemini get at most "high": xhigh costs far more and
+      // Gemini models without that tier reject it. A caller's own key keeps
+      // what it asked for.
+      if (!userProvidedKey && testBody.reasoning_effort === "xhigh" && isGeminiServer(server, targetUrl)) {
+        testBody.reasoning_effort = "high";
+        logs["reasoning-effort"] = "xhigh -> high";
       }
       if (isPromptCacheUnsupportedProvider(server, targetUrl)) {
         delete testBody.prompt_cache_key;
@@ -2627,6 +2718,22 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
         "X-Url": user && user.tier == "admin" ? targetUrl : (new URL(targetUrl).pathname),
         ...getCorsHeaders(request)
       });
+    }
+    if (!response.ok && isGeminiServer(server, targetUrl)
+        && (response.headers.get("content-type") || "").includes("json")) {
+      let data = null;
+      try {
+        data = await response.clone().json();
+      } catch (e) {
+      }
+      const normalized = data !== null ? normalizeGeminiError(data, response.status) : null;
+      if (normalized) {
+        const headers = new Headers(response.headers);
+        headers.delete("content-length");
+        headers.delete("content-encoding");
+        headers.set("content-type", "application/json");
+        response = new Response(JSON.stringify(normalized), { status: response.status, headers });
+      }
     }
     if (response.status === 429) {
       const retryAfter = response.headers.get("Retry-After");
@@ -2717,8 +2824,14 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
       if (requestBody.stream || contentType2.includes("text/event-stream")) {
         const geoLocation = request.cf?.asOrganization || request.cf?.country || null;
         const userAgent = request.headers.get("user-agent") || null;
+        // Read usage while the stream passes through (no clone/tee): when
+        // the client disconnects, cancelling the body cancels the upstream
+        // request too instead of letting a tee branch read it to the end.
+        const tracked = usageTrackingBody(response);
+        response = new Response(tracked.body, response);
         ctx.waitUntil(createUsageTrackingStream(
           response,
+          tracked.usage,
           env,
           ctx,
           server,
@@ -2846,38 +2959,57 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
     }, 502);
   }
 }
-async function createUsageTrackingStream(response, env, ctx, server, serverId, clientIP, requestModel, firstMessage, user, pathname, userProvidedKey, geoLocation, userAgent, rateCheck=null) {
-  const reader = response.clone().body.getReader();
+// Pass an SSE body through unchanged while collecting its `usage`. Returns
+// the new body and a promise for the usage, settled when the stream ends,
+// fails, or the client goes away. On client disconnect the upstream reader is
+// cancelled, which closes the upstream request.
+function usageTrackingBody(response) {
+  const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
   let usage = {};
-  while (true) {
-    const { done, value } = await reader.read();
-    let lines = [];
-    if (!done) {
-      const text = decoder.decode(value, { stream: true });
-      buffer += text;
-      lines = buffer.split("\n");
-      buffer = lines.pop() || "";
-    } else if (buffer) {
-      lines = buffer.split("\n");
-    }
+  let settle;
+  const usagePromise = new Promise((resolve) => { settle = resolve; });
+  const scan = (lines) => {
     for (const line of lines) {
       if (line.startsWith("data: ") && line !== "data: [DONE]") {
         try {
-          const jsonStr = line.slice(6);
-          const data = JSON.parse(jsonStr);
-          if (data.usage) {
-            usage = data.usage;
-          }
+          const data = JSON.parse(line.slice(6));
+          if (data && data.usage) usage = data.usage;
         } catch (e) {
         }
       }
     }
-    if (done) {
-      break;
+  };
+  const body = new ReadableStream({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          if (buffer) scan(buffer.split("\n"));
+          controller.close();
+          settle(usage);
+          return;
+        }
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        scan(lines);
+        controller.enqueue(value);
+      } catch (error) {
+        controller.error(error);
+        settle(usage);
+      }
+    },
+    async cancel(reason) {
+      settle(usage);
+      try { await reader.cancel(reason); } catch (e) {}
     }
-  }
+  });
+  return { body, usage: usagePromise };
+}
+async function createUsageTrackingStream(response, usagePromise, env, ctx, server, serverId, clientIP, requestModel, firstMessage, user, pathname, userProvidedKey, geoLocation, userAgent, rateCheck=null) {
+  const usage = (await usagePromise) || {};
   const pollenCost = parseFloat(usage.pollen_cost);
   // rateCheck is optional (null in routes that do not run user rate limits) —
   // the old unconditional access threw inside the background tracking

@@ -11,6 +11,34 @@ window.domReady = new Promise((resolve) => {
     }
 });
 
+// Small status pill while the addons load: the last loaded module and a
+// count, then "Ready", then it fades out. role=status, so screen readers
+// announce it without moving focus.
+function showAddonProgress(text, done, total, finished = false) {
+    if (!document.body) return;
+    let el = document.getElementById("addon-loading");
+    if (!el) {
+        el = document.createElement("div");
+        el.id = "addon-loading";
+        el.setAttribute("role", "status");
+        el.className = "notranslate";
+        el.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:9999;padding:4px 10px;"
+            + "border-radius:999px;font:12px/1.6 system-ui,sans-serif;pointer-events:none;"
+            + "background:rgba(20,20,22,.85);color:#ddd;border:1px solid rgba(255,90,31,.35);"
+            + "transition:opacity .4s";
+        document.body.appendChild(el);
+    }
+    el.textContent = finished ? `${text} (${total} modules)` : `${text}… ${done}/${total}`;
+    el.style.opacity = "1";
+    clearTimeout(showAddonProgress.timer);
+    if (finished) {
+        showAddonProgress.timer = setTimeout(() => {
+            el.style.opacity = "0";
+            setTimeout(() => el.remove(), 450);
+        }, 900);
+    }
+}
+
 // Addons provide interactive features (settings, providers, voice, etc.) that
 // are not needed for first paint. Load them on the first user interaction
 // instead of on page load, keeping the main thread free for FCP/LCP and
@@ -26,6 +54,7 @@ window.addonsLoaded = new Promise((resolve) => {
     const startLoad = async () => {
         if (addonLoadStarted) return;
         addonLoadStarted = true;
+        showAddonProgress("Loading", 0, addons.flat().length);
         // Rendering libraries (sanitize-html, highlight.js) are deferred to
         // first interaction as well; resolve them before message-rendering
         // addons are imported.
@@ -36,6 +65,9 @@ window.addonsLoaded = new Promise((resolve) => {
                 console.warn("Failed to load render libraries:", e);
             }
         }
+        const total = addons.flat().length;
+        let loaded = 0;
+        let lastLoaded = "";
         try {
             for (let i = 0; i < addons.length; i++) {
                 const chunks = addons[i];
@@ -60,6 +92,10 @@ window.addonsLoaded = new Promise((resolve) => {
                             window.resolve_${addon.replaceAll("-", "_")}();
                         }`;
                         document.head.appendChild(script);
+                    }).then(() => {
+                        loaded++;
+                        lastLoaded = addon;
+                        showAddonProgress(`Loading ${lastLoaded}`, loaded, total);
                     });
                 });
                 await Promise.all(jobs);
@@ -67,6 +103,7 @@ window.addonsLoaded = new Promise((resolve) => {
         } catch (error) {
             console.error("[addons] failed to load", error);
         } finally {
+            showAddonProgress("Ready", total, total, true);
             // Resolve only after every addon has been imported and its
             // exports are on window. Early init code (on_load, load_version)
             // depends on functions such as count_input and api.

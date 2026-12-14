@@ -429,6 +429,11 @@
                       <label for="download_media" class="toogle" title="Download and save generated images, audios, and videos"></label>
                   </div>
                   <div class="field">
+                      <span class="label">Store Requests (debugging / training)</span>
+                      <input type="checkbox" id="store_request" />
+                      <label for="store_request" class="toogle" title="Save each request and answer as a JSON line in the g4f server's .requests folder (local g4f server only; API keys are not stored)"></label>
+                  </div>
+                  <div class="field">
                       <span class="label">Automatic Orientation (16:9 or 9:16)</span>
                       <input type="checkbox" id="automaticOrientation" checked />
                       <label for="automaticOrientation" class="toogle" title="Auto-orient generated media"></label>

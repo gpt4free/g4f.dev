@@ -292,7 +292,6 @@ async function loadOne(id, opts = {}) {
         await addon.load.call(addon, capsFor(addon), opts);
     }
     addon._active = true;
-    console.log(`[addons] enabled: ${id}`);
     return addon;
 }
 
@@ -320,7 +319,6 @@ async function unloadOne(id) {
 }
 
 async function enable(id, opts = {}) {
-    console.log('[addons] enabling addon', id);
     try {
         await loadOne(id, opts);
         setEnabled(id, true);

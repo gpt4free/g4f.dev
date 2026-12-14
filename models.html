@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>G4F - Models</title>
+    <meta name="description" content="Browse AI models across providers: prices, context windows, modalities and capabilities (data from models.dev)." />
+    <link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/dist/img/g4f.svg">
+    <link rel="manifest" href="/dist/img/site.webmanifest">
+    <link rel="stylesheet" href="/dist/css/all.min.css">
+    <link rel="stylesheet" href="/dist/css/theme.css">
+    <link rel="preload" href="/dist/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/dist/css/app.css">
+    <script src="/dist/js/framework.js"></script>
+    <script src="/dist/js/site.js" defer></script>
+    <style>
+        .models-main { width: min(1280px, calc(100% - 32px)); margin: 0 auto; padding: 32px 0 64px; }
+        .models-main h1 { margin: 0 0 6px; }
+        .models-main .lede { color: var(--text-secondary); margin: 0 0 20px; }
+        .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+        .filters input[type=search], .filters select {
+            background: var(--bg-card); color: inherit; border: 1px solid var(--border-card);
+            border-radius: 8px; padding: 8px 10px; font: inherit; min-width: 0;
+        }
+        .filters input[type=search] { flex: 1 1 260px; }
+        .filters label.chk { display: inline-flex; gap: 6px; align-items: center; font-size: .9rem; color: var(--text-secondary); cursor: pointer; }
+        .summary { color: var(--text-secondary); font-size: .85rem; margin: 6px 0 10px; }
+        .table-wrap { overflow-x: auto; border: 1px solid var(--border-card); border-radius: 10px; }
+        table.models { width: 100%; border-collapse: collapse; font-size: .88rem; }
+        table.models th, table.models td { padding: 8px 10px; border-bottom: 1px solid var(--border-card); text-align: left; vertical-align: top; white-space: nowrap; }
+        table.models th { position: sticky; top: 0; background: var(--bg-elevated); cursor: pointer; user-select: none; }
+        table.models th[aria-sort="ascending"]::after { content: " ▲"; }
+        table.models th[aria-sort="descending"]::after { content: " ▼"; }
+        table.models td.num { text-align: right; font-variant-numeric: tabular-nums; }
+        table.models td.name { white-space: normal; min-width: 220px; }
+        table.models td.name small { display: block; color: var(--text-secondary); font-family: ui-monospace, monospace; font-size: .78rem; }
+        .cap { display: inline-block; margin-right: 4px; padding: 1px 6px; border-radius: 999px; font-size: .72rem; border: 1px solid var(--border-card); color: var(--text-secondary); }
+        .free { color: #7bd88f; }
+        .more { display: block; margin: 16px auto 0; }
+        .state { padding: 24px; text-align: center; color: var(--text-secondary); }
+        .source { margin-top: 18px; font-size: .8rem; color: var(--text-secondary); }
+    </style>
+</head>
+<body class="translate">
+<header class="site-header is-solid">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="GPT4Free home"><img src="/dist/img/g4f.svg" alt="" width="24" height="24"><span>GPT4Free</span></a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="/chat/">Chat</a>
+      <a href="/docs/">Docs</a>
+      <a href="/docs/ready_to_use.html">API</a>
+      <a href="/home.html">Tools</a>
+      <a href="/apps/">Apps</a>
+      <a href="/community.html">Community</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener" aria-label="GPT4Free on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"/></svg></a>
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme"><svg class="i-moon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M15 10.6A6.3 6.3 0 0 1 7.4 3a6.3 6.3 0 1 0 7.6 7.6Z"/></svg><svg class="i-sun" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M9 1.8v1.6M9 14.6v1.6M1.8 9h1.6M14.6 9h1.6M3.9 3.9 5 5M13 13l1.1 1.1M3.9 14.1 5 13M13 5l1.1-1.1"/></svg></button>
+      <a class="btn btn-ghost btn-sm" href="/members.html">Sign in</a>
+      <a class="btn btn-primary btn-sm" href="/chat/">Open chat</a>
+      <button class="icon-btn menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg></button>
+    </div>
+  </div>
+</header>
+<main class="models-main">
+    <h1>Models</h1>
+    <p class="lede">Prices, context windows and capabilities of models across providers.</p>
+    <div class="filters" role="search">
+        <input type="search" id="q" placeholder="Search model, family or provider" aria-label="Search models">
+        <select id="provider" aria-label="Provider"><option value="">All providers</option></select>
+        <select id="modality" aria-label="Input">
+            <option value="">Any input</option>
+            <option value="image">Image input</option>
+            <option value="audio">Audio input</option>
+            <option value="pdf">PDF input</option>
+            <option value="video">Video input</option>
+        </select>
+        <label class="chk"><input type="checkbox" id="f-tools"> Tools</label>
+        <label class="chk"><input type="checkbox" id="f-reasoning"> Reasoning</label>
+        <label class="chk"><input type="checkbox" id="f-open"> Open weights</label>
+        <label class="chk"><input type="checkbox" id="f-free"> Free</label>
+    </div>
+    <div class="summary" id="summary" aria-live="polite">Loading models…</div>
+    <div class="table-wrap">
+        <table class="models">
+            <thead><tr>
+                <th data-sort="name">Model</th>
+                <th data-sort="provider">Provider</th>
+                <th data-sort="input" class="num">Input $/1M</th>
+                <th data-sort="output" class="num">Output $/1M</th>
+                <th data-sort="context" class="num">Context</th>
+                <th data-sort="outputLimit" class="num">Max output</th>
+                <th>Modalities</th>
+                <th>Capabilities</th>
+                <th data-sort="released">Released</th>
+                <th></th>
+            </tr></thead>
+            <tbody id="rows"><tr><td colspan="10" class="state">Loading…</td></tr></tbody>
+        </table>
+    </div>
+    <button class="btn more" id="more" hidden>Show more</button>
+    <p class="source">Data: <a href="https://models.dev" target="_blank" rel="noopener">models.dev</a>, refreshed daily.</p>
+</main>
+<script>
+(() => {
+    const SOURCE = "https://models.dev/api.json";
+    const CACHE = "g4f-models-dev";
+    const TTL = 24 * 60 * 60 * 1000;
+    const PAGE = 200;
+    const $ = (id) => document.getElementById(id);
+    let all = [], shown = PAGE, sortKey = "provider", sortDir = 1;
+
+    // ~7 MB: keep one copy in the Cache API for a day instead of
+    // revalidating on every visit.
+    async function load() {
+        let cache = null;
+        try { cache = await caches.open(CACHE); } catch (e) {}
+        if (cache) {
+            const hit = await cache.match(SOURCE);
+            if (hit && Date.now() - Number(hit.headers.get("x-fetched-at") || 0) < TTL) {
+                return hit.json();
+            }
+        }
+        const response = await fetch(SOURCE);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const body = await response.text();
+        if (cache) {
+            cache.put(SOURCE, new Response(body, { headers: {
+                "content-type": "application/json", "x-fetched-at": String(Date.now()) } })).catch(() => {});
+        }
+        return JSON.parse(body);
+    }
+
+    function flatten(data) {
+        const rows = [];
+        for (const provider of Object.values(data)) {
+            for (const m of Object.values(provider.models || {})) {
+                const cost = m.cost || {};
+                rows.push({
+                    id: m.id, name: m.name || m.id, family: m.family || "",
+                    provider: provider.name || provider.id, providerId: provider.id,
+                    input: typeof cost.input === "number" ? cost.input : null,
+                    output: typeof cost.output === "number" ? cost.output : null,
+                    context: m.limit?.context || null, outputLimit: m.limit?.output || null,
+                    inputs: m.modalities?.input || [], outputs: m.modalities?.output || [],
+                    tools: !!m.tool_call, reasoning: !!m.reasoning, open: !!m.open_weights,
+                    released: m.release_date || "",
+                });
+            }
+        }
+        return rows;
+    }
+
+    const fmtPrice = (v) => v === null ? "–" : v === 0 ? '<span class="free">free</span>' : "$" + (+v.toFixed(4));
+    const fmtTokens = (v) => !v ? "–" : v >= 1e6 ? (v / 1e6).toFixed(v % 1e6 ? 1 : 0) + "M" : v >= 1e3 ? Math.round(v / 1e3) + "K" : String(v);
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function filtered() {
+        const q = $("q").value.trim().toLowerCase();
+        const provider = $("provider").value, modality = $("modality").value;
+        const tools = $("f-tools").checked, reasoning = $("f-reasoning").checked;
+        const open = $("f-open").checked, free = $("f-free").checked;
+        const rows = all.filter((r) =>
+            (!q || r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q)
+                || r.family.toLowerCase().includes(q) || r.provider.toLowerCase().includes(q))
+            && (!provider || r.providerId === provider)
+            && (!modality || r.inputs.includes(modality))
+            && (!tools || r.tools) && (!reasoning || r.reasoning) && (!open || r.open)
+            && (!free || (r.input === 0 && (r.output === 0 || r.output === null))));
+        rows.sort((a, b) => {
+            const x = a[sortKey], y = b[sortKey];
+            if (x === y) return a.name.localeCompare(b.name);
+            if (x === null || x === "") return 1;
+            if (y === null || y === "") return -1;
+            return (typeof x === "number" ? x - y : String(x).localeCompare(String(y))) * sortDir;
+        });
+        return rows;
+    }
+
+    function render() {
+        const rows = filtered();
+        $("summary").textContent = `${rows.length.toLocaleString()} of ${all.length.toLocaleString()} models`;
+        $("rows").innerHTML = rows.length ? rows.slice(0, shown).map((r) => `
+            <tr>
+                <td class="name">${esc(r.name)}<small>${esc(r.id)}</small></td>
+                <td>${esc(r.provider)}</td>
+                <td class="num">${fmtPrice(r.input)}</td>
+                <td class="num">${fmtPrice(r.output)}</td>
+                <td class="num">${fmtTokens(r.context)}</td>
+                <td class="num">${fmtTokens(r.outputLimit)}</td>
+                <td>${esc(r.inputs.join(", ") || "text")} → ${esc(r.outputs.join(", ") || "text")}</td>
+                <td>${r.tools ? '<span class="cap">tools</span>' : ""}${r.reasoning ? '<span class="cap">reasoning</span>' : ""}${r.open ? '<span class="cap">open</span>' : ""}</td>
+                <td>${esc(r.released)}</td>
+                <td><a href="/chat/?model=${encodeURIComponent(r.id)}" title="Open in chat">Chat</a></td>
+            </tr>`).join("") : '<tr><td colspan="10" class="state">No models match.</td></tr>';
+        $("more").hidden = rows.length <= shown;
+    }
+
+    function rerender() { shown = PAGE; render(); }
+    for (const id of ["q", "provider", "modality", "f-tools", "f-reasoning", "f-open", "f-free"]) {
+        $(id).addEventListener(id === "q" ? "input" : "change", rerender);
+    }
+    $("more").addEventListener("click", () => { shown += PAGE; render(); });
+    document.querySelectorAll("th[data-sort]").forEach((th) => th.addEventListener("click", () => {
+        const key = th.dataset.sort;
+        sortDir = key === sortKey ? -sortDir : 1;
+        sortKey = key;
+        document.querySelectorAll("th[data-sort]").forEach((h) => h.removeAttribute("aria-sort"));
+        th.setAttribute("aria-sort", sortDir > 0 ? "ascending" : "descending");
+        rerender();
+    }));
+
+    // Deep links: ?q=...&provider=...
+    const params = new URLSearchParams(location.search);
+    if (params.get("q")) $("q").value = params.get("q");
+
+    load().then((data) => {
+        all = flatten(data);
+        const providers = Object.values(data).map((p) => [p.id, p.name || p.id])
+            .sort((a, b) => a[1].localeCompare(b[1]));
+        $("provider").insertAdjacentHTML("beforeend",
+            providers.map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join(""));
+        if (params.get("provider")) $("provider").value = params.get("provider");
+        render();
+    }).catch((error) => {
+        $("summary").textContent = "";
+        $("rows").innerHTML = `<tr><td colspan="10" class="state">Could not load models: ${esc(error.message)}</td></tr>`;
+    });
+})();
+</script>
+</body>
+</html>

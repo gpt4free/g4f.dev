@@ -344,7 +344,6 @@ function merge_messages(message1, message2) {
 
 let lastUpdated = null;
 const load_conversation = async (conversation, append = false) => {
-    console.log("Loading conversation...", conversation ? conversation.id : "new", append ? "(append)" : "");
     if (!conversation) {
         return;
     }
@@ -654,6 +653,13 @@ async function get_messages(conversation_id) {
 }
 
 async function add_conversation(conversation_id) {
+    // Generate the id first, before anything is stored: a chat started
+    // before the deferred startup id was assigned used to be kept only in
+    // memory (like a private chat) and was lost on reload. Only an explicit
+    // private chat stays without an id.
+    if (!conversation_id && !window.privateChat) {
+        conversation_id = window.conversation_id = generateUUID();
+    }
     if (!conversation_id) {
         window.privateConversation = {
             id: conversation_id,

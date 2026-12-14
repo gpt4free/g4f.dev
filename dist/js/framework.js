@@ -128,6 +128,42 @@ async function checkUrl(url, connectStatus) {
 }
 
 framework.backendUrl = localStorage.getItem('backendUrl') || '';
+
+// Delete every cookie this page can see, on logout. A cookie is removed
+// only with the path and domain it was set with, so expire each name for
+// every parent path and every parent domain of this host. HttpOnly cookies
+// are invisible here; the logout endpoints clear those server-side.
+framework.clearCookies = () => {
+    const names = document.cookie.split(';')
+        .map((part) => part.split('=')[0].trim())
+        .filter(Boolean);
+    if (!names.length) return 0;
+    const host = location.hostname;
+    const parts = host.split('.');
+    const domains = [''];
+    for (let i = 0; i < parts.length - 1; i++) {
+        const domain = parts.slice(i).join('.');
+        domains.push(`; domain=${domain}`, `; domain=.${domain}`);
+    }
+    const paths = ['/'];
+    const segments = location.pathname.split('/').filter(Boolean);
+    for (let i = 1; i <= segments.length; i++) {
+        const path = '/' + segments.slice(0, i).join('/');
+        paths.push(path, path + '/');
+    }
+    const expired = '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0';
+    for (const name of new Set(names)) {
+        for (const domain of domains) {
+            for (const path of paths) {
+                document.cookie = `${name}${expired}; path=${path}${domain}`;
+                if (location.protocol === 'https:') {
+                    document.cookie = `${name}${expired}; path=${path}${domain}; secure; samesite=none`;
+                }
+            }
+        }
+    }
+    return names.length;
+};
 framework.logUrl = localStorage.getItem('log_routing') === 'true' ? `${framework.backendUrl}/api` : '';
 framework.getRoutedUrl = (url) => framework.logUrl ? `${framework.logUrl}/${url}` : url;
 // Central language resolution: the language package selected on the language
