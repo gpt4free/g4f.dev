@@ -105,8 +105,10 @@ var CORS_HEADERS = {
   // and is also sent to API routes. Keep this list a superset of the auth
   // worker's headers: the router applies these at the boundary and would
   // otherwise strip a header the inner worker had allowed.
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-User-Id, X-API-Key, x-user, x-user-id, x-workspace-secret, x-raw-blob, x-ignored, x-secret, x-recognition-language, x-session-id, x-request-id, if-none-match",
-  "Access-Control-Expose-Headers": "Content-Type, X-User-Id, X-User-Tier, X-Provider, X-Model, X-Server, X-Url, X-Usage-Total-Tokens, X-Stream, X-Ratelimit-Model-Factor, X-Ratelimit-Remaining-Requests, X-Ratelimit-Remaining-Tokens, X-Ratelimit-Limit-Requests, X-Ratelimit-Limit-Tokens, X-Usage-Prompt-Tokens, X-Pollen-Cost, X-Cake-Cost, X-Cake-Cost-Cents, X-Request-ID, Retry-After"
+  // Mcp-Protocol-Version / Mcp-Session-Id / Last-Event-ID: MCP Streamable
+  // HTTP clients in the browser send them to /mcp (and read Mcp-Session-Id).
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-User-Id, X-API-Key, x-user, x-user-id, x-workspace-secret, x-raw-blob, x-ignored, x-secret, x-recognition-language, x-session-id, x-request-id, if-none-match, Mcp-Protocol-Version, Mcp-Session-Id, Last-Event-ID",
+  "Access-Control-Expose-Headers": "Content-Type, X-User-Id, X-User-Tier, X-Provider, X-Model, X-Server, X-Url, X-Usage-Total-Tokens, X-Stream, X-Ratelimit-Model-Factor, X-Ratelimit-Remaining-Requests, X-Ratelimit-Remaining-Tokens, X-Ratelimit-Limit-Requests, X-Ratelimit-Limit-Tokens, X-Usage-Prompt-Tokens, X-Pollen-Cost, X-Cake-Cost, X-Cake-Cost-Cents, X-Request-ID, Retry-After, Mcp-Session-Id"
 };
 // ---- Incoming request validation ------------------------------------------
 // Malformed chat payloads (for example a message serialized as {"0":"role",

@@ -106,6 +106,24 @@ assert.match(response.headers.get("Access-Control-Allow-Headers"), /x-raw-blob/i
 assert.match(response.headers.get("Access-Control-Allow-Headers"), /x-workspace-secret/i);
 console.log("PASS: secret-store preflight allows x-raw-blob through the router");
 
+// 4b2. Browser MCP clients (Streamable HTTP) preflight POST /mcp with the MCP
+// headers and must be able to read the session id the server assigns.
+for (const handler of [worker, router]) {
+  response = await call(handler, "https://g4f.space/mcp", {
+    method: "OPTIONS",
+    headers: {
+      Origin: "https://g4f.dev",
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "content-type,mcp-protocol-version,mcp-session-id"
+    }
+  });
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://g4f.dev");
+  assert.match(response.headers.get("Access-Control-Allow-Headers"), /mcp-protocol-version/i);
+  assert.match(response.headers.get("Access-Control-Allow-Headers"), /mcp-session-id/i);
+  assert.match(response.headers.get("Access-Control-Expose-Headers"), /mcp-session-id/i);
+}
+console.log("PASS: /mcp preflight allows the MCP headers (worker and router)");
+
 // 4c. Responses that are not origin-specific still carry Vary: Origin so
 // caches keep the wildcard and echoed-origin variants apart.
 response = await call(worker, "https://g4f.space/api/audio/models");
