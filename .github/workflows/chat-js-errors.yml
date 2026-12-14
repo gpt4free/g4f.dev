@@ -1,0 +1,90 @@
+# Loads /chat/ in the Lightpanda headless browser and fails on JS errors
+# (uncaught exceptions, console.error, missing same-origin assets).
+# The checked-out code is served locally — this tests the PR, not the
+# live site. Known-benign errors (no backend in CI, external services)
+# are allowlisted with reasons in scripts/check-chat-js-errors.mjs.
+name: Chat JS errors (Lightpanda)
+
+on:
+  push:
+    paths:
+      - "chat/**"
+      - "dist/js/**"
+      - "scripts/check-chat-js-errors.mjs"
+      - ".github/workflows/chat-js-errors.yml"
+  pull_request:
+    paths:
+      - "chat/**"
+      - "dist/js/**"
+      - "scripts/check-chat-js-errors.mjs"
+      - ".github/workflows/chat-js-errors.yml"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "URL to check (default: locally served /chat/)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chat-js-errors-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chat-js-errors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Lightpanda publishes a moving "nightly" build; cache it per day so
+      # CI is not at the mercy of a same-day nightly regression, while
+      # still picking up upstream fixes regularly.
+      - name: Get date for Lightpanda cache key
+        id: date
+        run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Lightpanda
+        id: lightpanda-cache
+        uses: actions/cache@v4
+        with:
+          path: lightpanda
+          key: lightpanda-nightly-${{ steps.date.outputs.date }}
+
+      - name: Download Lightpanda
+        if: steps.lightpanda-cache.outputs.cache-hit != 'true'
+        run: |
+          curl -fL -o lightpanda https://github.com/lightpanda-io/browser/releases/download/nightly/lightpanda-x86_64-linux
+          chmod a+x lightpanda
+
+      - name: Serve site locally
+        run: |
+          python3 -m http.server 8931 --bind 127.0.0.1 &
+          for i in $(seq 1 30); do
+            curl -sf -o /dev/null http://127.0.0.1:8931/chat/ && break
+            sleep 0.5
+          done
+          curl -sf -o /dev/null http://127.0.0.1:8931/chat/
+
+      - name: Check /chat/ for JS errors
+        env:
+          LIGHTPANDA_BIN: ./lightpanda
+          LIGHTPANDA_DISABLE_TELEMETRY: "true"
+          CHECK_URL: ${{ inputs.url }}
+        run: node scripts/check-chat-js-errors.mjs "${CHECK_URL:-http://127.0.0.1:8931/chat/}"
+
+      - name: Upload DOM dump on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chat-dom-dump
+          path: chat-dom-dump.html
+          if-no-files-found: ignore
