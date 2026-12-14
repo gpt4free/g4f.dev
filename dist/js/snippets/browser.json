@@ -1,0 +1,32 @@
+{
+    "_meta": {
+        "page": "browser",
+        "comment": "UI text snippets of browser.html grouped by the headline/title of the section they appear in. The group name is sent as translation context alongside each snippet in the challenge worker's batch translation challenges (kind=translations). Groups starting with '_' are metadata."
+    },
+    "Page": [
+        "G4F - AI Web Browser Tool",
+        "GPT4Free",
+        "Chat",
+        "Docs",
+        "API",
+        "Tools",
+        "Apps",
+        "Community",
+        "Sign in",
+        "Open chat",
+        "Back to Dashboard",
+        "AI Web Browser Tool",
+        "GPT4Free home",
+        "Main",
+        "GPT4Free on GitHub",
+        "Toggle color theme",
+        "Menu"
+    ],
+    "AI Web Browser & Search": [
+        "AI Web Browser & Search",
+        "Perform real-time web searches, fetch live news, and summarize online context using G4F backend tools.",
+        "Search",
+        "Enter a search query above to browse the web with AI intelligence.",
+        "Search the web or type query (e.g. latest tech news)..."
+    ]
+}

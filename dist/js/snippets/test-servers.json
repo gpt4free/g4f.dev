@@ -1,0 +1,49 @@
+{
+    "_meta": {
+        "page": "test-servers",
+        "comment": "UI text snippets of test-servers.html grouped by the headline/title of the section they appear in. The group name is sent as translation context alongside each snippet in the challenge worker's batch translation challenges (kind=translations). Groups starting with '_' are metadata."
+    },
+    "Page": [
+        "G4F - Server Tester",
+        "GPT4Free",
+        "Chat",
+        "Docs",
+        "API",
+        "Tools",
+        "Apps",
+        "Community",
+        "Sign in",
+        "Open chat",
+        "G4F",
+        "Stats",
+        "Server Tester",
+        "GPT4Free home",
+        "Main",
+        "GPT4Free on GitHub",
+        "Toggle color theme",
+        "Menu"
+    ],
+    "Server Tester": [
+        "Test all public g4f.space custom servers and identify working providers.",
+        "Concurrency",
+        "Timeout (s)",
+        "Run Tests",
+        "Export JSON",
+        "Copy Hidden List",
+        "Total",
+        "Working",
+        "Not Working",
+        "Pending",
+        "All",
+        "Status",
+        "Label",
+        "Server ID",
+        "Base URL",
+        "Models",
+        "Model Used",
+        "Elapsed",
+        "Response / Error",
+        "Click \"Run Tests\" to start.",
+        "G4F_SPACE_API_KEY (optional)"
+    ]
+}

@@ -1,0 +1,266 @@
+{
+    "_meta": {
+        "page": "privacy",
+        "comment": "UI text snippets of privacy.html grouped by the headline/title of the section they appear in. The group name is sent as translation context alongside each snippet in the challenge worker's batch translation challenges (kind=translations). Groups starting with '_' are metadata."
+    },
+    "Page": [
+        "Privacy Policy · GPT4Free",
+        "Skip to content",
+        "GPT4Free",
+        "Chat",
+        "Docs",
+        "API",
+        "Tools",
+        "Apps",
+        "Community",
+        "Sign in",
+        "Open chat",
+        "Legal",
+        "GPT4Free home",
+        "Main",
+        "GPT4Free on GitHub",
+        "Toggle color theme",
+        "Menu"
+    ],
+    "Privacy Policy Datenschutzerklärung": [
+        "Privacy Policy",
+        "Datenschutzerklärung",
+        "Last updated: October 22, 2026 | Version 1.2",
+        "English",
+        "Deutsch",
+        "Short version:",
+        "Kurzfassung:",
+        "Language"
+    ],
+    "1. Controller": [
+        "1. Controller",
+        "The controller responsible for this website within the meaning of Art. 4 No. 7 GDPR is the private operator of the GPT4Free project (a privately hosted developer located in Germany). Because this is a non-commercial private project without commercial intent, no postal address is mandated or published here in accordance with § 5 DDG (German Digital Services Act, formerly TMG, which applies only to commercial digital services) and Art. 30 (2) GDPR considerations for small-scale processing. You can reach the controller at any time via the community page:",
+        "g4f.dev/community"
+    ],
+    "2. Data we process": [
+        "2. Data we process",
+        "Data",
+        "Purpose",
+        "Legal basis (GDPR)",
+        "Retention",
+        "Server log files (IP address, time, requested URL, user agent)",
+        "Technical provision of the website, abuse and attack prevention",
+        "Art. 6 (1) lit. f GDPR (legitimate interest in secure operation)",
+        "Automatic deletion after max. 14 days",
+        "Local storage entries in your browser (settings, conversations, preferences)",
+        "Saving your settings and chat history",
+        "locally on your own device",
+        "Art. 6 (1) lit. f GDPR / § 25 (2) No. 2 TDDDG (technically strictly necessary for service requested by user, in your sole control)",
+        "Until you delete them in your browser or in the chat settings",
+        "Optional synced conversations (Secret Storage / Cloud Sync — strictly opt-in)",
+        "Art. 6 (1) lit. a / lit. b GDPR (explicit consent / contractual provision of requested sync feature)",
+        "Until you delete individual conversations, clear remote storage, or delete your member account",
+        "Prompts and uploaded files that you send in",
+        "/chat/",
+        "Forwarding to the selected or automatically chosen AI provider to generate a response",
+        "Art. 6 (1) lit. a GDPR (consent — requested before first use)",
+        "Optional member session (only if you actively log in)",
+        "Authentication for quota features",
+        "Art. 6 (1) lit. b GDPR",
+        "Until logout / session expiry",
+        "Account data of optional member accounts (e.g. login identifier, quota status, ban status)",
+        "Authentication, provision of quota features, enforcement of bans and abuse prevention",
+        "Art. 6 (1) lit. b / lit. f GDPR",
+        "At least 90 days after last use or deletion, so that bans and quota abuse remain traceable",
+        "Usage logs (IP address, time, request patterns)",
+        "Detecting multiple accounts, quota abuse and attacks",
+        "Art. 6 (1) lit. f GDPR",
+        "Excerpts of prompts and responses",
+        "Abuse prevention and investigation of violations of the",
+        "Terms of Service"
+    ],
+    "3. What we do not do": [
+        "3. What we do",
+        "not",
+        "do",
+        "No advertising in the chat itself, no tracking pixels of our own, no analytics profiling, no fingerprinting. The homepage and documentation may, however, display ads served by Google AdSense (see section 7).",
+        "No selling or renting of personal data — there is no business model that involves your data."
+    ],
+    "4. Third-party AI providers (essential information)": [
+        "4. Third-party AI providers (essential information)",
+        "g4f.dev is an",
+        "aggregator and proxy",
+        ": when you send a chat message, the prompt is forwarded to one of over 100 third-party AI endpoints (the \"providers\"). Which provider is used is shown to you in the chat interface for every single answer (\"Provider: … with …\"). If you select",
+        "Provider: Auto",
+        ", the system picks a working provider automatically and displays the actually used one afterwards.",
+        "For these external providers, their own privacy policies apply. We have no influence on whether and how they log, store or train with your prompts.",
+        "Assume that every prompt can be stored by the receiving provider.",
+        "A current, community-maintained list of the endpoints in use can be found in the open-source repository (",
+        "g4f/Provider"
+    ],
+    "5. Hosting": [
+        "5. Hosting",
+        "The website is operated on infrastructure of Cloudflare, Inc., 101 Townsend St, San Francisco, CA (Cloudflare Pages/Workers) including a CDN edge presence in the EU. When you access the site, Cloudflare technically processes connection data (IP address, TLS metadata) as our processor and as a controller for DDoS protection. Cloudflare's privacy policy applies:",
+        "cloudflare.com/privacypolicy",
+        "Die Website wird auf Infrastruktur der Cloudflare, Inc., 101 Townsend St, San Francisco, CA (Cloudflare Pages/Workers) betrieben, inklusive CDN-Kantenpräsenz in der EU. Beim Aufruf der Seite verarbeitet Cloudflare technisch bedingt Verbindungsdaten (IP-Adresse, TLS-Metadaten) als unser Auftragsverarbeiter und als Verantwortlicher für DDoS-Schutz. Es gilt die Datenschutzerklärung von Cloudflare:"
+    ],
+    "6. Cookies, local storage & conversation storage (where conversations are stored)": [
+        "6. Cookies, local storage & conversation storage (where conversations are stored)",
+        "We do not set any tracking or marketing cookies.",
+        "Where conversations are stored by default:",
+        "The chat interface uses your browser's local storage (IndexedDB / localStorage) exclusively to save",
+        "your own",
+        "settings (e.g. dark mode, selected provider) and conversation history locally on your own device. This storage is technically necessary for the service you requested (§ 25 (2) No. 2 TDDDG) and remains in your sole control. Conversations are never uploaded to any central server or database by default. You can clear your stored conversations at any time in the chat settings (\"Clear all conversations\") or via your browser (\"Clear site data\").",
+        "Opt-in Secret Storage & Cloud Sync:",
+        "If you use an optional member account, you may choose to enable cross-device conversation sync (\"Auto-upload to Secret Storage\" or manual sync). This feature is strictly",
+        "opt-in",
+        "and disabled by default:",
+        "Cloud mode (g4f.space):",
+        "All conversations are encrypted client-side directly inside your browser using authenticated AES-256-GCM encryption with your personal workspace secret key before transmission. Only encrypted ciphertext blobs are sent to and stored on the cloud infrastructure. The Operator and hosting servers receive zero plaintext conversation data and have no technical means to decrypt or read your chats.",
+        "Local server mode:",
+        "When running or connecting to a self-hosted instance, conversations are synchronized to your designated local workspace under your credentials.",
+        "Full user control:",
+        "You can turn off synchronization at any time in the chat settings, export conversations to a local JSON file, or permanently delete conversations from both your device and remote secret storage."
+    ],
+    "7. Advertising — Google AdSense": [
+        "7. Advertising — Google AdSense",
+        "On the homepage and in the documentation, we may display ads served by Google AdSense (Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland, and Google LLC, 1600 Amphitheatre Parkway, Mountain View, CA, USA). The chat itself remains free of advertising.",
+        "policies.google.com/privacy",
+        "and",
+        "policies.google.com/technologies/ads"
+    ],
+    "8. Your rights": [
+        "8. Your rights",
+        "Under the GDPR you have the right to information (Art. 15), rectification (Art. 16), erasure (Art. 17), restriction of processing (Art. 18), data portability (Art. 20) and objection (Art. 21). Since we operate without mandatory accounts and without central storage of your conversations, in most cases",
+        "you yourself",
+        "hold all of your data locally — deleting it in your browser is the fastest form of \"erasure\". For users who have opted into Secret Storage / Cloud Sync, synced conversations can be downloaded or permanently deleted at any time directly from the chat settings. For stored account data, usage logs or prompt excerpts, contact us via",
+        ". You also have the right to lodge a complaint with a supervisory authority, in Germany e.g. with the",
+        "LDI NRW",
+        "or the authority responsible for your place of residence."
+    ],
+    "9. Data security": [
+        "9. Data security"
+    ],
+    "10. Changes to this policy": [
+        "10. Changes to this policy",
+        "We may adapt this policy to legal or technical developments. The version linked in the footer of g4f.dev is always the current one."
+    ],
+    "1. Verantwortlicher": [
+        "1. Verantwortlicher"
+    ],
+    "2. Welche Daten wir verarbeiten": [
+        "2. Welche Daten wir verarbeiten",
+        "Daten",
+        "Zweck",
+        "Rechtsgrundlage (DSGVO)",
+        "Speicherdauer",
+        "Server-Logfiles (IP-Adresse, Zeitpunkt, abgerufene URL, User-Agent)",
+        "Technische Bereitstellung der Website, Missbrauchs- und Angriffsabwehr",
+        "Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse am sicheren Betrieb)",
+        "Automatische Löschung nach spätestens 14 Tagen",
+        "Local-Storage-Einträge in Ihrem Browser (Einstellungen, Unterhaltungen)",
+        "Speicherung Ihrer Einstellungen und des Chatverlaufs",
+        "lokal auf Ihrem eigenen Gerät",
+        "Art. 6 Abs. 1 lit. f DSGVO / § 25 Abs. 2 Nr. 2 TDDDG (technisch notwendig, allein in Ihrer Kontrolle)",
+        "Bis Sie diese im Browser oder in den Chat-Einstellungen löschen",
+        "Optionale synchronisierte Unterhaltungen (Secret Storage / Cloud Sync — strenges Opt-in)",
+        "Art. 6 Abs. 1 lit. a / lit. b DSGVO (ausdrückliche Einwilligung / vertragliche Bereitstellung des gewünschten Synchronisierungsdienstes)",
+        "Bis Sie einzelne Unterhaltungen löschen, den Remote-Speicher leeren oder Ihr Mitgliedskonto löschen",
+        "Prompts und hochgeladene Dateien, die Sie in",
+        "senden",
+        "Weiterleitung an den gewählten bzw. automatisch gewählten KI-Anbieter zur Antwortgenerierung",
+        "Art. 6 Abs. 1 lit. a DSGVO (Einwilligung — wird vor der ersten Nutzung abgefragt)",
+        "Optionale Mitglieds-Sitzung (nur bei aktivem Login)",
+        "Authentifizierung für Kontingent-Funktionen",
+        "Art. 6 Abs. 1 lit. b DSGVO",
+        "Bis zum Logout / Sitzungsablauf",
+        "Kontodaten optionaler Mitgliedskonten (z. B. Login-Kennung, Kontingent-Status, Sperr-Status)",
+        "Authentifizierung, Bereitstellung von Kontingent-Funktionen, Durchsetzung von Sperren und Missbrauchsprävention",
+        "Art. 6 Abs. 1 lit. b / lit. f DSGVO",
+        "Mindestens 90 Tage nach letzter Nutzung oder Löschung, damit Sperren und Kontingent-Missbrauch nachvollziehbar bleiben",
+        "Nutzungsprotokolle (IP-Adresse, Zeitpunkt, Anfragemuster)",
+        "Erkennung von Mehrfachkonten, Kontingent-Missbrauch und Angriffen",
+        "Art. 6 Abs. 1 lit. f DSGVO",
+        "Auszüge aus Prompts und Antworten",
+        "Missbrauchsprävention und Aufklärung von Verstößen gegen die",
+        "Nutzungsbedingungen"
+    ],
+    "3. Was wir nicht tun": [
+        "3. Was wir",
+        "nicht",
+        "tun",
+        "Keine Werbung im Chat selbst, keine eigenen Tracking-Pixel, kein Analyse-Profilbing, kein Fingerprinting. Auf der Startseite und in der Dokumentation kann jedoch Werbung über Google AdSense eingeblendet werden (siehe Abschnitt 7).",
+        "Kein Verkauf oder Vermieten personenbezogener Daten — es gibt kein Geschäftsmodell, das Ihre Daten einbezieht."
+    ],
+    "4. Externe KI-Anbieter (wesentliche Information)": [
+        "4. Externe KI-Anbieter (wesentliche Information)",
+        "g4f.dev ist ein",
+        "Aggregator und Proxy",
+        ": Wenn Sie eine Chat-Nachricht senden, wird Ihr Prompt an einen von über 100 externen KI-Endpunkten (die „Provider“) weitergeleitet. Welcher Anbieter verwendet wird, zeigt Ihnen die Chat-Oberfläche für jede einzelne Antwort an („Provider: … with …“). Bei der Auswahl",
+        "wählt das System automatisch einen funktionierenden Anbieter aus und zeigt den tatsächlich genutzten danach an.",
+        "Für diese externen Anbieter gelten deren eigene Datenschutzhinweise. Wir haben keinen Einfluss darauf, ob und wie diese Ihre Prompts protokollieren, speichern oder zum Training verwenden.",
+        "Gehen Sie davon aus, dass jeder Prompt vom empfangenden Anbieter gespeichert werden kann.",
+        "Eine aktuelle, von der Community gepflegte Liste der genutzten Endpunkte finden Sie im Open-Source-Repository ("
+    ],
+    "6. Cookies, Local Storage & Unterhaltungsspeicherung (Wo Unterhaltungen gespeichert werden)": [
+        "6. Cookies, Local Storage & Unterhaltungsspeicherung (Wo Unterhaltungen gespeichert werden)",
+        "Wir setzen keine Tracking- oder Marketing-Cookies.",
+        "Standardmäßige Speicherung von Unterhaltungen:",
+        "Die Chat-Oberfläche nutzt den Local Storage Ihres Browsers (IndexedDB / localStorage) ausschließlich, um",
+        "Ihre eigenen",
+        "Einstellungen (z. B. Dunkelmodus, gewählter Provider) und den Unterhaltungsverlauf lokal auf Ihrem Gerät zu speichern. Diese Speicherung ist für die von Ihnen angeforderte Funktion technisch notwendig (§ 25 Abs. 2 Nr. 2 TDDDG) und verbleibt in Ihrer alleinigen Kontrolle. Unterhaltungen werden standardmäßig niemals an einen zentralen Server oder eine Datenbank übertragen. Sie können Ihre gespeicherten Unterhaltungen jederzeit in den Chat-Einstellungen („Alle Unterhaltungen löschen“) oder über Ihren Browser („Websitedaten löschen“) entfernen.",
+        "Opt-in Secret Storage & Cloud-Synchronisierung:",
+        "Sofern Sie ein optionales Mitgliedskonto nutzen, können Sie die Synchronisierung Ihrer Unterhaltungen aktivieren („Auto-upload to Secret Storage“ oder manueller Sync). Diese Funktion ist rein",
+        "freiwillig (Opt-in)",
+        "und standardmäßig deaktiviert:",
+        "Cloud-Modus (g4f.space):",
+        "Alle Unterhaltungen werden direkt in Ihrem Browser clientseitig mit dem modernen Authentifizierungsstandard AES-256-GCM und Ihrem persönlichen Workspace-Secret verschlüsselt, bevor sie übertragen werden. An die Cloud-Infrastruktur werden ausschließlich verschlüsselte Chiffrate übermittelt und gespeichert. Der Betreiber und die Server erhalten keinerlei Klartextdaten und haben keine Möglichkeit, Ihre Chats zu entschlüsseln oder einzusehen.",
+        "Lokaler Servermodus:",
+        "Bei Anbindung an eine eigene, lokal gehostete Instanz werden die Unterhaltungen in Ihren dortigen Workspace unter Ihren Zugangsdaten synchronisiert.",
+        "Vollständige Nutzerkontrolle:",
+        "Sie können die Synchronisierung jederzeit in den Einstellungen deaktivieren, Unterhaltungen lokal exportieren oder Unterhaltungen sowohl lokal als auch aus dem Remote-Speicher dauerhaft löschen."
+    ],
+    "7. Werbung — Google AdSense": [
+        "7. Werbung — Google AdSense",
+        "Auf der Startseite und in der Dokumentation können wir Werbung über Google AdSense einblenden (Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland, sowie Google LLC, 1600 Amphitheatre Parkway, Mountain View, CA, USA). Der Chat selbst bleibt werbefrei.",
+        "und"
+    ],
+    "8. Ihre Rechte": [
+        "8. Ihre Rechte",
+        "Sie haben nach der DSGVO das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21). Da wir ohne Pflichtkonten und ohne zentrale Speicherung Ihrer Unterhaltungen betreiben, liegen Ihre Daten in den meisten Fällen",
+        "bei Ihnen selbst",
+        "lokal — das Löschen im Browser ist die schnellste Form der „Löschung“. Nutzer, die das Secret Storage / Cloud Sync per Opt-in aktiviert haben, können synchronisierte Unterhaltungen jederzeit direkt über die Chat-Einstellungen herunterladen oder dauerhaft löschen. Für gespeicherte Kontodaten, Nutzungsprotokolle oder Prompt-Auszüge erreichen Sie uns über",
+        ". Zudem haben Sie das Recht, sich bei einer Aufsichtsbehörde zu beschweren, in Deutschland z. B. bei der",
+        "oder der für Ihren Wohnort zuständigen Stelle."
+    ],
+    "9. Datensicherheit": [
+        "9. Datensicherheit"
+    ],
+    "10. Änderungen dieser Erklärung": [
+        "10. Änderungen dieser Erklärung",
+        "Wir können diese Datenschutzerklärung an rechtliche oder technische Entwicklungen anpassen. Die im Fußbereich von g4f.dev verlinkte Fassung ist stets die aktuelle.",
+        "An open-source project that makes AI models reachable through one free, OpenAI-compatible interface. Not affiliated with OpenAI."
+    ],
+    "Product": [
+        "Product",
+        "Playground",
+        "Search",
+        "Downloads"
+    ],
+    "Developers": [
+        "Developers",
+        "Documentation",
+        "Hosted endpoints",
+        "API reference",
+        "Providers",
+        "Status",
+        "Usage stats"
+    ],
+    "Project": [
+        "Project",
+        "Manifesto",
+        "Members",
+        "Transparency",
+        "GitHub",
+        "Discord",
+        "GPT4Free contributors",
+        "Privacy",
+        "Terms",
+        "Site source"
+    ]
+}
