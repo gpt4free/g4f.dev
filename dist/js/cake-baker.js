@@ -1433,15 +1433,11 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
         }
         @media (max-width: 640px) {
             #g4f-cake-panel { right: 10px; bottom: auto; top: 60px; }
-            /* On phones the collapsed pill keeps its label and a full-size
-               tap target (>= 44px) instead of shrinking to a status dot
-               that is almost impossible to hit. */
+            /* On phones the collapsed pill keeps its label. */
             /* While baking is off the toggle stays visible: it is the only
                way to turn baking back on from the pill. */
             #g4f-cake-panel.minimized:not(.off) .g4f-cake-toggle { display: none; }
-            #g4f-cake-panel.minimized .g4f-cake-card { padding: 4px 8px 4px 4px; }
-            #g4f-cake-panel .g4f-cake-expand { min-height: 44px; padding: 10px 12px; }
-            #g4f-cake-panel .g4f-cake-toggle { min-height: 36px; }
+            #g4f-cake-panel.minimized .g4f-cake-card { padding: 6px 10px; }
         }
         #g4f-cake-panel .g4f-cake-card {
             width: 232px; padding: 10px 12px 12px;
@@ -1454,30 +1450,29 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
         }
         #g4f-cake-panel.g4f-cake-dragging .g4f-cake-card { opacity: 0.92; }
         #g4f-cake-panel .g4f-cake-head {
-            display: flex; align-items: center; gap: 8px; min-height: 36px;
+            display: flex; align-items: center; gap: 8px;
             margin-bottom: 10px; cursor: grab; touch-action: none;
             -webkit-user-select: none; user-select: none;
         }
         #g4f-cake-panel.g4f-cake-dragging .g4f-cake-head { cursor: grabbing; }
         #g4f-cake-panel .g4f-cake-expand {
-            display: inline-flex; align-items: center; gap: 8px; flex: 1; min-width: 0;
-            /* Generous hit area: this button is the opener for the whole
-               widget, and also its drag handle (click vs. drag is decided
-               by movement, see onPanelPointerDown). */
-            min-height: 36px; padding: 8px 10px; margin: -4px 0 -4px -6px;
+            display: inline-flex; align-items: center; gap: 7px; flex: 1; min-width: 0;
+            /* The opener for the whole widget, and also its drag handle
+               (click vs. drag is decided by movement, see onPanelPointerDown). */
+            padding: 0;
             border: 0; border-radius: 999px; background: none; color: #a1a1aa; cursor: grab;
             touch-action: none;
-            font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1; letter-spacing: 0.05em; text-transform: uppercase;
+            font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: 0.05em; text-transform: uppercase;
         }
         #g4f-cake-panel.g4f-cake-dragging .g4f-cake-expand { cursor: grabbing; }
         #g4f-cake-panel .g4f-cake-expand:hover { color: #f4f4f5; }
-        #g4f-cake-panel .g4f-cake-dot { width: 8px; height: 8px; border-radius: 50%; background: #52525b; flex: none; }
+        #g4f-cake-panel .g4f-cake-dot { width: 6px; height: 6px; border-radius: 50%; background: #52525b; flex: none; }
         #g4f-cake-panel.running .g4f-cake-dot { background: #3fcf8e; box-shadow: 0 0 0 3px rgba(63, 207, 142, 0.18); }
-        #g4f-cake-panel .g4f-cake-chevron { width: 14px; height: 14px; flex: none; transition: transform 0.15s; transform: rotate(180deg); }
+        #g4f-cake-panel .g4f-cake-chevron { width: 10px; height: 10px; flex: none; transition: transform 0.15s; transform: rotate(180deg); }
         #g4f-cake-panel.minimized .g4f-cake-chevron { transform: none; }
         #g4f-cake-panel .g4f-cake-toggle {
-            border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px; padding: 6px 12px; min-height: 32px;
-            font-family: inherit; font-size: 11.5px; font-weight: 600; line-height: 1.2; cursor: pointer; letter-spacing: 0.04em;
+            border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px; padding: 3px 10px;
+            font-family: inherit; font-size: 10.5px; font-weight: 600; line-height: 1.2; cursor: pointer; letter-spacing: 0.04em;
             background: transparent; transition: background 0.15s, color 0.15s, border-color 0.15s;
         }
         #g4f-cake-panel .g4f-cake-toggle.on { color: #3fcf8e; border-color: rgba(63, 207, 142, 0.35); }
@@ -1504,7 +1499,7 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
         }
         #g4f-cake-panel .g4f-cake-limit[hidden] { display: none; }
         #g4f-cake-panel .g4f-cake-limit-icon { flex: 0 0 auto; }
-        #g4f-cake-panel.minimized .g4f-cake-card { width: auto; padding: 4px 6px 4px 8px; border-radius: 999px; }
+        #g4f-cake-panel.minimized .g4f-cake-card { width: auto; padding: 6px 6px 6px 12px; border-radius: 999px; }
         #g4f-cake-panel.minimized .g4f-cake-head { margin-bottom: 0; }
         #g4f-cake-panel.minimized .g4f-cake-row,
         #g4f-cake-panel.minimized .g4f-cake-status,

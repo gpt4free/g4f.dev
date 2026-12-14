@@ -111,9 +111,9 @@ Searches for media files based on search terms.
 
 #### Upload Cookies
 ```
-POST /backend-api/v2/upload_cookies
+POST /v1/upload_cookies
 ```
-Uploads cookie files for authentication with providers.
+Uploads cookie files (`.json` or `.har`, multipart field `files`) for authentication with providers. The former `/backend-api/v2/upload_cookies` route was removed.
 
 ### Chat Sharing
 

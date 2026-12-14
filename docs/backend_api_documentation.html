@@ -204,9 +204,9 @@
 </code></pre>
 <p>Searches for media files based on search terms.</p>
 <h4>Upload Cookies</h4>
-<pre class="notranslate"><code class="notranslate">POST /backend-api/v2/upload_cookies
+<pre class="notranslate"><code class="notranslate">POST /v1/upload_cookies
 </code></pre>
-<p>Uploads cookie files for authentication with providers.</p>
+<p>Uploads cookie files (<code>.json</code> or <code>.har</code>, multipart field <code>files</code>) for authentication with providers. The former <code>/backend-api/v2/upload_cookies</code> route was removed.</p>
 <h3>Chat Sharing</h3>
 <h4>Get Shared Chat</h4>
 <pre class="notranslate"><code class="notranslate">GET /backend-api/v2/chat/&lt;share_id&gt;
