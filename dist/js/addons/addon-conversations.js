@@ -93,7 +93,7 @@ async function set_conversation_title(conversation_id, title) {
         if (window.conversation_id == conversation_id) {
             window.conversation_id = new_id;
         }
-        add_url_to_history(`#${new_id}`);
+        add_url_to_history(`#${encodeURIComponent(new_id)}`);
     }
     await save_conversation(conversation);
 }
@@ -279,16 +279,20 @@ const on_preset_conversation = async (conversation_id) => {
     await set_conversation(conversation.id);
 }
 
-const set_conversation = async (conversation_id) => {
+const set_conversation = async (conversation_id, pushHistory = true) => {
     if (title_ids_storage[conversation_id]) {
         conversation_id = title_ids_storage[conversation_id];
     }
-    add_url_to_history(`#${conversation_id}`);
+    if (pushHistory) add_url_to_history(`#${encodeURIComponent(conversation_id)}`);
+    window.privateConversation = null;
+    window.privateChat = false;
     window.conversation_id = conversation_id;
 
     window.suggestions = null;
     await clear_conversation();
-    await load_conversation(await get_conversation(conversation_id));
+    const conversation = await get_conversation(conversation_id);
+    if (window.conversation_id !== conversation_id) return;
+    await load_conversation(conversation);
     play_last_message();
     load_conversations();
     hide_sidebar(true);
@@ -351,7 +355,7 @@ const load_conversation = async (conversation, append = false) => {
     let messages = conversation?.items || [];
     console.debug("Conversation:", conversation.id)
 
-    let conversation_title = conversation.new_title || conversation.title;
+    const conversation_title = conversation.new_title || conversation.title || (conversation.id ? framework.translate("No Title", false) : "");
     const title = conversation_title ? `${conversation_title} - G4F` : window.title;
     if (title) {
         document.title = title;
@@ -661,7 +665,8 @@ async function add_conversation(conversation_id) {
         conversation_id = window.conversation_id = generateUUID();
     }
     if (!conversation_id) {
-        window.privateConversation = {
+        // Reuse the in-memory chat; handle_ask calls this for every turn.
+        window.privateConversation ??= {
             id: conversation_id,
             title: "",
             added: Date.now(),
@@ -679,7 +684,7 @@ async function add_conversation(conversation_id) {
             items: [],
         }));
     }
-    add_url_to_history(`#${conversation_id}`);
+    add_url_to_history(`#${encodeURIComponent(conversation_id)}`);
 }
 
 async function save_system_message() {

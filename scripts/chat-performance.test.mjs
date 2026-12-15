@@ -116,3 +116,37 @@ test("first-paint UI is not replaced by async content", () => {
     assert.match(language, /render\(\);/);
     assert.doesNotMatch(language, /listEl\.innerHTML = `<div class="loading"/);
 });
+
+test("the counter follows input and focus, including pasted Unicode text", async () => {
+    const { runInNewContext } = await import("node:vm");
+    const userInput = new EventTarget();
+    const chatPrompt = new EventTarget();
+    const inputCount = {};
+    let coarse = false;
+    let enabled = true;
+    const context = {
+        userInput, chatPrompt, inputCount,
+        ChatAddons: {register() {}},
+        window: {addEventListener() {}, matchMedia: () => ({matches: coarse})},
+        appStorage: {getItem: () => String(enabled)},
+        addonsLoaded: Promise.resolve(),
+        framework: {translate: (key) => key},
+        filter_message: (text) => text,
+        get_selected_model: () => "",
+    };
+    runInNewContext(addonSettings.split("export default")[0], context);
+    await context.addonsLoaded;
+
+    userInput.value = "Hello world";
+    userInput.dispatchEvent(new Event("input"));
+    assert.equal(inputCount.innerText, "(2 words, 10 chars, 3 tokens)");
+    chatPrompt.value = "Я пишу українською";
+    chatPrompt.dispatchEvent(new Event("input"));
+    assert.equal(inputCount.innerText, "(3 words, 16 chars, 5 tokens)");
+    coarse = true;
+    userInput.dispatchEvent(new Event("focus"));
+    assert.equal(inputCount.innerText, "(3 tokens)");
+    enabled = false;
+    userInput.dispatchEvent(new Event("input"));
+    assert.equal(inputCount.innerText, "");
+});

@@ -2,10 +2,10 @@
 
 ## Table of Contents
    - [Introduction](#introduction)
-   - [Running the Inference API](#running-the-interference-api)
+   - [Running the Inference API](#running-the-inference-api)
    - [From PyPI Package](#from-pypi-package)
    - [From Repository](#from-repository)
-   - [Using the Inference API](#using-the-interference-api)
+   - [Using the Inference API](#using-the-inference-api)
    - [Basic Usage](#basic-usage)
    - [Using the OpenAI Library](#using-the-openai-library)
    - [With Requests Library](#with-requests-library)

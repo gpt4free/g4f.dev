@@ -17,6 +17,8 @@
 .docs-nav a[aria-current="page"] { color: var(--text); background: var(--surface-2); font-weight: 550; box-shadow: inset 2px 0 0 var(--accent); }
 
 .docs-main { min-width: 0; max-width: 760px; }
+.docs-article { overflow-wrap: anywhere; }
+.docs-article table { overflow-wrap: normal; }
 .docs-article > :first-child { margin-top: 0; }
 .docs-article h1:first-child + p { font-size: 18px; color: var(--text-2); }
 .docs-article h2 { padding-top: 24px; border-top: 1px solid var(--line); }
@@ -33,6 +35,10 @@
 .docs-article .code-copy { position: absolute; top: 8px; right: 8px; opacity: 0; transition: opacity .15s; background: var(--bg-raised); }
 .docs-article pre:hover .code-copy, .docs-article .highlight:hover .code-copy, .docs-article .code-copy:focus-visible { opacity: 1; }
 .docs-article .code-copy.is-copied { opacity: 1; }
+@media (hover: none) {
+  .docs-article .code-copy { opacity: 1; }
+  .docs-article .highlight pre { padding-top: 44px; }
+}
 .docs-article details { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; }
 .docs-article summary { cursor: pointer; color: var(--text); font-weight: 550; }
 .docs-article kbd { font-size: 12px; }
@@ -62,13 +68,24 @@
 .docs-toc li a.is-active { color: var(--text); border-left-color: var(--accent); }
 .docs-toc:has(ol:empty) { visibility: hidden; }
 
-.docs-shell:has(.docs-hub-marker), .docs-hub .docs-shell { grid-template-columns: 220px minmax(0, 1fr); }
+@media (min-width: 1181px) {
+  .docs-shell:has(.docs-hub-marker), .docs-hub .docs-shell { grid-template-columns: 220px minmax(0, 1fr); }
+}
+.docs-hub .code-bar { overflow-x: auto; }
+.docs-hub .code-bar button { flex-shrink: 0; white-space: nowrap; }
+@media (max-width: 460px) {
+  .docs-hub .code-bar button { padding-inline: 6px; }
+  .docs-hub .code-bar [data-copy-label] { display: none; }
+}
 .docs-hub .docs-toc { display: none; }
 .docs-hub .docs-main { max-width: 920px; }
 .docs-hub .cell h3 { font-size: 16px; letter-spacing: -0.01em; }
 .docs-hub .cell p { font-size: 14.5px; line-height: 1.55; }
 /* The article's own table of contents duplicates the sidebar list. */
-@media (min-width: 1181px) { .docs-article .inline-toc { display: none; } }
+@media (min-width: 1181px) {
+  /* Back to Top can target the inline contents directly. */
+  .docs-article .inline-toc:not(:target):not(:target + .inline-toc) { display: none; }
+}
 
 @media (max-width: 1180px) {
   .docs-shell { grid-template-columns: 210px minmax(0, 1fr); }

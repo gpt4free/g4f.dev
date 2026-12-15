@@ -8,7 +8,7 @@ The G4F AsyncClient API is designed to be compatible with the OpenAI API, making
    - [Introduction](#introduction)
    - [Key Features](#key-features)
    - [Getting Started](#getting-started)
-   - [Initializing the Client](#initializing-the-client)
+   - [Initializing the Client](#initializing-the-asyncclient)
    - [Creating Chat Completions](#creating-chat-completions)
    - [Configuration](#configuration)
    - [Explanation of Parameters](#explanation-of-parameters)
@@ -144,6 +144,8 @@ asyncio.run(main())
 ```
 </details>
 
+<a name="streaming-completions"></a>
+
 <details>
 <summary>Streaming Completions</summary>
 
@@ -173,6 +175,8 @@ async def main():
 asyncio.run(main())
 ```
 </details>
+
+<a name="using-a-vision-model"></a>
 
 <details>
 <summary>Using a Vision Model</summary>
@@ -211,6 +215,8 @@ asyncio.run(main())
 ```
 </details>
 
+
+<a name="transcribing-audio-with-chat-completions"></a>
 
 <details>
 <summary>Transcribing Audio with Chat Completions</summary>

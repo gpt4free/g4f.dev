@@ -23,7 +23,8 @@ if (window.ChatAddons && typeof window.ChatAddons.boot === 'function') {
 function add_url_to_history(url) {
     if (!window?.pywebview) {
         try {
-            history.pushState({}, null, url);
+            const next = new URL(url, window.location.href);
+            if (next.href !== window.location.href) history.pushState({}, null, next.href);
         } catch (e) {
             console.error(e);
         }
@@ -31,13 +32,18 @@ function add_url_to_history(url) {
 }
 
 const new_conversation = async (is_private = false, defer_id = false) => {
-    if (window.location.hash) {
+    if (window.location.hash || window.conversation_id || window.privateChat) {
         await clear_conversation();
-        add_url_to_history(is_private ? "#private" : window.location.pathname);
+    }
+    if (is_private) {
+        add_url_to_history("#private");
+    } else if (window.location.hash && window.location.hash !== "#new") {
+        add_url_to_history(window.location.pathname);
     }
     // When defer_id is set (startup), the random conversation id is generated
     // later by addon-load.js. Creating it up front made the initial load ask
     // the backend for an id it cannot know, which always 404'd.
+    window.privateConversation = null;
     window.privateChat = !!is_private;
     if (!defer_id) {
         window.conversation_id = is_private ? null : generateUUID();
@@ -488,7 +494,7 @@ const load_conversations = async () => {
         const starIcon = conversation.star ? `<i onclick="on_preset_conversation(${safeId}, this); return false;" class="fa-solid fa-star" style="margin-right: 12px;"></i>`: '';
         let convo = document.createElement("div");
         convo.classList.add("convo");
-        convo.id = `convo-${framework.escape(String(conversation.id ?? ""))}`;
+        convo.id = `convo-${String(conversation.id ?? "")}`;
         let choise;
         if (document.body.classList.contains("screen-reader")) {
             choise = `<button onclick="on_delete_conversation(${safeId})" class="delete">
@@ -508,7 +514,7 @@ const load_conversations = async () => {
             <a class="left" href="#${encodeURIComponent(String(conversation.id ?? ""))}" onclick="set_conversation(${safeId}); return false;">
                 <i class="fa-regular fa-comments"></i>
                 <span class="datetime">${conversation.updated ? toLocaleDateString(conversation.updated) : ""}</span>
-                <span class="convo-title">${shareIcon} ${framework.escape(conversation.new_title ? conversation.new_title : conversation.title)}</span>
+                <span class="convo-title">${shareIcon} ${framework.escape(conversation.new_title || conversation.title || framework.translate("No Title", false))}</span>
                 ${starIcon}
             </a>
             ${choise}

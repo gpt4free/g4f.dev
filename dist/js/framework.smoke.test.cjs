@@ -182,3 +182,38 @@ test("translateMarked translates cloned UI but not unmarked content", () => {
     assert.equal(button.attrs["aria-label"], "Nachricht senden");
     assert.equal(message.childNodes[0].textContent, "Unrelated model output");
 });
+
+test("listing conversations is read-only even for untitled or older chats", async () => {
+    const context = loadFramework();
+    const old = Date.now() - 2 * 24 * 60 * 60 * 1000;
+    const rows = [
+        {id: "greeting", title: "Trip", added: old, items: [{role: "user", content: "Hi"}, {role: "assistant", content: "Plan"}]},
+        {id: "attachment", title: "", added: old, items: [{role: "user", content: [{type: "file"}]}]},
+        {id: "import", title: "Notes", items: [{role: "assistant", content: "Saved"}]},
+        {id: "new", title: "Draft", added: Date.now(), items: []},
+        {id: "blank", title: "", added: Date.now(), items: []},
+        {id: "stale", title: "Old draft", added: old, items: []},
+    ];
+    const modes = [];
+    const deleted = [];
+    context.withStore = async (mode) => {
+        modes.push(mode);
+        return {store: {
+            delete: (id) => deleted.push(id),
+            openCursor() {
+                const request = {};
+                let index = 0;
+                const next = () => {
+                    const result = index < rows.length ? {value: rows[index++], continue: next} : null;
+                    request.onsuccess({target: {result}});
+                };
+                queueMicrotask(next);
+                return request;
+            },
+        }};
+    };
+    const listed = await context.list_conversations();
+    assert.deepEqual(modes, ["readonly"]);
+    assert.deepEqual(deleted, []);
+    assert.deepEqual(Array.from(listed), rows.slice(0, 4));
+});
