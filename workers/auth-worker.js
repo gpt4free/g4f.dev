@@ -86,6 +86,8 @@ const DISCORD_ACCOUNTS_INDEX_PREFIX = "discord_accounts:";
 const PASSKEY_CREDENTIAL_PREFIX = "passkey_credential:";
 const PASSKEY_CHALLENGE_PREFIX = "passkey_challenge:";
 const PASSKEY_CHALLENGE_TTL = 5 * 60;
+// Temporary login keys without a session (client_credentials grant).
+const TEMP_LOGIN_KEY_TTL = 7 * 24 * 60 * 60;
 const PASSKEY_TIMEOUT_MS = 60 * 1000;
 const DEFAULT_WEBAUTHN_RP_ID = "g4f.space";
 const DEFAULT_WEBAUTHN_RP_NAME = "GPT4Free";
@@ -2491,8 +2493,11 @@ ${buttonsHtml}
               return jsonResponse({ error: "invalid_grant", error_description: "User not found" }, 400, getCorsHeaders(request));
           }
 
-          const { apiKey, expires } = await createTempLoginKey(env, user);
-          const { sessionToken, _ } = await createSession(env, user.id);
+          // The session first: the temporary key is linked to it, so the
+          // key lives as long as the session (also when it is extended).
+          const session = await createSession(env, user.id);
+          const sessionToken = session.sessionToken;
+          const { apiKey, expires } = await createTempLoginKey(env, user, session);
 
           // Set refreshed session cookie
           const cookieHeader = sessionToken
@@ -2545,15 +2550,22 @@ ${buttonsHtml}
    * user and persist it in KV + the user record.  Used by the self-hosted
    * OAuth token endpoint as the access_token issued to clients.
    *
+   * With a session ({sessionToken, expires} from createSession) the key
+   * expires with that session and is extended whenever the session is
+   * (see refreshSessionExpiry), so it never stops working while the
+   * session is still valid.
+   *
    * @returns {Promise<{apiKey: string, expires: number}>} the raw API key
    *   string (to return as access_token) and the expiry as a unix timestamp.
    */
-  async function createTempLoginKey(env, user) {
+  async function createTempLoginKey(env, user, session = null) {
       const apiKey = await generateApiKey(env, user.id);
       const keyHash = await hashApiKey(apiKey);
       const keyPrefix = apiKey.substring(0, 8);
-      const expirationTtl = 7 * 24 * 60 * 60;
-      const expires = Date.now() + expirationTtl * 1000;
+      const expires = session && session.expires
+          ? session.expires * 1000
+          : Date.now() + TEMP_LOGIN_KEY_TTL * 1000;
+      const expirationTtl = Math.max(60, Math.ceil((expires - Date.now()) / 1000));
 
       const keyData = {
           id: generateKeyId(),
@@ -2588,7 +2600,60 @@ ${buttonsHtml}
       user.updated_at = new Date().toISOString();
       await saveUser(env, user);
 
+      if (session && session.sessionToken) {
+          await linkTempKeyToSession(env, session.sessionToken, keyHash);
+      }
+
       return { apiKey, expires: Math.floor(expires / 1000) };
+  }
+
+  /** Remember a temporary key in its session, so extending the session
+   *  extends the key too. */
+  async function linkTempKeyToSession(env, sessionToken, keyHash) {
+      const raw = await env.MEMBERS_KV.get(`session:${sessionToken}`);
+      if (!raw) return;
+      const session = JSON.parse(raw);
+      session.temp_key_hashes = [...new Set([...(session.temp_key_hashes || []), keyHash])];
+      const ttl = Math.max(60, Math.ceil((new Date(session.expires_at).getTime() - Date.now()) / 1000));
+      await env.MEMBERS_KV.put(`session:${sessionToken}`, JSON.stringify(session), { expirationTtl: ttl });
+      invalidateAuthKv(`session:${sessionToken}`);
+  }
+
+  /** Move the expiry of a session's temporary keys to the session's. Keys
+   *  that are gone (revoked or deleted) are dropped from the session. */
+  async function extendSessionTempKeys(env, session, expiresAtMs) {
+      const hashes = session.temp_key_hashes || [];
+      if (!hashes.length) return hashes;
+      const expiresAt = new Date(expiresAtMs).toISOString();
+      const expirationTtl = Math.max(60, Math.ceil((expiresAtMs - Date.now()) / 1000));
+      const alive = [];
+      for (const keyHash of hashes) {
+          const raw = await env.MEMBERS_KV.get(`api_key:${keyHash}`);
+          if (!raw) continue;
+          const info = JSON.parse(raw);
+          info.expires_at = expiresAt;
+          info.expires = Math.floor(expiresAtMs / 1000);
+          await env.MEMBERS_KV.put(`api_key:${keyHash}`, JSON.stringify(info), { expirationTtl });
+          invalidateAuthKv(`api_key:${keyHash}`);
+          alive.push(keyHash);
+      }
+      if (alive.length && session.user_id) {
+          const user = await getUser(env, session.user_id);
+          if (user && Array.isArray(user.api_keys)) {
+              let changed = false;
+              for (const key of user.api_keys) {
+                  if (alive.includes(key.key_hash) && key.is_temporary) {
+                      key.expires_at = expiresAt;
+                      changed = true;
+                  }
+              }
+              if (changed) {
+                  user.updated_at = new Date().toISOString();
+                  await saveUser(env, user);
+              }
+          }
+      }
+      return alive;
   }
 
   /**
@@ -5778,6 +5843,11 @@ const body = await request.json().catch(() => ({}));
             return;
         }
         session.expires_at = new Date(newExpiresAt).toISOString();
+        // Temporary login keys issued with this session live as long as it.
+        if (session.temp_key_hashes && session.temp_key_hashes.length) {
+            session.temp_key_hashes = await extendSessionTempKeys(env, session, newExpiresAt);
+        }
+        invalidateAuthKv(`session:${sessionToken}`);
         await env.MEMBERS_KV.put(
             `session:${sessionToken}`,
             JSON.stringify(session),
@@ -7118,6 +7188,9 @@ const body = await request.json().catch(() => ({}));
   export const __test = {
     calculateUserTier,
     createOrUpdateUser,
+    createSession,
+    createTempLoginKey,
+    refreshSessionExpiry,
     ensureUserLookupIndexes,
     findUserByProviderIdentity,
     getDiscordLink,
