@@ -216,19 +216,26 @@ function load_provider_login_urls(providersListContainer, providers = []) {
         // browser login: Gemini/Google, ChatGPT Account, GLM, Ollama,
         // Arena, GitHub Copilot, …). The named set is a fallback for
         // provider lists cached before the backend advertised `login`.
-        const BACKEND_LOGIN_PROVIDERS = ["Gemini", "OpenaiAccount", "GLM", "Ollama", "Arena"];
+        const BACKEND_LOGIN_PROVIDERS = ["Gemini", "OpenaiAccount", "GLM", "Ollama", "Arena", "Grok", "Copilot"];
         if (provider.login || BACKEND_LOGIN_PROVIDERS.includes(provider.name)) {
             oauthButton = `<button class="oauth-btn" data-provider="${provider.name}" data-login-url="/backend-api/v2/oauth/${provider.name}" title="${framework.translate("Login to")} ${framework.escape(label)}">${framework.translate('Login')}</button>`;
         }
 
         const apiKeyLink = ["Pollinations", "HuggingFace", "Airforce"].includes(provider.name)
-            ? `<a class="get-api-key-link" href="/members.html?provider=${login_provider}&redirect=${encodeURIComponent(window.location.href.split("#")[0])}" data-members-login title="${framework.translate("Login to")} ${framework.escape(label)}">${framework.translate('Login')}</a>`
+            ? `<a class="get-api-key-link oauth-btn" href="/members.html?provider=${login_provider}&redirect=${encodeURIComponent(window.location.href.split("#")[0])}" data-members-login title="${framework.translate("Login to")} ${framework.escape(label)}">${framework.translate('Login')}</a>`
             : (provider.login_url ? `<a class="get-api-key-link" href="${framework.escape(provider.login_url)}" target="_blank" title="${framework.translate("Login to")} ${framework.escape(label)}">${framework.translate('Get API key')}</a>` : "");
+        // Providers with nothing to set (no API key, no login) get no box.
+        if (!apiKeyLink && !oauthButton) {
+            continue;
+        }
         const inputId = `${provider.name}-api_key`;
         const storageKey = provider.name == "Puter" ? "puter.auth.token" : inputId;
+        // Browser-login providers without API keys (ChatGPT Account, Arena,
+        // Gemini, GLM, Grok, …) only get the Login button.
+        const showInput = !!apiKeyLink;
         providerBox.innerHTML = `
             <label for="${inputId}" class="label" title="">${framework.escape(label)}:</label>
-        ` + (apiKeyLink || oauthButton ? `
+        ` + (showInput ? `
             <input type="text" id="${inputId}" name="${provider.name}[api_key]" class="${childs}" placeholder="api_key" autocomplete="off" data-storage-key="${storageKey}"/>
         ` : "") + oauthButton + apiKeyLink;
 
@@ -306,6 +313,13 @@ function load_provider_login_urls(providersListContainer, providers = []) {
                         }
 
                     } else if (result.status === "success") {
+                        // A login can come with an API key (e.g. Ollama with a plan).
+                        if (result.api_key) {
+                            const keyId = `${provider}-api_key`;
+                            appStorage.setItem(keyId, result.api_key);
+                            const keyInput = document.getElementById(keyId);
+                            if (keyInput) keyInput.value = result.api_key;
+                        }
                         showToast("OAuth authentication successful!", "success");
                         await load_providers(providers, {}, providersListContainer, null);
                         selectProviderAfterLogin(provider);
@@ -357,12 +371,13 @@ const oauthToast = (...args) => (typeof window.showToast === "function" ? window
     const style = document.createElement("style");
     style.id = "g4f-oauth-css";
     style.textContent = `
-.provider-login-box .get-api-key-link { display: block; margin-top: 6px; }
+.provider-login-box .get-api-key-link:not(.oauth-btn) { display: block; margin-top: 6px; }
 .provider-item .provider-name { flex: 1 1 auto; min-width: 0; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .provider-item .toogle { flex: 0 0 auto; }
-.provider-login-box .oauth-btn { margin-top: 6px; }
-.g4f-oauth-signin { margin-left: 6px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--blur-border, rgba(255,255,255,.15)); background: var(--colour-1, transparent); color: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
-.g4f-oauth-signin:hover { border-color: var(--accent, #8b5cf6); }
+/* Every login control (backend login, provider OAuth, members login) is
+   an .oauth-btn, so they all look the same. */
+.provider-login-box .oauth-btn, .g4f-oauth-detected .oauth-btn { margin: 6px 6px 0 0; white-space: nowrap; }
+.provider-login-box .oauth-btn.hidden { display: none; }
 .g4f-oauth-signin:disabled { opacity: .6; cursor: progress; }
 .g4f-oauth-signin.hidden, .g4f-oauth-detected.hidden { display: none; }
 .g4f-oauth-detected { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 13px; opacity: .85; }`;
@@ -374,20 +389,29 @@ function addProviderSignIn(providerBox, providerName, label, inputId) {
     if (!PO || !PO.hintForName(providerName)) return;
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "g4f-oauth-signin";
+    button.className = "oauth-btn g4f-oauth-signin";
     button.textContent = framework.translate("Login");
     button.title = `${framework.translate("Sign in to")} ${label}`;
-    providerBox.appendChild(button);
+    // Next to the api_key field, like the other Login buttons.
+    const input = providerBox.querySelector(`#${CSS.escape(inputId)}`);
+    if (input) input.insertAdjacentElement("afterend", button);
+    else providerBox.appendChild(button);
+    // One Login per provider: with a members-page login link, the direct
+    // sign-in stays hidden until discovery confirms it works, then
+    // replaces the link.
+    const membersLink = providerBox.querySelector("a[data-members-login]");
+    if (membersLink) button.classList.add("hidden");
     PO.discover(providerName).then((info) => {
         if (!PO.canSignIn(info)) {
+            if (membersLink) return;
             // No usable OAuth from this origin: keep the button visible
-            // but disabled, the Get-API-key/members link stays usable.
+            // but disabled, the Get-API-key link stays usable.
             button.disabled = true;
             button.title = framework.translate("Login is not available here");
             return;
         }
-        // Direct sign-in replaces the members-page login link.
-        providerBox.querySelector("a[data-members-login]")?.classList.add("hidden");
+        button.classList.remove("hidden");
+        membersLink?.classList.add("hidden");
     });
     button.addEventListener("click", async (event) => {
         event.preventDefault();
@@ -411,7 +435,7 @@ function setupCustomProviderSignIn() {
     baseInput.dataset.oauthReady = "1";
     const row = document.createElement("div");
     row.className = "g4f-oauth-detected hidden";
-    row.innerHTML = `<span class="g4f-oauth-name"></span><button type="button" class="g4f-oauth-signin"></button>`;
+    row.innerHTML = `<span class="g4f-oauth-name"></span><button type="button" class="oauth-btn g4f-oauth-signin"></button>`;
     baseInput.insertAdjacentElement("afterend", row);
     const nameEl = row.querySelector(".g4f-oauth-name"), button = row.querySelector("button");
     let seq = 0, timer = null, current = null;
