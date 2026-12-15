@@ -1,4 +1,4 @@
-const v = "2026.12.12.3";
+const v = "2026.12.15";
 // "framework" is loaded as a classic script (dist/js/framework.js) by the
 // pages themselves — it no longer ships as an addon chunk.
 const addons = [["core", "globals", "worker", "load"], ["init", "chat-tools"], ["cache"], ["photoswipe", "host", "manager"], ["api-worker", "voice-preview", "baked-credits", "highlight", "renderers", "mobile-experience", "ask", "messages", "ask-gpt", "conversations", "settings", "providers-ui", "providers-models", "select-menu", "mobile", "theme-manager", "picker", "chat-transfer"]];
@@ -11,31 +11,35 @@ window.domReady = new Promise((resolve) => {
     }
 });
 
-// Small status pill while the addons load: the last loaded module and a
-// count, then "Ready", then it fades out. role=status, so screen readers
-// announce it without moving focus.
-function showAddonProgress(text, done, total, finished = false) {
-    if (!document.body) return;
-    let el = document.getElementById("addon-loading");
-    if (!el) {
-        el = document.createElement("div");
-        el.id = "addon-loading";
-        el.setAttribute("role", "status");
-        el.className = "notranslate";
-        el.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:9999;padding:4px 10px;"
-            + "border-radius:999px;font:12px/1.6 system-ui,sans-serif;pointer-events:none;"
-            + "background:rgba(20,20,22,.85);color:#ddd;border:1px solid rgba(255,90,31,.35);"
-            + "transition:opacity .4s";
-        document.body.appendChild(el);
+const addonUrl = (name) => `/dist/js/addons/addon-${name}.js?v=${v}`;
+
+// Warm the module map during render-library loading, not at first paint.
+// Modulepreload fetches but does not evaluate a module; dependencies must
+// still execute in the groups above. Import works without this optimization.
+function preloadAddons() {
+    if (!document.createElement("link").relList?.supports?.("modulepreload")) return [];
+    const hints = [];
+    const fragment = document.createDocumentFragment();
+    for (const name of addons.flat()) {
+        const hint = document.createElement("link");
+        hint.rel = "modulepreload";
+        hint.href = addonUrl(name);
+        hint.fetchPriority = "low";
+        hints.push(hint);
+        fragment.append(hint);
     }
-    el.textContent = finished ? `${text} (${total} modules)` : `${text}… ${done}/${total}`;
-    el.style.opacity = "1";
-    clearTimeout(showAddonProgress.timer);
-    if (finished) {
-        showAddonProgress.timer = setTimeout(() => {
-            el.style.opacity = "0";
-            setTimeout(() => el.remove(), 450);
-        }, 900);
+    document.head.append(fragment);
+    return hints;
+}
+
+async function loadAddon(name) {
+    try {
+        const { default: container } = await import(addonUrl(name));
+        window[`addon_${name.replaceAll("-", "_")}`] = container;
+        for (const [key, value] of Object.entries(container || {})) window[key] = value;
+    } catch (error) {
+        // One unavailable optional addon must never hang chat initialization.
+        console.error(`[addons] failed to load addon-${name}`, error);
     }
 }
 
@@ -54,56 +58,37 @@ window.addonsLoaded = new Promise((resolve) => {
     const startLoad = async () => {
         if (addonLoadStarted) return;
         addonLoadStarted = true;
-        showAddonProgress("Loading", 0, addons.flat().length);
-        // Rendering libraries (sanitize-html, highlight.js) are deferred to
-        // first interaction as well; resolve them before message-rendering
-        // addons are imported.
-        if (typeof window.loadRenderLibs === "function") {
-            try {
-                await window.loadRenderLibs();
-            } catch (e) {
-                console.warn("Failed to load render libraries:", e);
-            }
-        }
-        const total = addons.flat().length;
-        let loaded = 0;
-        let lastLoaded = "";
+        window.removeEventListener("pointerover", hoverControls);
+        // Avoid flashing a loader on fast starts or announcing every module.
+        const status = document.createElement("div");
+        status.id = "addon-loading";
+        status.setAttribute("role", "status");
+        const timer = setTimeout(() => {
+            status.textContent = "Loading chat…";
+            document.body?.append(status);
+        }, 350);
+        let hints = [];
         try {
-            for (let i = 0; i < addons.length; i++) {
-                const chunks = addons[i];
-                const jobs = chunks.map((addon) => {
-                    return new Promise((resolve) => {
-                        const script = document.createElement("script");
-                        script.type = "module";
-                        window[`resolve_${addon.replaceAll("-", "_")}`] = resolve;
-                        // A dynamic import inside try/finally: one addon that
-                        // fails to load (network error, syntax error, blocked
-                        // CDN dependency) must not leave addonsLoaded pending
-                        // forever, which froze the whole chat.
-                        script.textContent = `try {
-                            const { default: container } = await import("/dist/js/addons/addon-${addon}.js?v=${v}");
-                            window.addon_${addon.replaceAll("-", "_")} = container;
-                            for (const [key, value] of Object.entries(container || {})) {
-                                window[key] = value;
-                            }
-                        } catch (error) {
-                            console.error("[addons] failed to load addon-${addon}", error);
-                        } finally {
-                            window.resolve_${addon.replaceAll("-", "_")}();
-                        }`;
-                        document.head.appendChild(script);
-                    }).then(() => {
-                        loaded++;
-                        lastLoaded = addon;
-                        showAddonProgress(`Loading ${lastLoaded}`, loaded, total);
-                    });
-                });
-                await Promise.all(jobs);
+            try {
+                hints = preloadAddons();
+            } catch (error) {
+                // Hints are optional. A restricted DOM must not stop imports.
+                console.warn("[addons] preload skipped", error);
             }
+            if (typeof window.loadRenderLibs === "function") {
+                try {
+                    await window.loadRenderLibs();
+                } catch (error) {
+                    console.warn("Failed to load render libraries:", error);
+                }
+            }
+            for (const group of addons) await Promise.all(group.map(loadAddon));
         } catch (error) {
             console.error("[addons] failed to load", error);
         } finally {
-            showAddonProgress("Ready", total, total, true);
+            for (const hint of hints) hint.remove();
+            clearTimeout(timer);
+            status.remove();
             // Resolve only after every addon has been imported and its
             // exports are on window. Early init code (on_load, load_version)
             // depends on functions such as count_input and api.
@@ -119,12 +104,10 @@ window.addonsLoaded = new Promise((resolve) => {
     // The provider/model controls open their menus on hover, so load the
     // addons as soon as the pointer reaches the chat controls instead of
     // waiting for a click or the fallback timer.
-    window.addEventListener("pointerover", (event) => {
-        const target = event.target;
-        if (target && typeof target.closest === "function" && target.closest(".chat-buttons, #open_picker")) {
-            trigger();
-        }
-    }, { once: true, passive: true });
+    const hoverControls = (event) => {
+        if (event.target?.closest?.(".chat-buttons, #open_picker")) trigger();
+    };
+    window.addEventListener("pointerover", hoverControls, { passive: true });
 
     // Otherwise start as soon as the browser is idle after the first paint.
     // Waiting for a fixed 5 s left returning visitors staring at an empty

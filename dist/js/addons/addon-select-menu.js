@@ -203,6 +203,7 @@
         const input = document.createElement('input');
         input.type = 'search'; input.autocomplete = 'off';
         input.placeholder = kind === 'model' ? t('Search models…') : t('Search providers…');
+        input.setAttribute('aria-label', input.placeholder);
         searchWrap.appendChild(input);
         const list = document.createElement('div');
         list.className = `${CLS}-list`;
@@ -219,10 +220,11 @@
 
         function syncLabel() {
             const o = selOpt();
-            const txt = o ? label(o) : t('Select');
+            const kindLabel = kind === 'model' ? t('Model') : t('Provider');
+            const txt = o ? label(o) : kindLabel;
             btnText.textContent = txt;
             btn.title = txt;
-            btn.setAttribute('aria-label', txt);
+            btn.setAttribute('aria-label', txt === kindLabel ? txt : kindLabel + ': ' + txt);
         }
 
         function match(opt, q) {

@@ -16,7 +16,7 @@
     root.dataset.theme = next;
     try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* private mode */ }
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = next === "light" ? "#fafaf9" : "#0a0a0b";
+    if (meta) meta.content = next === "light" ? "#faf9f6" : "#101113";
   });
 
   // Header -----------------------------------------------------------------
@@ -63,8 +63,10 @@
       tab.addEventListener("click", () => select(tab));
       tab.addEventListener("keydown", (event) => {
         const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-        if (!step) return;
-        const next = tabs[(index + step + tabs.length) % tabs.length];
+        if (!step && event.key !== "Home" && event.key !== "End") return;
+        event.preventDefault();
+        const next = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs.at(-1)
+          : tabs[(index + step + tabs.length) % tabs.length];
         next.focus();
         select(next);
       });
@@ -89,6 +91,7 @@
       return ok;
     }
   };
+  const resets = new WeakMap();
   document.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-copy]");
     if (!button) return;
@@ -101,12 +104,16 @@
     if (!text || !(await copyText(text.replace(/\n$/, "")))) return;
     button.classList.add("is-copied");
     const label = button.querySelector("[data-copy-label]");
-    const previous = label ? label.textContent : null;
+    const pending = resets.get(button);
+    if (pending) clearTimeout(pending.timer);
+    const previous = pending?.previous ?? label?.textContent;
     if (label) label.textContent = "Copied";
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       button.classList.remove("is-copied");
       if (label) label.textContent = previous;
+      resets.delete(button);
     }, 1600);
+    resets.set(button, { timer, previous });
   });
 
   // Year in footer -------------------------------------------------------------

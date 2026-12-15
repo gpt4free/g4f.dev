@@ -34,6 +34,61 @@
     }
   });
 
+  // Filter the actual guide index, including section names. Do not fetch
+  // a separate catalog or send what a reader types to a search service.
+  const nav = document.querySelector(".docs-nav");
+  if (nav) {
+    const bar = document.createElement("div");
+    bar.className = "docs-filter";
+    const input = document.createElement("input");
+    input.type = "search";
+    input.placeholder = "Filter guides";
+    input.setAttribute("aria-label", input.placeholder);
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    const status = document.createElement("span");
+    status.setAttribute("role", "status");
+    bar.append(input, status);
+    nav.prepend(bar);
+    const groups = [...nav.querySelectorAll(".docs-nav-group")].map((group) => ({
+      group, title: group.querySelector("h2"), rows: [...group.querySelectorAll("li")],
+    }));
+    const update = () => {
+      const query = input.value.trim().toLocaleLowerCase();
+      let count = 0;
+      for (const { group, title, rows } of groups) {
+        const matches = !query || title?.textContent.toLocaleLowerCase().includes(query);
+        let found = false;
+        for (const row of rows) {
+          row.hidden = !matches && !row.textContent.toLocaleLowerCase().includes(query);
+          if (!row.hidden) {
+            count++;
+            found = true;
+          }
+        }
+        group.hidden = !found;
+      }
+      status.textContent = !query ? "" : count ? "Matches: " + count : "No matches";
+      nav.scrollTop = 0;
+      const container = nav.closest(".docs-sidebar");
+      if (container) container.scrollTop = 0;
+    };
+    input.addEventListener("input", update);
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.isComposing) {
+        event.preventDefault();
+        nav.querySelector("li:not([hidden]) a")?.focus();
+      }
+      if (event.key === "Escape" && input.value) {
+        event.preventDefault();
+        event.stopPropagation();
+        input.value = "";
+        update();
+      }
+    });
+  }
+
+
   // Current page in the sidebar.
   const normalize = (path) => path.replace(/index\.html$/, "").replace(/\/+$/, "/");
   const here = normalize(location.pathname);
@@ -50,6 +105,12 @@
   const sidebar = document.querySelector(".docs-sidebar");
   const toggle = document.querySelector(".docs-nav-toggle");
   if (sidebar && toggle) {
+    sidebar.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !sidebar.classList.contains("is-open") || !toggle.offsetWidth) return;
+      sidebar.classList.remove("is-open");
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.focus();
+    });
     toggle.addEventListener("click", () => {
       const open = !sidebar.classList.contains("is-open");
       sidebar.classList.toggle("is-open", open);
