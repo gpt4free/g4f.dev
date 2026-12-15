@@ -963,13 +963,23 @@ function nl2br(str) {
     div.appendChild(document.createTextNode(str));
     return div.innerHTML.replace(/\n/g, "<br>");
 }
+// Backends that serve no public key (only demo mode does): skip the fetch.
+const noPublicKey = new Set();
 async function getPublicKey(backendUrl) {
+    const base = backendUrl || framework.backendUrl;
+    if (noPublicKey.has(base)) {
+        throw new Error("The backend uses no public key");
+    }
     let response;
     try {
-        response = await fetch(`${backendUrl || framework.backendUrl}/backend-api/v2/public-key`);
+        response = await fetch(`${base}/backend-api/v2/public-key`);
     } catch (e) {
         add_error(`Public key fetch failed: ${e}`, e);
         throw new Error("Failed to load public key: " + (e.message || e));
+    }
+    if (response.status === 404) {
+        noPublicKey.add(base);
+        throw new Error("The backend uses no public key");
     }
     if (response.ok) {
         try {
@@ -981,7 +991,7 @@ async function getPublicKey(backendUrl) {
     }
     throw new Error("Failed to load public key");
 }
-async function getHeaders(){const _0x2658={};const _0x3f7c=localStorage.getItem("user");if(_0x3f7c){_0x2658["x-user"]=_0x3f7c;}try{const _0x5f9a=new JSEncrypt();const _0x1c9e=await getPublicKey();_0x5f9a.setPublicKey(_0x1c9e['public_key']);const _0x36a5=["x-","sec","ret"].join("");_0x2658[_0x36a5]=_0x5f9a.encrypt(_0x1c9e['data']);return {..._0x2658, ...(localStorage.getItem("g4f_session") ? {'authorization': `Bearer ${localStorage.getItem("g4f_session")}`} : {})};}catch(_0x4b7f){console.error("Encryption failed:",_0x4b7f);}return _0x2658;}
+async function getHeaders(){const _0x2658={};const _0x3f7c=localStorage.getItem("user");if(_0x3f7c){_0x2658["x-user"]=_0x3f7c;}try{const _0x5f9a=new JSEncrypt();const _0x1c9e=await getPublicKey();_0x5f9a.setPublicKey(_0x1c9e['public_key']);const _0x36a5=["x-","sec","ret"].join("");_0x2658[_0x36a5]=_0x5f9a.encrypt(_0x1c9e['data']);}catch(_0x4b7f){if(!/no public key/.test(_0x4b7f?.message||""))console.error("Encryption failed:",_0x4b7f);}return {..._0x2658, ...(localStorage.getItem("g4f_session") ? {'authorization': `Bearer ${localStorage.getItem("g4f_session")}`} : {})};}
 async function includeAdsense() {
     if (window.location.pathname.startsWith("/chat/")) {
         return;
