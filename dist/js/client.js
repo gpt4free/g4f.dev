@@ -1063,6 +1063,15 @@ class Bonsai extends Client {
             ...(options.modelAliases || {}),
         };
 
+        // Without a WebGPU adapter (Android WebView, many phones) small
+        // 8-bit models run on the CPU through WebAssembly instead.
+        this.CPU_MODELS = {
+            "qwen3-0.6b": { id: "onnx-community/Qwen3-0.6B-ONNX", label: "Qwen3 0.6B (CPU)" },
+            "smollm2-360m": { id: "HuggingFaceTB/SmolLM2-360M-Instruct", label: "SmolLM2 360M (CPU)" },
+            ...(options.cpuModels || {}),
+        };
+        this._device = null;            // "webgpu" | "wasm", detected lazily
+
         this._pipeline = null;          // cached transformers pipeline
         this._currentKey = null;
         this._pastKeyValues = null;     // DynamicCache
@@ -1070,8 +1079,9 @@ class Bonsai extends Client {
         this._transformers = null;      // lazy-loaded module
     }
 
-    /** Check WebGPU availability (same heuristic as the official worker). */
-    static async isSupported() {
+    /** WebGPU with a usable adapter (WebView exposes navigator.gpu
+     *  without one). */
+    static async hasWebGPU() {
         if (typeof navigator === "undefined" || !navigator.gpu) return false;
         try {
             const adapter = await navigator.gpu.requestAdapter();
@@ -1079,6 +1089,26 @@ class Bonsai extends Client {
         } catch {
             return false;
         }
+    }
+
+    /** WebGPU runs the 1-bit Bonsai model; WebAssembly alone runs the
+     *  small CPU models. */
+    static async isSupported() {
+        return (await Bonsai.hasWebGPU()) || typeof WebAssembly !== "undefined";
+    }
+
+    async _detectDevice() {
+        this._device ??= (await Bonsai.hasWebGPU()) ? "webgpu" : "wasm";
+        return this._device;
+    }
+
+    /** The model key to use on this device: a WebGPU key falls back to the
+     *  first CPU model without WebGPU, and the other way around. */
+    async _resolveModel(modelKey) {
+        const device = await this._detectDevice();
+        const table = device === "webgpu" ? this.MODEL_IDS : this.CPU_MODELS;
+        if (modelKey && modelKey in table) return modelKey;
+        return Object.keys(table)[0];
     }
 
     /** Lazy-load @huggingface/transformers from the ESM CDN. */
@@ -1103,7 +1133,8 @@ class Bonsai extends Client {
      * to force 1-bit kernel compilation.
      */
     async _getPipeline(modelKey) {
-        const modelId = this.MODEL_IDS[modelKey];
+        const device = await this._detectDevice();
+        const modelId = device === "webgpu" ? this.MODEL_IDS[modelKey] : this.CPU_MODELS[modelKey]?.id;
         if (!modelId) throw new Error(`Unknown Bonsai model: ${modelKey}`);
 
         if (this._pipeline && this._currentKey === modelKey) {
@@ -1121,11 +1152,12 @@ class Bonsai extends Client {
 
         this._stoppingCriteria = new InterruptableStoppingCriteria();
 
-        this.logCallback?.({ status: "loading", data: "Loading Bonsai model…" });
+        this.logCallback?.({ status: "loading", data: device === "webgpu" ? "Loading Bonsai model…" : "Loading CPU model…" });
 
         this._pipeline = await pipeline("text-generation", modelId, {
-            device: "webgpu",
-            dtype: "q1",
+            device,
+            // 1-bit kernels exist only on WebGPU; 8-bit is the fast CPU path.
+            dtype: device === "webgpu" ? "q1" : "q8",
             progress_callback: (info) => {
                 if (this.progressCallback) {
                     this.progressCallback(info);
@@ -1140,10 +1172,12 @@ class Bonsai extends Client {
             },
         });
 
-        // Force 1-bit kernel compilation (exactly as the HF worker does)
-        this.logCallback?.({ status: "loading", data: "Optimizing model for 1-bit execution" });
-        const inputs = this._pipeline.tokenizer("a");
-        await this._pipeline.model.generate({ ...inputs, max_new_tokens: 1 });
+        if (device === "webgpu") {
+            // Force 1-bit kernel compilation (exactly as the HF worker does)
+            this.logCallback?.({ status: "loading", data: "Optimizing model for 1-bit execution" });
+            const inputs = this._pipeline.tokenizer("a");
+            await this._pipeline.model.generate({ ...inputs, max_new_tokens: 1 });
+        }
 
         this.logCallback?.({ status: "ready" });
         return this._pipeline;
@@ -1153,7 +1187,7 @@ class Bonsai extends Client {
         return {
             completions: {
                 create: async (params) => {
-                    const modelKey = params.model || this.defaultModel;
+                    const modelKey = await this._resolveModel(params.model || this.defaultModel);
                     const generator = await this._getPipeline(modelKey);
 
                     const { signal, stream, messages, ...options } = params;
@@ -1180,7 +1214,7 @@ class Bonsai extends Client {
                     const response = {
                         choices: [{ message: { role: "assistant", content }, finish_reason: "stop" }],
                         model: modelKey,
-                        provider: "Bonsai (local WebGPU)",
+                        provider: this._providerLabel(),
                     };
                     this.logCallback?.({ response, type: "chat" });
                     return response;
@@ -1217,7 +1251,7 @@ class Bonsai extends Client {
                 push({
                     choices: [{ delta: { content: output }, index: 0 }],
                     model: this._currentKey,
-                    provider: "Bonsai (local WebGPU)",
+                    provider: this._providerLabel(),
                     tps,
                     numTokens,
                 });
@@ -1287,9 +1321,18 @@ class Bonsai extends Client {
         }
     }
 
+    _providerLabel() {
+        return this._device === "wasm" ? "Bonsai (local CPU)" : "Bonsai (local WebGPU)";
+    }
+
     get models() {
         return {
             list: async () => {
+                if (await this._detectDevice() === "wasm") {
+                    return Object.entries(this.CPU_MODELS).map(([key, model]) =>
+                        convertModel({ id: key, label: model.label, type: "chat" })
+                    );
+                }
                 return Object.keys(this.MODEL_IDS).map((key) =>
                     convertModel({
                         id: key,
