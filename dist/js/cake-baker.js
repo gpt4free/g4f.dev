@@ -83,6 +83,7 @@
         gpuMode: false,            // currently using GPU worker
         gpuName: "",               // detected GPU adapter name
         gpuInitError: "",          // error message if GPU init failed
+        nativeGpu: false,          // GPU hashing through the Android app (no WebGPU)
         lastStatusTs: 0,           // ts of last applied cross-tab status snapshot
     };
 
@@ -968,11 +969,99 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
     // panel (settings.workers), bounded by MAX_WORKERS/DEFAULT_WORKERS
     // defined in the settings section above.
 
+    // Native hasher (Android app) -----------------------------------------
+    // The g4f Android app exposes window.G4FNativeHasher: cake hashing on the
+    // GPU through OpenGL ES 3.1 compute, which works on phones whose WebView
+    // has no WebGPU, or on native CPU threads (much faster than per-hash
+    // SubtleCrypto). A native "worker" takes the same job messages as a Web
+    // Worker and answers through window.__g4fNativeHasherEvent.
+    const nativeHasher = (typeof window !== "undefined" && window.G4FNativeHasher
+        && typeof window.G4FNativeHasher.bake === "function") ? window.G4FNativeHasher : null;
+    const nativeJobs = new Map();
+    let nativeInfoCache = null;
+
+    function nativeInfo() {
+        if (!nativeHasher) return null;
+        if (!nativeInfoCache) {
+            try {
+                nativeInfoCache = JSON.parse(nativeHasher.info() || "{}");
+            } catch (err) {
+                nativeInfoCache = {};
+            }
+        }
+        return nativeInfoCache;
+    }
+
+    function useNativeWorkers() {
+        // WebGPU workers stay first choice; the native GPU only replaces a
+        // missing WebGPU, native CPU threads always replace JS CPU workers.
+        return !!nativeHasher && (!state.gpuMode || state.nativeGpu);
+    }
+
+    function createNativeWorker() {
+        const w = {
+            jobId: null,
+            postMessage(job) {
+                let id = "";
+                try {
+                    id = nativeHasher.bake(JSON.stringify(job));
+                } catch (err) {
+                    id = "";
+                }
+                if (!id) {
+                    setTimeout(() => w.onerror && w.onerror(new Error("native hasher refused the job")), 0);
+                    return;
+                }
+                w.jobId = id;
+                nativeJobs.set(id, w);
+            },
+            terminate() {
+                if (!w.jobId) return;
+                nativeJobs.delete(w.jobId);
+                try { nativeHasher.cancel(w.jobId); } catch (err) { /* gone */ }
+                w.jobId = null;
+            },
+        };
+        return w;
+    }
+
+    if (nativeHasher) {
+        window.__g4fNativeHasherEvent = (event) => {
+            const w = event && nativeJobs.get(event.id);
+            if (!w) return;
+            if (event.type === "result" || event.type === "error") {
+                nativeJobs.delete(event.id);
+                w.jobId = null;
+            }
+            if (event.type === "result") {
+                w.onmessage && w.onmessage({ data: {
+                    uuid: event.uuid, salt: event.salt, nonce: event.nonce,
+                    hash: event.hash, ok: true, workerId: event.workerId,
+                } });
+            } else if (event.type === "progress") {
+                w.onmessage && w.onmessage({ data: {
+                    type: "progress", nonce: event.nonce, workerId: event.workerId,
+                    scanned: event.scanned, rate: event.rate,
+                } });
+            } else if (event.type === "gpu-failed") {
+                state.nativeGpu = false;
+                w.onmessage && w.onmessage({ data: { type: "gpu-failed", error: event.error } });
+            } else if (event.type === "error") {
+                w.onerror && w.onerror(new Error(event.error || "native hasher error"));
+            }
+        };
+    }
+
     function createWorker(workerId) {
-        const source = state.gpuMode ? GPU_WORKER_SOURCE : WORKER_SOURCE;
-        const blob = new Blob([source], { type: "application/javascript" });
-        const url = URL.createObjectURL(blob);
-        const w = new Worker(url);
+        let w;
+        if (useNativeWorkers()) {
+            w = createNativeWorker();
+        } else {
+            const source = state.gpuMode ? GPU_WORKER_SOURCE : WORKER_SOURCE;
+            const blob = new Blob([source], { type: "application/javascript" });
+            const url = URL.createObjectURL(blob);
+            w = new Worker(url);
+        }
         w.workerId = workerId;
         w.busy = false;
         w.busyAt = 0;   // timestamp when the worker was last handed a UUID
@@ -1106,8 +1195,7 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (state.gpuSupported) return true;
         try {
             if (!navigator.gpu) {
-                state.gpuSupported = false;
-                return false;
+                return detectNativeGPU();
             }
             const adapter = await navigator.gpu.requestAdapter({
                 powerPreference: "high-performance",
@@ -1120,6 +1208,22 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
             }
         } catch (err) {
             console.info("[G4FCakeBaker] WebGPU detection failed:", err);
+        }
+        return detectNativeGPU();
+    }
+
+    // No WebGPU: the Android app's native GPU hasher (OpenGL ES compute).
+    function detectNativeGPU() {
+        const info = nativeInfo();
+        if (info && info.gpu) {
+            state.gpuSupported = true;
+            state.nativeGpu = true;
+            state.gpuName = (info.gpuName || "GPU") + " (native)";
+            console.info("[G4FCakeBaker] native GPU hashing:", state.gpuName);
+            return true;
+        }
+        if (info && info.gpuError) {
+            console.info("[G4FCakeBaker] native GPU hashing unavailable:", info.gpuError);
         }
         state.gpuSupported = false;
         return false;
