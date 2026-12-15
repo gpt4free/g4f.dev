@@ -25,7 +25,76 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/dist/img/g4f-180x180.png">
     <link rel="manifest" href="./manifest.webmanifest">
 
-    <link rel="stylesheet" href="./styles.css?v=2026.12.12.5" />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="preconnect" href="https://g4f.space" crossorigin />
+    <link rel="preconnect" href="https://www.youtube.com" crossorigin />
+    <link rel="stylesheet" href="./styles.css?v=2026.12.15" />
+    <link rel="stylesheet" href="/dist/css/brand-icons.css?v=2026.12.09" />
+    <link rel="stylesheet" href="/dist/css/social-links.css?v=2026.12.09" media="print" onload="this.media='all'" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/photoswipe/dist/photoswipe.css" media="print" onload="this.media='all'" />
+    <script src="/dist/js/social-links.js?v=2026.12.09" defer></script>
+    <script src="/dist/js/recorder.js" async fetchpriority="low"></script>
+    <script src="/dist/js/vendor/jsencrypt.min.js" defer></script>
+    <script src="/dist/js/titlebar.js?v=2026.12.09" defer></script>
+    <script>
+      // Feature parity with chat/index.html: lazy render libs / MathJax / YouTube.
+      let renderLibsPromise;
+      window.loadRenderLibs = function () {
+        if (!renderLibsPromise) {
+          const load = (src) => new Promise((resolve) => {
+            const script = document.createElement("script");
+            script.src = src; script.async = false;
+            script.onload = resolve; script.onerror = resolve;
+            document.head.appendChild(script);
+          });
+          renderLibsPromise = Promise.all([
+            load("/dist/js/sanitize-html.js"),
+            load("/dist/js/highlight.min.js").then(() => load("/dist/js/highlightjs-copy.min.js")),
+          ]);
+        }
+        return renderLibsPromise;
+      };
+      window.MathJax = { chtml: { scale: 1, displayAlign: 'left' },
+        tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] } };
+      let mathJaxPromise;
+      window.loadMathJax = function () {
+        if (window.MathJax && window.MathJax.typesetPromise) return Promise.resolve();
+        if (!mathJaxPromise) mathJaxPromise = new Promise((resolve) => {
+          const script = document.createElement('script');
+          script.id = 'MathJax-script';
+          script.src = 'https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js';
+          script.async = true;
+          script.onload = () => { const p = window.MathJax && window.MathJax.startup && window.MathJax.startup.promise; p ? p.then(resolve, resolve) : resolve(); };
+          script.onerror = resolve;
+          document.head.appendChild(script);
+        });
+        return mathJaxPromise;
+      };
+      let youTubePromise;
+      window.loadYouTubeAPI = function () {
+        if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+        if (!youTubePromise) youTubePromise = new Promise((resolve) => {
+          const previous = window.onYouTubeIframeAPIReady;
+          window.onYouTubeIframeAPIReady = function () { if (typeof previous === "function") previous(); resolve(window.YT); };
+          const script = document.createElement("script");
+          script.src = "https://www.youtube.com/iframe_api"; script.async = true;
+          script.onerror = () => resolve(null);
+          document.head.appendChild(script);
+        });
+        return youTubePromise;
+      };
+      window.conversation_id = "";
+    </script>
+    <script type="module">
+        import container from "/dist/js/providers.js";
+        for (const [key, value] of Object.entries(container)) window[key] = value;
+    </script>
+    <script type="module" async>
+        import { convertModel, getModelTags, isValidModel } from '/dist/js/model.js';
+        window.convertModel = convertModel;
+        window.getModelTags = getModelTags;
+        window.isValidModel = isValidModel;
+    </script>
 
     <!-- Support scripts from the previous web chat (MCP/OAuth, credit baking/challenge). -->
     <script src="/dist/js/web-mcp.js?v=2026.12.09" defer></script>
@@ -41,7 +110,13 @@
       })();
     </script>
 </head>
-<body>
+<body class="noads">
+  <script>
+    if (localStorage.getItem("liquid") === "true") document.body.classList.add("liquid");
+    if (localStorage.getItem("darkMode") === "false") document.body.classList.add("white");
+    if (localStorage.getItem("disableAnimations") === "true") document.body.classList.add("no-animations");
+  </script>
+  <a href="sr.html" class="hidden-link">Open Screen Reader Optimized Version</a>
   <div class="bg-orbs" aria-hidden="true"><span></span><span></span><span></span></div>
 
   <div id="app" class="app">
@@ -57,7 +132,40 @@
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="chat-search" type="search" placeholder="Search chats" autocomplete="off" />
       </label>
+      <div id="user-tier-info" class="tier-info" role="status" aria-label="User tier and usage info">
+        <div class="tier-row">
+          <span id="user-tier-text" class="notranslate">Guest</span>
+          <a id="sidebar-login-btn" class="tier-auth-btn" href="#login" title="Login to Members Area">Login</a>
+          <button id="sidebar-logout-btn" class="tier-auth-btn" hidden title="Logout">Logout</button>
+        </div>
+        <div class="tier-limits" id="tier-limits-row" hidden>
+          <span id="max-tokens-text" title="Tokens remaining/limit">-</span>
+          <span id="max-requests-text" title="Requests remaining/limit">-</span>
+          <span id="cake-credits-text" class="notranslate" title="Credits earned by baking proof-of-work cakes">🎂 -</span>
+        </div>
+      </div>
+      <div id="discord-upgrade-banner" class="discord-banner" hidden>
+        <strong>Unlock Free tier</strong>
+        <p id="discord-upgrade-text">Connect Discord and join the G4F support server to upgrade instantly.</p>
+        <div class="discord-actions">
+          <a id="discord-connect-link" href="#" rel="noopener">Connect</a>
+          <a id="discord-join-link" href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener noreferrer">Join</a>
+          <button id="discord-verify-btn" type="button">Verify</button>
+        </div>
+      </div>
+      <button class="drawer-settings" id="new-private-chat" title="Private conversation (not saved)">🕶 Private Conversation</button>
       <nav id="chat-list" class="chat-list"></nav>
+      <section class="addon-panel" aria-label="Addon features and options">
+        <div class="addon-panel-head"><span>Addons</span>
+          <button type="button" id="addon-panel-toggle" aria-controls="addon-panel" aria-expanded="true" aria-label="Hide addons">⌃</button>
+        </div>
+        <div id="addon-panel" class="addon-panel-items"></div>
+      </section>
+      <div class="drawer-links small muted">
+        <span>support ~ <a href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener noreferrer" class="notranslate">discord.gg/qXA4Wf4Fsm</a></span>
+        <span><span id="version_text" class="notranslate">github</span> ~ <a href="https://github.com/gpt4free/g4f.dev" target="_blank" rel="noopener noreferrer" class="notranslate">gpt4free/g4f.dev</a></span>
+        <span>legal ~ <a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy</a> · <a href="/terms.html" target="_blank" rel="noopener noreferrer">Terms</a></span>
+      </div>
       <button class="drawer-settings" id="open-settings-2">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
         Settings
@@ -75,16 +183,25 @@
           <span id="model-label">auto</span>
           <svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg>
         </button>
+        <span id="conversationTitle" class="convo-title">New Conversation</span>
+        <button class="icon-btn" id="pin" aria-label="Pin conversation" title="Pin conversation">📌</button>
+        <button class="icon-btn" id="show-log-top" aria-label="Show log" title="Show log" hidden>⌨</button>
         <button class="icon-btn" id="open-settings" aria-label="Settings">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg>
         </button>
       </header>
 
+      <div id="system-prompt-bar" class="system-prompt-bar">
+        <textarea id="chatPrompt" rows="2" placeholder="System prompt (this conversation)"></textarea>
+        <button id="hide-system-prompt" type="button" aria-label="Hide system prompt" aria-expanded="true">⌃</button>
+      </div>
+      <div id="pin_container" aria-live="polite"></div>
       <section id="messages" class="messages" aria-live="polite">
         <div id="empty" class="empty">
           <img class="hero-logo" src="./g4f.svg" alt="G4F" />
           <h1>What can I help with?</h1>
           <p class="muted">Free AI models through gpt4free - powered by Rust.</p>
+          <social-links placement="top"></social-links>
           <div class="suggestions" id="suggestions">
             <button data-prompt="Explain Rust ownership like I'm five">Explain Rust ownership like I'm five</button>
             <button data-prompt="Write a haiku about open source">Write a haiku about open source</button>
@@ -98,6 +215,26 @@
         <svg viewBox="0 0 24 24"><path d="M12 5v14m-6-6 6 6 6-6"/></svg>
       </button>
 
+      <div id="chat-tools-menu" class="chat-tools-menu" role="menu" hidden>
+        <strong>Chat tools</strong><span class="muted small">Tools apply to your next messages.</span>
+        <button id="tool-search" type="button" role="menuitemcheckbox" aria-checked="false">🌐 Web search <small>Ground answers in fresh results</small><span class="tool-state">Off</span></button>
+        <button id="tool-coding" type="button" role="menuitemcheckbox" aria-checked="false">💻 Coding mode <small>Code-first answers, full files, tests</small><span class="tool-state">Off</span></button>
+        <label class="tool-row">Reasoning effort
+          <select id="chat-tools-reasoning-effort" aria-label="Reasoning effort">
+            <option value="">Default</option><option value="none">None</option><option value="low">Low</option>
+            <option value="medium">Medium</option><option value="high">High</option><option value="xhigh">Extra high</option>
+          </select>
+        </label>
+        <button id="chat-tools-manage" type="button" role="menuitem">🧩 MCP tools <small>Choose tools the model may call</small><span id="chat-tools-mcp-state" class="tool-state">None</span></button>
+      </div>
+      <div id="media-select" class="media-select" hidden>
+        <button type="button" id="media-image">🖼 Image</button>
+        <button type="button" id="media-camera">📷 Camera</button>
+        <button type="button" id="media-audio">🎙 Record audio</button>
+        <button type="button" id="media-link">🔗 Add link</button>
+        <button type="button" id="media-close" aria-label="Close media selector">×</button>
+      </div>
+      <input id="camera-input" type="file" accept="image/*" capture="camera" hidden />
       <form id="composer" class="composer" autocomplete="off">
         <div id="attachments" class="attachments" aria-live="polite"></div>
         <div class="composer-inner">
@@ -105,6 +242,10 @@
           <button type="button" class="icon-btn attach" id="attach" aria-label="Attach file">
             <svg viewBox="0 0 24 24"><path d="m21.44 11.05-8.49 8.49a5 5 0 1 1-7.07-7.07l8.49-8.49a3.5 3.5 0 0 1 4.95 4.95l-8.49 8.49a2 2 0 1 1-2.83-2.83l7.78-7.78"/></svg>
           </button>
+          <button type="button" class="icon-btn attach" id="chat-tools-button" aria-label="Chat tools" aria-haspopup="true" aria-expanded="false" title="Chat tools">⚙<span id="chat-tools-badge" hidden>0</span></button>
+          <button type="button" class="icon-btn attach" id="code-insert" aria-label="Insert code block" title="Insert code block">&lt;/&gt;</button>
+          <button type="button" class="icon-btn attach" id="add-message" aria-label="Add message without sending" title="Add message">⊞</button>
+          <button type="button" class="icon-btn attach" id="regenerate" aria-label="Regenerate last response" title="Regenerate">↻</button>
           <button type="button" class="icon-btn attach" id="mic" aria-label="Voice input">
             <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 11a7 7 0 0 1-14 0"/><path d="M12 18v4m-4 0h8"/></svg>
           </button>
@@ -114,7 +255,8 @@
             <svg class="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
           </button>
         </div>
-        <p class="hint muted" id="provider-hint"></p>
+        <p class="hint muted"><span id="provider-hint"></span> <span id="input-count"></span>
+          <button type="button" id="hide-input" class="hide-input" aria-label="Hide input">⌄</button></p>
       </form>
     </main>
   </div>
@@ -128,7 +270,17 @@
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="model-search" type="search" placeholder="Search models" autocomplete="off" />
       </label>
-      <div class="list" id="model-list"></div>
+      <div class="picker-actions">
+        <button type="button" class="btn ghost" id="picker-show-hidden" aria-pressed="false">Show hidden</button>
+        <button type="button" class="btn ghost" id="picker-refresh">Refresh</button>
+        <button type="button" class="btn ghost" id="picker-clear">Clear search</button>
+      </div>
+      <div id="picker-tags" class="picker-tags"></div>
+      <div class="picker-columns">
+        <div><h3>Providers</h3><div class="list" id="picker-providers"></div></div>
+        <div><h3>Models <span id="picker-count" class="muted small">0</span></h3><div class="list" id="model-list"></div></div>
+      </div>
+      <p class="muted small" id="picker-detail">Select a model to see base URL &amp; quick actions</p>
     </div>
   </div>
 
@@ -168,6 +320,8 @@
           <button data-theme="system">System</button><button data-theme="dark">Dark</button><button data-theme="light">Light</button>
         </div>
       </div>
+      <nav class="settings-tabs" role="tablist" aria-label="Settings categories" id="settings-tabs"></nav>
+      <div id="settings-tab-panels"></div>
       <div class="sheet-actions">
         <button class="btn ghost" id="test-server">Test connection</button>
         <button class="btn primary" id="save-settings">Save</button>
@@ -176,9 +330,27 @@
     </div>
   </div>
 
+  <div id="ai-consent-overlay" class="consent-overlay" hidden>
+    <div id="ai-consent-dialog" role="dialog" aria-modal="true" aria-labelledby="ai-consent-title">
+      <h2 id="ai-consent-title">AI-Generated Content</h2>
+      <p id="ai-consent-text">AI answers can be wrong, incomplete or biased. Your messages are forwarded to third-party providers — don't share personal or confidential information. Conversations stay on your device by default; cloud sync is opt-in.</p>
+      <p><a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a> · <a href="/terms.html" target="_blank" rel="noopener noreferrer">Terms of Service</a></p>
+      <button type="button" id="ai-consent-accept" class="btn primary">I understand — Continue</button>
+    </div>
+  </div>
+  <div class="sheet" id="log-sheet" role="dialog" aria-modal="true" aria-label="Logs">
+    <div class="sheet-panel"><div class="grabber"></div><h2>Logs</h2>
+      <pre id="log-content" class="log-content notranslate" aria-live="polite"></pre>
+    </div>
+  </div>
+  <div id="media-lightbox" class="media-lightbox" hidden><button id="lightbox-close" aria-label="Close">×</button><img alt="" /></div>
+  <div id="language-frame-wrap" class="language-frame-wrap" hidden><iframe id="language-frame" title="Language selection"></iframe></div>
+  <a id="download" hidden aria-hidden="true"></a>
   <div id="toast" class="toast" role="status"></div>
   <script src="./markdown.js?v=2026.12.12"></script>
-  <script src="./app.js?v=2026.12.12.7"></script>
+  <script src="./app.js?v=2026.12.15"></script>
+  <script src="./rust-features.js?v=2026.12.15"></script>
+  <script src="/chat/g4f-browsing.js?v=1" defer></script>
   <script src="./pwa.js?v=2026.12.10" defer></script>
 </body>
 </html>
