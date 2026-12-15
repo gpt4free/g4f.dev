@@ -1,4 +1,5 @@
-// CORS regression tests for the API worker and the g4f.space router.
+// CORS regression tests for the API worker, the g4f.space router and
+// the standalone provider workers.
 //
 // Run with: node workers/cors.test.mjs
 
@@ -6,6 +7,12 @@ import assert from "node:assert/strict";
 
 import worker from "./api-worker.js";
 import router from "./g4f-space-router.js";
+import cohereWorker from "./cohere-worker.js";
+import nvidiaWorker from "./nvidia-worker.js";
+import oiVscodeWorker from "./oi-vscode-worker.js";
+import promptWorker from "./prompt-worker.js";
+import puterWorker from "./puter-worker.js";
+import qwenWorker from "./qwen-worker.js";
 
 globalThis.caches = {
   default: {
@@ -170,3 +177,43 @@ for (const body of ["{bad json", JSON.stringify({ messages: [{ role: "system", c
   assert.match(response.headers.get("Access-Control-Expose-Headers") || "", /Retry-After/);
 }
 console.log("PASS: API worker error responses carry CORS headers");
+
+// 8. Standalone provider workers must not pair "*" with Allow-Credentials
+// (browsers reject that combination). Table-driven over every worker that
+// carried the broken static CORS_HEADERS: preflight and a plain response,
+// for allowlisted, untrusted, plain-HTTP and missing origins.
+const providerWorkers = [
+  ["cohere", cohereWorker, "https://cohere.g4f.space/health"],
+  ["nvidia", nvidiaWorker, "https://nvidia.g4f.space/health"],
+  ["oi-vscode", oiVscodeWorker, "https://oi-vscode.g4f.space/health"],
+  ["prompt", promptWorker, "https://prompt.g4f.space/not-a-prompt"],
+  ["puter", puterWorker, "https://puter.g4f.space/health"],
+  ["qwen", qwenWorker, "https://qwen.g4f.space/health"]
+];
+const corsOrigins = [
+  // [Origin header (null = absent), expected Allow-Origin, expected credentials]
+  ["https://g4f.dev", "https://g4f.dev", "true"],
+  ["https://app.g4f.local", "https://app.g4f.local", "true"],
+  ["http://127.0.0.1:1337", "http://127.0.0.1:1337", "true"],
+  ["https://evil.example", "*", null],
+  ["https://g4f.dev.evil.example", "*", null],
+  ["http://g4f.dev", "*", null],
+  [null, "*", null]
+];
+for (const [name, handler, url] of providerWorkers) {
+  for (const [origin, expectedOrigin, expectedCredentials] of corsOrigins) {
+    for (const method of ["OPTIONS", "GET"]) {
+      const headers = origin ? { Origin: origin } : {};
+      if (method === "OPTIONS") {
+        headers["Access-Control-Request-Method"] = "GET";
+      }
+      const res = await call(handler, url, { method, headers });
+      const label = `${name} ${method} Origin=${origin ?? "(none)"}`;
+      assert.equal(res.headers.get("Access-Control-Allow-Origin"), expectedOrigin, label);
+      assert.equal(res.headers.get("Access-Control-Allow-Credentials"), expectedCredentials, label);
+      assert.equal(res.headers.get("Vary"), "Origin", label);
+      assert.match(res.headers.get("Access-Control-Allow-Methods") || "", /GET/, label);
+    }
+  }
+}
+console.log("PASS: provider workers echo allowlisted origins, wildcard without credentials otherwise");

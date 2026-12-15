@@ -15,13 +15,58 @@
 const QWEN_BASE_URL = "https://chat.qwen.ai";
 const QWEN_TOKEN_URL = "https://sg-wum.alibaba.com/w/wu.json";
 
+// CORS methods/headers shared by every response. The origin itself is
+// resolved per request by getCorsHeaders() below.
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Credentials": "true",
   "Access-Control-Allow-Methods": "GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-API-Key",
   "Access-Control-Expose-Headers": "Content-Type, X-Provider, X-Model"
 };
+
+// Origins allowed to make credentialed cross-origin requests: g4f.dev and
+// its subdomains, *.g4f.space sandbox/provider workers, and the Android
+// app's g4f.local origin (plus loopback for local development). Same
+// echo-allowlist pattern as workers/api-worker.js.
+function isAllowedCorsOrigin(origin) {
+  if (!origin) return false;
+  try {
+    const parsed = new URL(origin);
+    const host = parsed.hostname.toLowerCase();
+    const isLocal = host === "localhost" || host === "127.0.0.1"
+      || host === "0.0.0.0" || host === "::1"
+      || host === "g4f.local" || host.endsWith(".g4f.local");
+    // Plain HTTP is only acceptable on loopback/sandbox hosts.
+    if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLocal)) {
+      return false;
+    }
+    return isLocal
+      || host === "g4f.dev" || host.endsWith(".g4f.dev")
+      || host === "g4f.space" || host.endsWith(".g4f.space")
+      || host === "gpt4free.github.io" || host.endsWith(".gpt4free.github.io");
+  } catch (e) {
+    return false;
+  }
+}
+
+// Resolve CORS headers per request: an allowlisted Origin is echoed with
+// Allow-Credentials; any other origin gets a wildcard WITHOUT credentials
+// (browsers reject "*" paired with Allow-Credentials outright).
+function getCorsHeaders(request) {
+  const origin = request?.headers?.get("Origin");
+  if (origin && isAllowedCorsOrigin(origin)) {
+    return {
+      ...CORS_HEADERS,
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Credentials": "true",
+      "Vary": "Origin"
+    };
+  }
+  return {
+    ...CORS_HEADERS,
+    "Access-Control-Allow-Origin": "*",
+    "Vary": "Origin"
+  };
+}
 
 const DEFAULT_MODEL = "qwen3-235b-a22b";
 
@@ -75,7 +120,7 @@ export default {
     const pathname = url.pathname;
 
     if (request.method === "OPTIONS") {
-      return new Response(null, { headers: CORS_HEADERS });
+      return new Response(null, { headers: getCorsHeaders(request) });
     }
 
     try {
@@ -88,7 +133,7 @@ export default {
       }
 
       if (pathname === "/health" || pathname === "/qwen/health") {
-        return jsonResponse({ status: "ok", service: "qwen-worker" });
+        return jsonResponse({ status: "ok", service: "qwen-worker" }, 200, request);
       }
 
       if (pathname === "/" || pathname === "/qwen" || pathname === "/qwen/") {
@@ -100,21 +145,21 @@ export default {
             models: "/v1/models",
             health: "/health"
           }
-        });
+        }, 200, request);
       }
 
-      return jsonResponse({ error: "Not found" }, 404);
+      return jsonResponse({ error: "Not found" }, 404, request);
     } catch (error) {
       console.error("Qwen worker error:", error);
-      return jsonResponse({ error: { message: error.message || "Internal server error" } }, 500);
+      return jsonResponse({ error: { message: error.message || "Internal server error" } }, 500, request);
     }
   }
 };
 
-function jsonResponse(body, status = 200) {
+function jsonResponse(body, status = 200, request) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS_HEADERS, "Content-Type": "application/json" }
+    headers: { ...getCorsHeaders(request), "Content-Type": "application/json" }
   });
 }
 
@@ -818,17 +863,17 @@ async function prepareFiles(messages, headers) {
 async function handleModels(request, env) {
   const token = getApiKey(request, env);
   const models = await fetchModels(token);
-  return jsonResponse({ object: "list", data: models });
+  return jsonResponse({ object: "list", data: models }, 200, request);
 }
 
 async function handleChatCompletions(request, env) {
   if (request.method !== "POST") {
-    return jsonResponse({ error: { message: "Method not allowed" } }, 405);
+    return jsonResponse({ error: { message: "Method not allowed" } }, 405, request);
   }
 
   const body = await request.json().catch(() => null);
   if (!body) {
-    return jsonResponse({ error: { message: "Invalid JSON body" } }, 400);
+    return jsonResponse({ error: { message: "Invalid JSON body" } }, 400, request);
   }
 
   const token = getApiKey(request, env);
@@ -862,12 +907,12 @@ async function handleChatCompletions(request, env) {
 
     if (!createResponse.ok) {
       const errorText = await createResponse.text();
-      return jsonResponse({ error: { message: `Qwen chat.new failed: ${createResponse.status}`, details: errorText } }, 502);
+      return jsonResponse({ error: { message: `Qwen chat.new failed: ${createResponse.status}`, details: errorText } }, 502, request);
     }
 
     const createData = await createResponse.json().catch(() => null);
     if (!createData || !createData.success || !createData.data?.id) {
-      return jsonResponse({ error: { message: "Failed to initialize Qwen chat", details: createData } }, 502);
+      return jsonResponse({ error: { message: "Failed to initialize Qwen chat", details: createData } }, 502, request);
     }
 
     conversation.chat_id = createData.data.id;
@@ -915,12 +960,12 @@ async function handleChatCompletions(request, env) {
 
   if (!completionResponse.ok) {
     const errorText = await completionResponse.text();
-    return jsonResponse({ error: { message: `Qwen completions failed: ${completionResponse.status}`, details: errorText } }, 502);
+    return jsonResponse({ error: { message: `Qwen completions failed: ${completionResponse.status}`, details: errorText } }, 502, request);
   }
 
   if (stream) {
     const responseHeaders = {
-      ...CORS_HEADERS,
+      ...getCorsHeaders(request),
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-store"
     };
@@ -950,7 +995,7 @@ async function handleChatCompletions(request, env) {
       total_tokens: 0
     },
     conversation
-  });
+  }, 200, request);
 }
 
 function normalizeReasoningEffort(reasoningEffort) {

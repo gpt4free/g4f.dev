@@ -9,20 +9,65 @@ const GEN_IMAGE_API = "https://gen.pollinations.ai/image/{prompt}"
 const POLLINATIONS_IMAGE_API = "https://image.pollinations.ai/prompt/{prompt}";
 const CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
+// CORS methods/headers shared by every response. The origin itself is
+// resolved per request by getCorsHeaders() below.
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Credentials": "true",
   "Access-Control-Allow-Methods": "GET,HEAD,OPTIONS",
   "Access-Control-Allow-Headers": "content-type, cache-control, pragma, authorization"
 };
 
+// Origins allowed to make credentialed cross-origin requests: g4f.dev and
+// its subdomains, *.g4f.space sandbox/provider workers, and the Android
+// app's g4f.local origin (plus loopback for local development). Same
+// echo-allowlist pattern as workers/api-worker.js.
+function isAllowedCorsOrigin(origin) {
+  if (!origin) return false;
+  try {
+    const parsed = new URL(origin);
+    const host = parsed.hostname.toLowerCase();
+    const isLocal = host === "localhost" || host === "127.0.0.1"
+      || host === "0.0.0.0" || host === "::1"
+      || host === "g4f.local" || host.endsWith(".g4f.local");
+    // Plain HTTP is only acceptable on loopback/sandbox hosts.
+    if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLocal)) {
+      return false;
+    }
+    return isLocal
+      || host === "g4f.dev" || host.endsWith(".g4f.dev")
+      || host === "g4f.space" || host.endsWith(".g4f.space")
+      || host === "gpt4free.github.io" || host.endsWith(".gpt4free.github.io");
+  } catch (e) {
+    return false;
+  }
+}
+
+// Resolve CORS headers per request: an allowlisted Origin is echoed with
+// Allow-Credentials; any other origin gets a wildcard WITHOUT credentials
+// (browsers reject "*" paired with Allow-Credentials outright).
+function getCorsHeaders(request) {
+  const origin = request?.headers?.get("Origin");
+  if (origin && isAllowedCorsOrigin(origin)) {
+    return {
+      ...CORS_HEADERS,
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Credentials": "true",
+      "Vary": "Origin"
+    };
+  }
+  return {
+    ...CORS_HEADERS,
+    "Access-Control-Allow-Origin": "*",
+    "Vary": "Origin"
+  };
+}
+
 /**
  * Handle OPTIONS requests for CORS
  */
-function handleOptions() {
+function handleOptions(request) {
   return new Response(null, {
     status: 200,
-    headers: CORS_HEADERS
+    headers: getCorsHeaders(request)
   });
 }
 
@@ -49,7 +94,7 @@ export default {
 
     // Handle CORS preflight
     if (request.method === "OPTIONS") {
-      return handleOptions();
+      return handleOptions(request);
     }
 
     // Only handle GET/HEAD requests for /prompt/* paths
@@ -64,7 +109,7 @@ export default {
         status: 404,
         headers: {
           "Content-Type": "application/json",
-          ...CORS_HEADERS
+          ...getCorsHeaders(request)
         }
       });
     }
@@ -81,7 +126,7 @@ export default {
         status: 400,
         headers: {
           "Content-Type": "application/json",
-          ...CORS_HEADERS
+          ...getCorsHeaders(request)
         }
       });
     }
@@ -93,9 +138,13 @@ export default {
     if (response) {
       // Return cached response with CORS headers
       const newHeaders = new Headers(response.headers);
-      Object.entries(CORS_HEADERS).forEach(([key, value]) => {
+      const corsHeaders = getCorsHeaders(request);
+      Object.entries(corsHeaders).forEach(([key, value]) => {
         newHeaders.set(key, value);
       });
+      if (!corsHeaders["Access-Control-Allow-Credentials"]) {
+        newHeaders.delete("Access-Control-Allow-Credentials");
+      }
       newHeaders.set('X-Cache', 'HIT')
       return new Response(response.body, {
         status: response.status,
@@ -131,7 +180,7 @@ export default {
           status: 400,
           headers: {
             "Content-Type": "application/json",
-            ...CORS_HEADERS
+            ...getCorsHeaders(request)
           }
         });
       } else if (providerKey) {
@@ -166,7 +215,10 @@ export default {
         }
         apiResponse = await fetch(imageUrl);
         if (!apiResponse.ok || apiResponse.headers.get("x-error-type")) {
-          return Response.redirect(imageUrl, 302);
+          return new Response(null, {
+            status: 302,
+            headers: { "Location": imageUrl, ...getCorsHeaders(request) }
+          });
           throw new Error(`Image generation failed: ${apiResponse.status} ${apiResponse.statusText}}`);
         }
       }
@@ -181,9 +233,13 @@ export default {
 
       // Return response with CORS headers and cache control
       const newHeaders = new Headers(apiResponse.headers);
-      Object.entries(CORS_HEADERS).forEach(([key, value]) => {
+      const corsHeaders = getCorsHeaders(request);
+      Object.entries(corsHeaders).forEach(([key, value]) => {
         newHeaders.set(key, value);
       });
+      if (!corsHeaders["Access-Control-Allow-Credentials"]) {
+        newHeaders.delete("Access-Control-Allow-Credentials");
+      }
       if (!apiResponse.headers.get("x-error-type")) {
         newHeaders.set('Cache-Control', CACHE_CONTROL);
       }
@@ -207,7 +263,7 @@ export default {
         status: 500,
         headers: {
           "Content-Type": "application/json",
-          ...CORS_HEADERS
+          ...getCorsHeaders(request)
         }
       });
     }

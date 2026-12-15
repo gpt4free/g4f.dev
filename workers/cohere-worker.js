@@ -18,17 +18,58 @@
 const COHERE_API_BASE = "https://api.cohere.ai/v2";
 const COHERE_MODELS_API = "https://api.cohere.com/v1/models";
 
+// CORS methods/headers shared by every response. The origin itself is
+// resolved per request by getCorsHeaders() below.
 const CORS_HEADERS = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Credentials": "true",
     "Access-Control-Allow-Methods": "GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization, X-API-Key",
     "Access-Control-Expose-Headers": "Content-Type, X-Provider, X-Model"
 };
 
-const ACCESS_CONTROL_ALLOW_ORIGIN = {
-    "Access-Control-Allow-Origin": "*"
-};
+// Origins allowed to make credentialed cross-origin requests: g4f.dev and
+// its subdomains, *.g4f.space sandbox/provider workers, and the Android
+// app's g4f.local origin (plus loopback for local development). Same
+// echo-allowlist pattern as workers/api-worker.js.
+function isAllowedCorsOrigin(origin) {
+    if (!origin) return false;
+    try {
+        const parsed = new URL(origin);
+        const host = parsed.hostname.toLowerCase();
+        const isLocal = host === "localhost" || host === "127.0.0.1"
+            || host === "0.0.0.0" || host === "::1"
+            || host === "g4f.local" || host.endsWith(".g4f.local");
+        // Plain HTTP is only acceptable on loopback/sandbox hosts.
+        if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLocal)) {
+            return false;
+        }
+        return isLocal
+            || host === "g4f.dev" || host.endsWith(".g4f.dev")
+            || host === "g4f.space" || host.endsWith(".g4f.space")
+            || host === "gpt4free.github.io" || host.endsWith(".gpt4free.github.io");
+    } catch (e) {
+        return false;
+    }
+}
+
+// Resolve CORS headers per request: an allowlisted Origin is echoed with
+// Allow-Credentials; any other origin gets a wildcard WITHOUT credentials
+// (browsers reject "*" paired with Allow-Credentials outright).
+function getCorsHeaders(request) {
+    const origin = request?.headers?.get("Origin");
+    if (origin && isAllowedCorsOrigin(origin)) {
+        return {
+            ...CORS_HEADERS,
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Credentials": "true",
+            "Vary": "Origin"
+        };
+    }
+    return {
+        ...CORS_HEADERS,
+        "Access-Control-Allow-Origin": "*",
+        "Vary": "Origin"
+    };
+}
 
 // Default model
 const DEFAULT_MODEL = "command-r-plus";
@@ -58,7 +99,7 @@ export default {
 
         // Handle CORS preflight
         if (request.method === "OPTIONS") {
-            return new Response(null, { headers: CORS_HEADERS });
+            return new Response(null, { headers: getCorsHeaders(request) });
         }
 
         try {
@@ -78,7 +119,7 @@ export default {
 
             // Health check
             if (pathname === "/cohere/health" || pathname === "/health") {
-                return jsonResponse({ status: "ok", service: "cohere-worker" });
+                return jsonResponse({ status: "ok", service: "cohere-worker" }, 200, request);
             }
 
             // Root info
@@ -92,13 +133,13 @@ export default {
                         health: "/health"
                     },
                     documentation: "https://g4f.dev/docs"
-                });
+                }, 200, request);
             }
 
-            return jsonResponse({ error: "Not found" }, 404);
+            return jsonResponse({ error: "Not found" }, 404, request);
         } catch (error) {
             console.error("Cohere worker error:", error);
-            return jsonResponse({ error: { message: error.message || "Internal server error" } }, 500);
+            return jsonResponse({ error: { message: error.message || "Internal server error" } }, 500, request);
         }
     }
 };
@@ -160,7 +201,7 @@ async function handleModels(request, env) {
     // Check cache
     const now = Date.now();
     if (modelListCache && (now - modelListCacheTime) < MODEL_CACHE_TTL) {
-        return jsonResponse({ object: "list", data: modelListCache });
+        return jsonResponse({ object: "list", data: modelListCache }, 200, request);
     }
 
     try {
@@ -174,7 +215,7 @@ async function handleModels(request, env) {
         if (!response.ok) {
             return jsonResponse({
                 error: {message: `Status ${response.status}`}
-            });
+            }, 200, request);
         }
 
         const data = await response.json();
@@ -215,11 +256,11 @@ async function handleModels(request, env) {
         modelListCache = modelList;
         modelListCacheTime = now;
 
-        return jsonResponse({ object: "list", data: modelList });
+        return jsonResponse({ object: "list", data: modelList }, 200, request);
     } catch (error) {
         return jsonResponse({
             error: error.message
-        }, 500);
+        }, 500, request);
     }
 }
 
@@ -229,7 +270,7 @@ async function handleModels(request, env) {
 
 async function handleChatCompletions(request, env, ctx) {
     if (request.method !== "POST") {
-        return jsonResponse({ error: { message: "Method not allowed" } }, 405);
+        return jsonResponse({ error: { message: "Method not allowed" } }, 405, request);
     }
 
     const apiKey = getApiKey(request, env);
@@ -239,14 +280,14 @@ async function handleChatCompletions(request, env, ctx) {
                 message: "API key required. Get your Cohere API key at https://dashboard.cohere.com/api-keys",
                 type: "authentication_error"
             }
-        }, 401);
+        }, 401, request);
     }
 
     let body;
     try {
         body = await request.json();
     } catch (e) {
-        return jsonResponse({ error: { message: "Invalid JSON body" } }, 400);
+        return jsonResponse({ error: { message: "Invalid JSON body" } }, 400, request);
     }
 
     const { 
@@ -263,7 +304,7 @@ async function handleChatCompletions(request, env, ctx) {
     const model = resolveModel(body.model);
 
     if (!messages || !Array.isArray(messages)) {
-        return jsonResponse({ error: { message: "messages array is required" } }, 400);
+        return jsonResponse({ error: { message: "messages array is required" } }, 400, request);
     }
 
     // Build Cohere request
@@ -297,12 +338,12 @@ async function handleChatCompletions(request, env, ctx) {
                     type: "api_error",
                     code: response.status
                 }
-            }, response.status);
+            }, response.status, request);
         }
 
         // Add custom headers
         const newHeaders = new Headers();
-        for (const [key, value] of Object.entries(CORS_HEADERS)) {
+        for (const [key, value] of Object.entries(getCorsHeaders(request))) {
             newHeaders.set(key, value);
         }
         newHeaders.set("X-Provider", "cohere");
@@ -337,7 +378,7 @@ async function handleChatCompletions(request, env, ctx) {
                 message: error.message || "Failed to call Cohere API",
                 type: "api_error"
             }
-        }, 500);
+        }, 500, request);
     }
 }
 
@@ -558,12 +599,12 @@ function mapFinishReason(cohereReason) {
 // Utility Functions
 // ============================================
 
-function jsonResponse(data, status = 200) {
+function jsonResponse(data, status = 200, request) {
     return new Response(JSON.stringify(data), {
         status,
         headers: {
             "Content-Type": "application/json",
-            ...CORS_HEADERS
+            ...getCorsHeaders(request)
         }
     });
 }
