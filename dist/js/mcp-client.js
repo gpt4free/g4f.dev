@@ -30,8 +30,132 @@ class MCPClient {
         this._fetchAllPromise = null;
         this._sessions = new Map();      // server URL -> { id, version } (id null: no session)
         this._sessionPromises = new Map();
+        this._wsConnections = new Map(); // server URL -> open WebSocket transport
+        this._wsConnecting = new Map();  // server URL -> pending WebSocket connection
         this.authRequired = new Map();   // server URL -> { resourceMetadata, scope }
         this._watchOAuthCallback();
+    }
+
+    _isWebSocketUrl(serverUrl) {
+        return /^wss?:\/\//i.test(serverUrl || '');
+    }
+
+    /** Use the backend WebSocket fetch when the page provides it. */
+    _transportFetch(url, init) {
+        const fw = typeof window !== 'undefined' ? window.framework : null;
+        if (fw && typeof fw.backendFetch === 'function') {
+            return fw.backendFetch(url, init, fetch);
+        }
+        return fetch(url, init);
+    }
+
+    _wsConnect(serverUrl) {
+        const existing = this._wsConnections.get(serverUrl);
+        if (existing && existing.ws.readyState === 1) {
+            return Promise.resolve(existing);
+        }
+        const connecting = this._wsConnecting.get(serverUrl);
+        if (connecting) return connecting;
+        const WS = typeof WebSocket !== 'undefined'
+            ? WebSocket
+            : (typeof window !== 'undefined' ? window.WebSocket : null);
+        if (!WS) return Promise.reject(new Error('WebSocket is not available'));
+        const timeoutMs = this.requestTimeoutMs;
+        const promise = new Promise((resolve, reject) => {
+            let ws;
+            try {
+                ws = new WS(serverUrl);
+            } catch (error) {
+                reject(error);
+                return;
+            }
+            const conn = { ws, pending: new Map(), opened: false };
+            const failPending = (error) => {
+                for (const entry of conn.pending.values()) {
+                    clearTimeout(entry.timer);
+                    entry.reject(error);
+                }
+                conn.pending.clear();
+            };
+            const timer = setTimeout(() => {
+                if (!conn.opened) {
+                    try { ws.close(); } catch (e) { /* ignore */ }
+                    reject(new Error(`Request timed out after ${timeoutMs}ms`));
+                }
+            }, timeoutMs);
+            ws.onopen = () => {
+                conn.opened = true;
+                clearTimeout(timer);
+                this._wsConnections.set(serverUrl, conn);
+                resolve(conn);
+            };
+            ws.onmessage = (event) => {
+                let message;
+                try {
+                    message = JSON.parse(event.data);
+                } catch (e) {
+                    return;
+                }
+                if (!message || typeof message !== 'object') return;
+                if (message.id === undefined || message.id === null) return;
+                const key = String(message.id);
+                const entry = conn.pending.get(key);
+                if (!entry) return;
+                conn.pending.delete(key);
+                clearTimeout(entry.timer);
+                entry.resolve(message);
+            };
+            ws.onerror = () => {
+                if (!conn.opened) {
+                    clearTimeout(timer);
+                    reject(new Error(`WebSocket connection failed: ${serverUrl}`));
+                }
+            };
+            ws.onclose = () => {
+                clearTimeout(timer);
+                if (this._wsConnections.get(serverUrl) === conn) {
+                    this._wsConnections.delete(serverUrl);
+                }
+                const error = new Error('WebSocket connection closed');
+                if (!conn.opened) reject(error);
+                failPending(error);
+            };
+        }).finally(() => {
+            this._wsConnecting.delete(serverUrl);
+        });
+        this._wsConnecting.set(serverUrl, promise);
+        return promise;
+    }
+
+    async _wsRequest(serverUrl, method, params) {
+        const conn = await this._wsConnect(serverUrl);
+        const id = this._nextRequestId();
+        const timeoutMs = this.requestTimeoutMs;
+        return await new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+                conn.pending.delete(String(id));
+                reject(new Error(`Request timed out after ${timeoutMs}ms`));
+            }, timeoutMs);
+            conn.pending.set(String(id), { resolve, reject, timer });
+            try {
+                conn.ws.send(JSON.stringify({
+                    jsonrpc: '2.0',
+                    id,
+                    method,
+                    params: params || {}
+                }));
+            } catch (error) {
+                clearTimeout(timer);
+                conn.pending.delete(String(id));
+                reject(error);
+            }
+        });
+    }
+
+    _wsNotify(serverUrl, payload) {
+        this._wsConnect(serverUrl).then((conn) => {
+            if (conn.ws.readyState === 1) conn.ws.send(JSON.stringify(payload));
+        }).catch(() => {});
     }
 
     // ---------------------------------------------------------------- auth
@@ -62,6 +186,11 @@ class MCPClient {
             localStorage.removeItem('g4f.provider_oauth:' + MCP_AUTH_PREFIX + serverUrl);
         } catch (e) { /* ignore */ }
         this._sessions.delete(serverUrl);
+        const wsConn = this._wsConnections.get(serverUrl);
+        if (wsConn) {
+            try { wsConn.ws.close(); } catch (e) { /* ignore */ }
+            this._wsConnections.delete(serverUrl);
+        }
         this.tools.delete(serverUrl);
         this.saveToolCache();
     }
@@ -119,15 +248,28 @@ class MCPClient {
         if (this._sessionPromises.has(serverUrl)) return this._sessionPromises.get(serverUrl);
         const promise = (async () => {
             const id = this._nextRequestId();
+            const initialize = {
+                jsonrpc: '2.0', id, method: 'initialize',
+                params: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'g4f-chat', version: '1.0.0' } }
+            };
+            if (this._isWebSocketUrl(serverUrl)) {
+                let payload = null;
+                try {
+                    payload = await this._wsRequest(serverUrl, initialize.method, initialize.params);
+                } catch (error) {
+                    return; // network error: let the real request report it
+                }
+                const version = payload && payload.result && payload.result.protocolVersion || null;
+                this._sessions.set(serverUrl, { id: null, version });
+                this._wsNotify(serverUrl, { jsonrpc: '2.0', method: 'notifications/initialized' });
+                return;
+            }
             let response;
             try {
                 response = await this._fetchWithTimeout(serverUrl, {
                     method: 'POST',
                     headers: this._headers(serverUrl, null, false),
-                    body: JSON.stringify({
-                        jsonrpc: '2.0', id, method: 'initialize',
-                        params: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'g4f-chat', version: '1.0.0' } }
-                    })
+                    body: JSON.stringify(initialize)
                 });
             } catch (error) {
                 return; // network error: let the real request report it
@@ -160,7 +302,7 @@ class MCPClient {
         const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const timer = controller ? setTimeout(() => controller.abort(), this.requestTimeoutMs) : null;
         try {
-            return await fetch(url, Object.assign({}, init, { signal: controller ? controller.signal : undefined }));
+            return await this._transportFetch(url, Object.assign({}, init, { signal: controller ? controller.signal : undefined }));
         } finally {
             if (timer) clearTimeout(timer);
         }
@@ -328,6 +470,11 @@ class MCPClient {
      */
     async _requestJsonRpc(serverUrl, method, params, acceptHeader, retried = false) {
         await this._ensureSession(serverUrl);
+        if (this._isWebSocketUrl(serverUrl)) {
+            const payload = await this._wsRequest(serverUrl, method, params);
+            this.authRequired.delete(serverUrl);
+            return payload;
+        }
         const id = this._nextRequestId();
         const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const timeoutMs = this.requestTimeoutMs;
@@ -336,7 +483,7 @@ class MCPClient {
             : null;
 
         try {
-            const response = await fetch(serverUrl, {
+            const response = await this._transportFetch(serverUrl, {
                 method: 'POST',
                 headers: this._headers(serverUrl, acceptHeader, true),
                 body: JSON.stringify({

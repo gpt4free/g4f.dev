@@ -1029,6 +1029,9 @@ framework.escape = escapeHtml;
 // a server without the route, or a socket that drops, falls back to HTTP.
 // ---------------------------------------------------------------------------
 const BACKEND_WS_PATH = "/backend-api/v2/ws";
+// Other same-origin endpoints the server also dispatches over the socket
+// (the MCP JSON-RPC endpoint, see g4f/api/backend_ws.py).
+const BACKEND_WS_EXTRA_PATHS = new Set(["/mcp"]);
 const BACKEND_WS_RETRY_MS = 60000;
 // Parallel requests per socket: the g4f.dev Worker refuses more than 8.
 const BACKEND_WS_MAX_PARALLEL = 8;
@@ -1210,7 +1213,9 @@ const backendSocket = (() => {
             return null;
         }
         const base = baseOf(framework.backendUrl);
-        if (!base || target.origin !== base || !target.pathname.startsWith("/backend-api/")
+        if (!base || target.origin !== base
+            || (!target.pathname.startsWith("/backend-api/")
+                && !BACKEND_WS_EXTRA_PATHS.has(target.pathname))
             || target.pathname === BACKEND_WS_PATH) {
             return null;
         }

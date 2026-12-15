@@ -1534,7 +1534,6 @@ form input:checked+label:after {
 
 .field {
     height: fit-content;
-    display: flex;
     gap: var(--inner-gap);
 }
 
@@ -2605,7 +2604,6 @@ form textarea {
 }
 
 .chat-body .field {
-    display: flex;
     flex-direction: column;
 }
 
