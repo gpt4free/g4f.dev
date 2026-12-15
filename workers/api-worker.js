@@ -1,3 +1,5 @@
+import { aggregateStats } from "./stats-aggregate.js";
+
 // custom-worker.js
 var RATE_LIMITS = {
   // Token limits
@@ -3406,18 +3408,6 @@ async function handleApiErrors(request, env, user) {
 // lack those fields fall back to the pathname / "unknown".
 var API_STATS_CACHE_TTL = 60;
 var STATS_MAX_HOURS = 14 * 24;
-function statsSuccessRate(requests, errors) {
-  const attempts = requests + errors;
-  return attempts > 0 ? Math.round((requests / attempts) * 1e4) / 1e4 : 0;
-}
-function ensureStatsRow(map, key) {
-  let row = map.get(key);
-  if (!row) {
-    row = { requests: 0, errors: 0, tokens: 0 };
-    map.set(key, row);
-  }
-  return row;
-}
 async function handleApiStats(request, env, user, ctx) {
   if (!env.USAGE_DB && !env.MEMBERS_KV) {
     return jsonResponse({ error: "Statistics not configured (USAGE_DB/MEMBERS_KV bindings missing)" }, 503);
@@ -3504,54 +3494,7 @@ async function handleApiStats(request, env, user, ctx) {
   usageRows = (usageResult && usageResult.results) || [];
   errorRows = errorResult || [];
 
-  const servers = new Map();
-  const models = new Map();
-  const totals = { requests: 0, errors: 0, tokens: 0 };
-
-  for (const row of usageRows) {
-    const serverKey = row.server || "unknown";
-    const modelKey = row.model || "unknown";
-    const requests = Number(row.requests) || 0;
-    const tokens = Number(row.tokens) || 0;
-    ensureStatsRow(servers, serverKey).requests += requests;
-    ensureStatsRow(servers, serverKey).tokens += tokens;
-    ensureStatsRow(models, modelKey).requests += requests;
-    ensureStatsRow(models, modelKey).tokens += tokens;
-    totals.requests += requests;
-    totals.tokens += tokens;
-  }
-  for (const row of errorRows) {
-    const serverKey = row.server || "unknown";
-    const modelKey = row.model || "unknown";
-    const errors = Number(row.errors) || 0;
-    ensureStatsRow(servers, serverKey).errors += errors;
-    ensureStatsRow(models, modelKey).errors += errors;
-    totals.errors += errors;
-  }
-
-  const toList = (map, keyName) => Array.from(map, ([key, value]) => ({
-    [keyName]: key,
-    requests: value.requests,
-    errors: value.errors,
-    error_count: value.errors,
-    tokens: value.tokens,
-    success_rate: statsSuccessRate(value.requests, value.errors)
-  })).sort((a, b) => (b.requests + b.errors) - (a.requests + a.errors)).filter(row => row.requests > 0);
-
-  const payload = {
-    since,
-    hours,
-    totals: {
-      requests: totals.requests,
-      errors: totals.errors,
-      error_count: totals.errors,
-      tokens: totals.tokens,
-      success_rate: statsSuccessRate(totals.requests, totals.errors)
-    },
-    servers: toList(servers, "server"),
-    models: toList(models, "model"),
-    partial: usageFailed || errorsFailed
-  };
+  const payload = aggregateStats(usageRows, errorRows, since, hours, usageFailed || errorsFailed);
   const response = jsonResponse(payload, 200, {
     "Cache-Control": `public, max-age=${API_STATS_CACHE_TTL}`
   });
