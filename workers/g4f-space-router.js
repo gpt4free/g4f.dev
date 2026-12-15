@@ -281,6 +281,8 @@ function versionResponse(env, version) {
 }
 
 function withVersion(request, response, version) {
+  // A WebSocket upgrade (101) cannot be rebuilt with new Response().
+  if (response.status === 101 || response.webSocket) return response;
   const wrapped = new Response(response.body, response);
   wrapped.headers.set("X-G4F-Worker", `router/${version}`);
   // Apply CORS at the router boundary too: paths handled here (redirects,
@@ -306,6 +308,12 @@ function withVersion(request, response, version) {
       }
     }
     wrapped.headers.set(key, value);
+  }
+  // A wildcard origin must never travel with Allow-Credentials (an inner
+  // worker may have set it): browsers reject that pair outright, which broke
+  // credentialed requests from origins outside the allowlist.
+  if (wrapped.headers.get("Access-Control-Allow-Origin") === "*") {
+    wrapped.headers.delete("Access-Control-Allow-Credentials");
   }
   // A browser request carries an Origin, so its response gets an
   // origin-specific CORS header. Never let Cloudflare's edge cache reuse that

@@ -45,32 +45,36 @@
  *                          credit JWTs it mints are redeemed via /cake/redeem
  */
 
-const ALLOWED_ORIGINS = new Set([
-    "https://g4f.dev",
-    "https://beta.g4f.dev",
-    "https://g4f.space",
-    "https://www.g4f.dev",
-    "https://www.g4f.space",
-    "http://localhost:8090",
-    "http://localhost:8080",
-    "http://127.0.0.1:8090",
-    "http://127.0.0.1:8080",
-]);
-
-/** Build CORS headers for the request. Echoes the request Origin when allowed
- *  (or any localhost origin for dev) and enables credentials so the browser
- *  accepts the response when the client uses `credentials: "include"`. */
+/** Origins that may call with credentials: the g4f sites, the Android app
+ *  (https://g4f.local), the sandbox apps (*.g4f.local) and local servers.
+ *  Kept in step with isAllowedCorsOrigin() in api-worker.js. */
 function isAllowedOrigin(origin) {
-    return ALLOWED_ORIGINS.has(origin) ||
-        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+    let url;
+    try {
+        url = new URL(origin);
+    } catch (e) {
+        return false;
+    }
+    const host = url.hostname.toLowerCase();
+    const isLocal = host === "localhost" || host === "127.0.0.1" || host === "::1"
+        || host === "[::1]" || host === "g4f.local" || host.endsWith(".g4f.local");
+    if (url.protocol !== "https:" && !(url.protocol === "http:" && isLocal)) return false;
+    return isLocal
+        || host === "g4f.dev" || host.endsWith(".g4f.dev")
+        || host === "g4f.space" || host.endsWith(".g4f.space")
+        || host === "gpt4free.github.io" || host.endsWith(".gpt4free.github.io");
 }
 
+/** Build CORS headers for the request. An allowed Origin is echoed with
+ *  credentials, so the browser accepts responses to `credentials: "include"`
+ *  requests; any other origin gets a wildcard WITHOUT credentials (browsers
+ *  reject "*" paired with Allow-Credentials). */
 function corsHeaders(request) {
     const origin = request.headers.get("Origin") || "";
     const allowed = isAllowedOrigin(origin);
     return {
         "Access-Control-Allow-Origin": allowed ? origin : "*",
-        "Access-Control-Allow-Credentials": "true",
+        ...(allowed ? { "Access-Control-Allow-Credentials": "true" } : {}),
         "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Forwarded-For, X-User",
         "Access-Control-Expose-Headers": "X-Cake-Credit",

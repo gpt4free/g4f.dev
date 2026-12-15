@@ -32,7 +32,9 @@
         "Start new conversation",
         "Hide system prompt",
         "Conversation content",
-        "Scroll to bottom"
+        "Scroll to bottom",
+        "The request to {0} was blocked: the server does not allow requests from this page (CORS), or it cannot be reached.",
+        "the server"
     ],
     "Message Input": [
         "Type your message",

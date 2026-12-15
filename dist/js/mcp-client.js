@@ -591,6 +591,7 @@ class MCPClient {
                     // Optional per-server Accept header for streaming tool execution.
                     // If absent, we fall back to application/json.
                     serverSseAcceptHeader: server.serverSseAcceptHeader,
+                    isDefaultServer: MCPClient.isDefaultServer(server),
                     toolId: `${server.id}:${tool.name}`
                 });
             }
@@ -621,15 +622,34 @@ class MCPClient {
         return allTools;
     }
 
+    /** The server the page creates itself ("Default", auto); not the
+     *  Mobile Actions server, which is also auto but selected explicitly. */
+    static isDefaultServer(server) {
+        return !!(server && server.auto && !server.mobile && server.name === 'Default');
+    }
+
+    /** Coding mode turns the default server's tools on (see chat tools). */
+    static codingModeEnabled() {
+        try {
+            return typeof window !== 'undefined' && typeof window.isCodingMode === 'function'
+                && !!window.isCodingMode();
+        } catch (e) {
+            return false;
+        }
+    }
+
     /**
-     * Get selected tools for chat completion
+     * Get selected tools for chat completion. The default server's tools
+     * are sent while coding mode is on, all of them, and never otherwise;
+     * other servers' tools follow the user's selection.
      * @returns {Array} OpenAI-compatible tools array
      */
     getSelectedToolsForAPI() {
         const allTools = this.getAllTools();
-        
+        const coding = MCPClient.codingModeEnabled();
+
         return allTools
-            .filter(tool => this.selectedTools.includes(tool.toolId))
+            .filter(tool => tool.isDefaultServer ? coding : this.selectedTools.includes(tool.toolId))
             .map(tool => ({
                 type: 'function',
                 function: {

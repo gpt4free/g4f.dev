@@ -1209,6 +1209,7 @@ const apiExport = {};
                         });
                         if (privResp.status === 401) {
                             appStorage.removeItem("g4f_session");
+                            framework.backendSocket?.refresh();
                         }
                         privateData = await privResp.json();
                     }
@@ -1690,9 +1691,15 @@ const apiExport = {};
         tried: new Set(),     // "provider/model" keys already attempted
         lastMessageId: null,  // message_id of the failed request
         retryCount: 0,        // safety cap on total retries per message
+        autoStage: 0,         // next entry of AUTO_FALLBACK_STAGES to try
     };
     const MAX_FALLBACK_RETRIES = 10;
-    const MAX_AUTO_RETRIES = 1;
+    // When an auto/default selection fails, try these in order, each once
+    // per message: the backend server's own auto routing (the local g4f
+    // server in the app, whose default pool includes KiloCode), the Kilo
+    // Gateway's free auto model straight from the browser, then Chrome's
+    // built-in model where the browser has one.
+    const AUTO_FALLBACK_STAGES = ['backend', 'kilo', 'chromeai'];
 
     // True for the "Provider: Auto" and "Model: Default" selections, which
     // have no concrete provider/model pair to fall back to.
@@ -1744,6 +1751,43 @@ const apiExport = {};
         fallback.tried.clear();
         fallback.lastMessageId = null;
         fallback.retryCount = 0;
+        fallback.autoStage = 0;
+    }
+
+    function isChromeAISupported() {
+        const mod = window.G4FClient
+            || (window.Client && window.ChromeAI && window);
+        return !!(mod && mod.ChromeAI && mod.isSupported);
+    }
+
+    // Resolve the next usable auto-fallback stage into the arguments for
+    // ask_gpt, or null when none is left. `failed` is the provider id of
+    // the request that just failed, so a stage never retries itself.
+    async function nextAutoFallback(failed) {
+        while (fallback.autoStage < AUTO_FALLBACK_STAGES.length) {
+            const stage = AUTO_FALLBACK_STAGES[fallback.autoStage++];
+            try {
+                if (stage === 'backend') {
+                    // Without a client the failed request already went to
+                    // the backend's auto routing.
+                    if (!framework.backendUrl || !window.client || failed === 'AnyProvider') continue;
+                    return { provider: 'AnyProvider', model: 'auto', route: { backend: true }, label: 'backend auto' };
+                }
+                if (stage === 'kilo') {
+                    if (failed === 'kilo' || typeof window.createClient !== 'function') continue;
+                    const client = await window.createClient('kilo', { fetchFn: window.fetchFn });
+                    return { provider: 'kilo', model: client.defaultModel, route: { client, label: 'Kilo Gateway' }, label: `Kilo ${client.defaultModel}` };
+                }
+                if (stage === 'chromeai') {
+                    if (failed === 'chromeai' || !isChromeAISupported()) continue;
+                    const client = await window.createClient('chromeai', { fetchFn: window.fetchFn });
+                    return { provider: 'chromeai', model: null, route: { client, label: 'Chrome AI' }, label: 'Chrome AI' };
+                }
+            } catch (e) {
+                console.warn(`Picker: auto-fallback stage ${stage} unavailable`, e);
+            }
+        }
+        return null;
     }
 
     // Called by ask_gpt's error handler. If there is a next candidate,
@@ -1754,6 +1798,7 @@ const apiExport = {};
         if (fallback.lastMessageId !== messageId) {
             fallback.tried.clear();
             fallback.retryCount = 0;
+            fallback.autoStage = 0;
             fallback.lastMessageId = messageId;
         }
         const providerSelect = document.getElementById('provider');
@@ -1761,30 +1806,25 @@ const apiExport = {};
         const failedProvider = providerSelect?.value;
         const failedModel = window.get_selected_model ? window.get_selected_model() : modelSelect?.value;
 
-        // Auto/default selections do not name a concrete provider/model.
-        // Retry the same request a few times: the router picks a new
-        // provider on each attempt, so a transient failure can recover.
+        // Auto/default selections do not name a concrete provider/model:
+        // fall back through the auto stages instead, without changing the
+        // user's selection.
         if (isAutoOrNoneSelection(failedProvider, failedModel)) {
-            if (fallback.retryCount >= MAX_AUTO_RETRIES) {
-                console.warn('Picker: auto selection retry limit reached, stopping');
+            // The selection never changes, so this is always the provider
+            // of the original request; later stages are each tried once.
+            const next = await nextAutoFallback(window.client?.id || failedProvider);
+            if (!next) {
+                console.warn('Picker: auto-fallback stages exhausted, stopping');
                 fallback.active = false;
                 return false;
             }
             fallback.retryCount += 1;
             fallback.active = true;
             fallback.lastMessageId = messageId;
-            console.info(`Picker: retrying auto model selection (attempt ${fallback.retryCount}/${MAX_AUTO_RETRIES})`);
-            notify(`Retrying request (${fallback.retryCount}/${MAX_AUTO_RETRIES})`, 'info');
-            // Reload to flush any partial response before retrying.
-            // await load_conversation(window.conversation_id);
+            console.info(`Picker: auto-fallback → ${next.label}`);
+            notify(`Retrying with ${next.label}`, 'info');
             if (typeof window.ask_gpt === 'function') {
-                function isSupported() {
-                    const mod = window.G4FClient
-                        || (window.Client && window.ChromeAI && window);
-                    if (mod && mod.ChromeAI) return mod.isSupported;
-                    return false;
-                }
-                window.ask_gpt(messageId, -1, false, isSupported() ? "chromeai" : "kilo", null, action, message);
+                window.ask_gpt(messageId, -1, false, next.provider, next.model, action, message, next.route);
             }
             return true;
         }

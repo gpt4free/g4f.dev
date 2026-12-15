@@ -50,11 +50,16 @@ function get_selected_model() {
 // ------------------------------------------------------------------
 // Main ask flow
 // ------------------------------------------------------------------
-const ask_gpt = async (message_id, message_index = -1, regenerate = false, provider = null, model = null, action = null, message = null) => {
+// `route` sends this one request elsewhere without changing the selection
+// (used by the auto-model fallback): {client} uses that client instead of
+// window.client, {backend: true} uses the backend server's conversation API;
+// {label} names the provider in the message header.
+const ask_gpt = async (message_id, message_index = -1, regenerate = false, provider = null, model = null, action = null, message = null, route = null) => {
     if (!model && !provider) {
         model = get_selected_model() || appStorage.getItem('model');
         provider = providerSelect?.value || appStorage.getItem('provider');
     }
+    const activeClient = route?.backend ? null : (route?.client || window.client);
     const selectedOption = modelSelect.options[modelSelect.selectedIndex];
     const modelType = selectedOption?.dataset.type || 'chat';
     const is_youtube = provider == "YouTube";
@@ -250,7 +255,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
             }
         });
     }
-    if (window.client && modelType === "chat") {
+    if (activeClient && modelType === "chat") {
         for (const file of Object.values(image_storage)) {
             media.push({
                 "type": "image_url",
@@ -346,11 +351,15 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
         }
         requestAnimationFrame(update);
     });
-    if (window.client) {
+    if (activeClient) {
         const providerSelectOption = providerSelect.options[providerSelect.selectedIndex];
-        const selectedModel = get_selected_model() || window.client.defaultModel;
+        // A routed client brings its own model; the selected one belongs to
+        // the provider that failed.
+        const selectedModel = route?.client
+            ? (model || activeClient.defaultModel)
+            : (get_selected_model() || activeClient.defaultModel);
         const modelSeed = selectedOption?.dataset.seed;
-        let providerLabel = providerSelectOption?.dataset.label || provider;
+        let providerLabel = route?.label || providerSelectOption?.dataset.label || provider;
         const isAudio = selectedOption?.dataset.audio == "true";
         try {
             // Conditionally call the correct client method based on model type.
@@ -361,7 +370,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                 const isAutomaticOrientation = appStorage.getItem("automaticOrientation") != "false";
                 const imageHeight = isAutomaticOrientation ? (window.innerHeight > window.innerWidth ? 832 : 480) : undefined;
                 const imageWidth = isAutomaticOrientation ? (window.innerHeight > window.innerWidth ? 480 : 832) : undefined;
-                const response = await window.client.images[method]({
+                const response = await activeClient.images[method]({
                     model: selectedModel,
                     prompt: message,
                     ...(modelSeed && regenerate ? { seed: Math.floor(Date.now() / 1000) } : {}),
@@ -389,7 +398,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                 });
             } else if (isAudio) {
                 // Handle audio generation
-                const response = await window.client.chat.completions.create({
+                const response = await activeClient.chat.completions.create({
                     model: selectedModel,
                     messages,
                 });
@@ -423,9 +432,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                 controller_storage[message_id] = new AbortController();
 
                 // Get MCP tools if available
-                const mcpTools = mcpClient && mcpClient.selectedTools.length > 0 
-                    ? mcpClient.getSelectedToolsForAPI() 
-                    : undefined;
+                const mcpTools = mcpClient ? mcpClient.getSelectedToolsForAPI() : undefined;
 
                 // Handle chat completion (existing logic)
                 const reasoningEffort = window.getReasoningEffort?.() || "";
@@ -442,7 +449,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                     // setting, so it overrides a saved provider-form value.
                     ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {})
                 };
-                const response = await window.client.chat.completions.create(body);
+                const response = await activeClient.chat.completions.create(body);
 
                 add_message_chunk({type: "provider", provider: {name: provider, model: selectedModel, label: providerLabel}}, message_id);
 
@@ -452,8 +459,8 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                     }
                     if (response.model) {
                         let provider;
-                        if (window.client.id) {
-                            provider = window.client.id;
+                        if (activeClient.id) {
+                            provider = activeClient.id;
                         } else if (response.server && response.provider) {
                             provider = `custom:${response.server}`;
                         } else if (response.provider) {
@@ -502,8 +509,8 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                     }
                     if (chunk.model && !hasModel) {
                         hasModel = true;
-                        if (window.client.id) {
-                            provider = window.client.id;
+                        if (activeClient.id) {
+                            provider = activeClient.id;
                         }
                         if (chunk.server && chunk.provider) {
                             provider = `custom:${chunk.server}`;
@@ -585,7 +592,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
         } catch (err) {
             add_error(err, true);
             safe_remove_cancel_button();
-            error_storage[message_id] = `${err.message || err}`;
+            error_storage[message_id] = framework.describeFetchError?.(err, activeClient.baseUrl) || `${err.message || err}`;
             content_map.inner.innerHTML += framework.markdown(`${framework.translate('**An error occurred:**')} ${error_storage[message_id]}`);
             await finish_message();
             // Auto-fallback to next provider/model if available.
@@ -620,9 +627,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
         }
         controller_storage[message_id] = new AbortController();
         // Get MCP tools if available
-        const mcpTools = mcpClient && mcpClient.selectedTools.length > 0 
-            ? mcpClient.getSelectedToolsForAPI() 
-            : undefined;
+        const mcpTools = mcpClient ? mcpClient.getSelectedToolsForAPI() : undefined;
         const reasoningEffort = window.getReasoningEffort?.() || "";
         const result = await api("conversation", {
             id: message_id,
@@ -655,6 +660,14 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
         }
     } catch (e) {
         add_error(e, true);
+        // Show the failure in the chat (a CORS block otherwise only reaches
+        // the console); a stop by the user is not an error.
+        if (e?.name !== 'AbortError') {
+            safe_remove_cancel_button();
+            error_storage[message_id] = framework.describeFetchError?.(e, framework.backendUrl) || `${e.message || e}`;
+            content_map.inner.innerHTML += framework.markdown(`${framework.translate('**An error occurred:**')} ${error_storage[message_id]}`);
+            await finish_message();
+        }
         // Auto-fallback to next provider/model if available
         if (typeof window.tryNextProvider === 'function'
             && action !== "continue") {

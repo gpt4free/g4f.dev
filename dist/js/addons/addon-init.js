@@ -657,6 +657,7 @@ async function loadCustomProvidersFromAPI(customOptgroup, providersContainer = n
             });
             if (resp.status === 401) {
                 appStorage.removeItem("g4f_session");
+                framework.backendSocket?.refresh();
             }
             privateData = await resp.json();
         }
@@ -2121,6 +2122,7 @@ async function checkCloudSyncSession() {
                 return;
             } else {
                 appStorage.removeItem("g4f_session");
+                framework.backendSocket?.refresh();
                 appStorage.removeItem("g4f_user");
                 appStorage.removeItem("g4f_expires");
                 showCloudSyncLogin();
@@ -2231,6 +2233,7 @@ function handleCloudSyncCallback() {
         window.G4FOAuth.handleCallback(window.location.origin + window.location.pathname).then((result) => {
             if (!result) return;
             appStorage.setItem("g4f_session", result.token);
+            framework.backendSocket?.refresh();
             if (result.expires) appStorage.setItem("g4f_expires", String(result.expires));
             if (result.user) appStorage.setItem("g4f_user", JSON.stringify(result.user));
             const stateData = result.stateData || {};
@@ -2261,6 +2264,7 @@ function handleCloudSyncCallback() {
             return;
         }
         appStorage.setItem("g4f_session", token);
+        framework.backendSocket?.refresh();
 
         // Parse and use user info if provided
         if (userParam) {
@@ -2339,6 +2343,7 @@ async function cloudSyncLogout() {
         }
     }
     appStorage.removeItem("g4f_session");
+    framework.backendSocket?.refresh();
     appStorage.removeItem("g4f_user");
     appStorage.removeItem("g4f_expires");
     appStorage.removeItem("g4f_workspace_secret"); // legacy cache cleanup

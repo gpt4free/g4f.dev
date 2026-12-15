@@ -778,8 +778,11 @@ function isAllowedCorsOrigin(origin) {
   try {
     const parsed = new URL(origin);
     const host = parsed.hostname.toLowerCase();
+    // g4f.local is the Android app's own origin (LocalOrigin); *.g4f.local
+    // are the sandbox apps.
     const isLocal = host === "localhost" || host === "127.0.0.1"
-      || host === "0.0.0.0" || host === "::1" || host.endsWith(".g4f.local");
+      || host === "0.0.0.0" || host === "::1"
+      || host === "g4f.local" || host.endsWith(".g4f.local");
     // Plain HTTP is only acceptable on loopback/sandbox hosts.
     if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLocal)) {
       return false;
@@ -846,6 +849,8 @@ function releasePassSlot() {
   }
 }
 var AUTO_PROVIDERS = []
+// serverId -> provider name from providers.json's autoProviders ("gemini", ...)
+var AUTO_PROVIDER_NAMES = {};
 var DEFAULT_MODELS = {};
 var SERVER_MAP = {}
 var URL_MAP = {
@@ -877,6 +882,7 @@ let waitForProviders = (env)=>fetch("https://g4f.dev/dist/js/providers.json")
     DEFAULT_MODELS = p.serverDefaultModels || {};
     HIDDEN_SERVERS = Array.isArray(p.hiddenServers) ? p.hiddenServers : Object.keys(p.hiddenServers || {});
     AUTO_PROVIDERS = Object.keys(p.autoProviders||{});
+    AUTO_PROVIDER_NAMES = { ...(p.autoProviders || {}) };
     for (const [key, provider] of Object.entries(p.providers)) {
       if (provider.id) {
         SERVER_MAP[key] = provider.id;
@@ -1150,6 +1156,9 @@ async function safe(request, env, ctx) {
     currentRequestContext = { request, env, ctx, pathname, skipErrorLog: false };
     if (request.method === "OPTIONS") {
       return new Response(null, { headers: getCorsHeaders(request) });
+    }
+    if (pathname === BACKEND_WS_PATH && isWebSocketUpgrade(request)) {
+      return handleBackendWebSocket(request, env, ctx);
     }
     // Reject oversized bodies and malformed chat payloads before auth, rate
     // limits, caching, or any upstream provider call.
@@ -1548,6 +1557,8 @@ var custom_worker_default = {
   async fetch(request, env, ctx) {
     try {
       const response = await safe(request, env, ctx);
+      // A WebSocket upgrade (101) cannot be rebuilt with new Response().
+      if (response.status === 101 || response.webSocket) return response;
       const newResponse = new Response(response.body, response);
       // Resolve CORS last so cached responses and handler-specific headers get
       // the same per-origin treatment instead of a hard-coded "*".
@@ -1828,6 +1839,16 @@ function toSafeServer(s) {
   };
 }
 async function handleListServers(request, env, user) {
+  if (!user) {
+    // Say why the list is empty instead of an empty 200: the members page
+    // shows this message, and the chat drops its stale session on a 401.
+    return jsonResponse({
+      error: {
+        message: "Not logged in: log in at https://g4f.dev/members to list your custom servers.",
+        type: "authentication_required"
+      }
+    }, 401, { "Cache-Control": "no-store", ...getCorsHeaders(request) });
+  }
   let servers = [];
   if (user) {
     const object = await env.MEMBERS_BUCKET.get(`users/${user.id}.json`);
@@ -4290,6 +4311,16 @@ async function handleAiAudioRoute(request, pathname, cacheKey, rateCheck, user, 
   return audioResponse;
 }
 
+/** Auto-routing order for one request. Requests that carry tools go to the
+ *  Gemini server first: its tool calling is the most reliable of the pool.
+ *  The rest stay behind it (already shuffled) as the fallback. */
+function autoProviderOrder(requestBody) {
+  const hasTools = Array.isArray(requestBody?.tools) && requestBody.tools.length > 0;
+  if (!hasTools) return AUTO_PROVIDERS;
+  const preferred = AUTO_PROVIDERS.filter((id) => AUTO_PROVIDER_NAMES[id] === "gemini");
+  return [...preferred, ...AUTO_PROVIDERS.filter((id) => !preferred.includes(id))];
+}
+
 async function getRandomPublicServer(env, user = null) {
   if (!AUTO_PROVIDERS.length) return null;
   const serverId = AUTO_PROVIDERS[Math.floor(Math.random() * AUTO_PROVIDERS.length)];
@@ -4786,7 +4817,7 @@ async function handleV1ChatCompletions(request, env, ctx, pathname, user, cacheK
   }
   if (!model || ["auto", "default"].includes(model)) {
     shuffleArray(AUTO_PROVIDERS);
-    for (const serverId of AUTO_PROVIDERS) {
+    for (const serverId of autoProviderOrder(requestBody)) {
       const randomServer = await getServerById(env, serverId, user);
       // a dead auto-provider must be skipped, not returned as a 404 to the
       // caller (previously it aborted the whole auto fallback loop)
@@ -5352,6 +5383,200 @@ function sanitizePassProxyResponse(response, request) {
   }
   return newResponse;
 }
+var BACKEND_WS_PATH = "/backend-api/v2/ws";
+function isWebSocketUpgrade(request) {
+  return (request.headers.get("Upgrade") || "").toLowerCase() === "websocket";
+}
+// The chat's backend-api over one WebSocket (same frames as the g4f server's
+// g4f/api/backend_ws.py). The Worker serves the socket itself: each request
+// frame becomes an ordinary Request that runs through this Worker's own fetch
+// handler, so authentication, the anonymous cake-credit gate, usage tracking
+// and the proxy to pass.g4f.space apply to it exactly as over HTTP. What the
+// socket saves is the per-request edge overhead: TLS/HTTP round trips, CORS
+// preflights and the edge rate limit per HTTP request.
+//
+// One Worker invocation holds the socket, and an invocation has a subrequest
+// budget, so a socket serves BACKEND_WS_MAX_REQUESTS requests; later ones get
+// {retry: true} errors and the socket closes once idle. The client reconnects
+// and resends those (they never ran).
+var BACKEND_WS_MAX_REQUESTS = 25;
+var BACKEND_WS_MAX_PARALLEL = 8;
+var BACKEND_WS_TEXT_TYPES = ["text/", "application/json", "application/javascript", "application/xml", "application/x-ndjson", "+json", "+xml"];
+// Headers taken from the WebSocket handshake for every request on it (the
+// caller's IP and country, and what the browser sent with the upgrade).
+var BACKEND_WS_HANDSHAKE_HEADERS = ["cf-connecting-ip", "cf-ipcountry", "cf-ray", "x-forwarded-for", "origin", "user-agent", "accept-language", "cookie"];
+var BACKEND_WS_DROPPED_HEADERS = new Set(["host", "connection", "upgrade", "content-length", "transfer-encoding", "accept-encoding", ...BACKEND_WS_HANDSHAKE_HEADERS]);
+function backendWsCleanHeaders(headers) {
+  const cleaned = {};
+  if (!headers || typeof headers !== "object") return cleaned;
+  for (const [key, value] of Object.entries(headers)) {
+    const name = String(key).trim().toLowerCase();
+    if (!name || value === null || value === undefined) continue;
+    if (BACKEND_WS_DROPPED_HEADERS.has(name) || name.startsWith("cf-") || name.startsWith("sec-websocket")) continue;
+    cleaned[name] = String(value);
+  }
+  return cleaned;
+}
+function backendWsIsText(contentType) {
+  const type = (contentType || "").toLowerCase();
+  return BACKEND_WS_TEXT_TYPES.some((marker) => type.includes(marker));
+}
+function bytesToBase64(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+function base64ToBytes(text) {
+  const binary = atob(text || "");
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+function handleBackendWebSocket(request, env, ctx, dispatch = (req) => custom_worker_default.fetch(req, env, ctx)) {
+  const pair = new WebSocketPair();
+  const [client, server] = Object.values(pair);
+  server.accept();
+  const origin = new URL(request.url).origin;
+  const handshake = {};
+  for (const name of BACKEND_WS_HANDSHAKE_HEADERS) {
+    const value = request.headers.get(name);
+    if (value) handshake[name] = value;
+  }
+  const state = { hello: null, served: 0, active: new Map(), closed: false };
+  const send = (message) => {
+    if (state.closed) return;
+    try {
+      server.send(JSON.stringify(message));
+    } catch (e) {
+      state.closed = true;
+    }
+  };
+  const close = (code, reason) => {
+    if (state.closed) return;
+    state.closed = true;
+    try { server.close(code, reason); } catch (e) { /* already closed */ }
+  };
+  const closeWhenSpent = () => {
+    if (state.served >= BACKEND_WS_MAX_REQUESTS && state.active.size === 0) {
+      close(4000, "request budget used: reconnect");
+    }
+  };
+  const buildRequest = (method, path, headers, body, signal) => {
+    const init = { method, headers: { ...headers, ...handshake }, signal };
+    if (body !== undefined && method !== "GET" && method !== "HEAD") init.body = body;
+    const inner = new Request(origin + path, init);
+    // Handlers read request.cf (country, ASN) for gating.
+    try { Object.defineProperty(inner, "cf", { value: request.cf }); } catch (e) { /* read-only */ }
+    return inner;
+  };
+  const run = async (id, method, path, headers, body, collect = false) => {
+    const controller = new AbortController();
+    if (!collect) state.active.set(id, controller);
+    try {
+      const response = await dispatch(buildRequest(method, path, { ...(state.hello || {}), ...headers }, body, controller.signal));
+      const responseHeaders = {};
+      for (const [key, value] of response.headers) responseHeaders[key.toLowerCase()] = value;
+      if (collect) return { status: response.status, text: await response.text() };
+      send({ type: "response", id, status: response.status, headers: responseHeaders });
+      if (response.body) {
+        const reader = response.body.getReader();
+        controller.signal.addEventListener("abort", () => reader.cancel().catch(() => {}), { once: true });
+        const decoder = backendWsIsText(responseHeaders["content-type"]) ? new TextDecoder() : null;
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (state.closed) { await reader.cancel().catch(() => {}); return; }
+          if (!value || !value.length) continue;
+          if (decoder) {
+            const text = decoder.decode(value, { stream: true });
+            if (text) send({ type: "data", id, data: text });
+          } else {
+            send({ type: "data", id, data_b64: bytesToBase64(value) });
+          }
+        }
+        if (decoder) {
+          const tail = decoder.decode();
+          if (tail) send({ type: "data", id, data: tail });
+        }
+      }
+      send({ type: "end", id });
+    } catch (error) {
+      if (collect) throw error;
+      if (!controller.signal.aborted) send({ type: "error", id, message: error?.message || String(error) });
+    } finally {
+      if (!collect) {
+        state.active.delete(id);
+        closeWhenSpent();
+      }
+    }
+  };
+  const onHello = async (message) => {
+    // The handshake (cf-connecting-ip, origin, ...) always wins over hello
+    // headers; the x-secret is dropped by the pass proxy like over HTTP.
+    state.hello = backendWsCleanHeaders(message.headers);
+    let version = null;
+    let user = null;
+    try {
+      const result = await run("hello", "GET", "/backend-api/v2/version?cache=true", {}, undefined, true);
+      if (result.status === 200) version = JSON.parse(result.text);
+    } catch (e) { /* the hello works without a version */ }
+    try {
+      const authed = await authenticateRequest(buildRequest("GET", "/backend-api/v2/ws", state.hello), env);
+      if (authed) user = authed.username || authed.id || null;
+    } catch (e) { /* anonymous */ }
+    send({ type: "hello", version, user });
+  };
+  const onMessage = async (event) => {
+    let message;
+    try {
+      message = JSON.parse(typeof event.data === "string" ? event.data : new TextDecoder().decode(event.data));
+    } catch (e) {
+      return;
+    }
+    if (!message || typeof message !== "object") return;
+    if (message.type === "hello") return onHello(message);
+    if (message.type === "ping") return send({ type: "pong" });
+    if (message.type === "cancel") {
+      state.active.get(String(message.id ?? ""))?.abort();
+      return;
+    }
+    if (message.type !== "request") return;
+    const id = String(message.id ?? "");
+    if (!state.hello) return send({ type: "error", id, message: "expected a hello message first" });
+    if (!id || state.active.has(id)) return send({ type: "error", id, message: "a request needs a new, unique id" });
+    if (state.served >= BACKEND_WS_MAX_REQUESTS) {
+      send({ type: "error", id, retry: true, message: "socket request budget used: reconnect" });
+      return closeWhenSpent();
+    }
+    if (state.active.size >= BACKEND_WS_MAX_PARALLEL) return send({ type: "error", id, retry: true, message: "too many parallel requests" });
+    const path = String(message.path || "");
+    if (!path.startsWith("/backend-api/") || path.split("?")[0] === BACKEND_WS_PATH) {
+      return send({ type: "error", id, message: `path not allowed on the backend socket: ${path}` });
+    }
+    state.served++;
+    const method = String(message.method || "GET").toUpperCase();
+    let body;
+    try {
+      body = "body_b64" in message ? base64ToBytes(message.body_b64) : (message.body ?? undefined);
+    } catch (e) {
+      return send({ type: "error", id, message: "invalid body_b64" });
+    }
+    await run(id, method, path, backendWsCleanHeaders(message.headers), body);
+  };
+  server.addEventListener("message", (event) => {
+    ctx.waitUntil(onMessage(event).catch((error) => console.error("backend ws:", error)));
+  });
+  const onClose = () => {
+    state.closed = true;
+    for (const controller of state.active.values()) controller.abort();
+    state.active.clear();
+  };
+  server.addEventListener("close", onClose);
+  server.addEventListener("error", onClose);
+  return new Response(null, { status: 101, webSocket: client });
+}
 async function proxyToPassG4f(request, env, pathname, search, user, cacheKey, ctx) {
   // block anonymous requests originating from certain cloud providers
   // (Cloudflare sets `request.cf.asOrganization` for the source ASN/org).
@@ -5433,6 +5658,7 @@ async function proxyToPassG4f(request, env, pathname, search, user, cacheKey, ct
   return newResponse;
 }
 export {
+  autoProviderOrder as _autoProviderOrderForTest,
   custom_worker_default as default,
   filterProviderAllowedModels,
   getCorsHeaders

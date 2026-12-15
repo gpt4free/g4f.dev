@@ -25,6 +25,10 @@ const modelLabel = (text) => (typeof window.cleanModelLabel === "function" ? win
     })
 })();
 
+// framework.backendFetch: the backend WebSocket when it is up, else HTTP.
+const backendFetch = (url, options, fallbackFetch) =>
+    framework.backendFetch ? framework.backendFetch(url, options, fallbackFetch) : (fallbackFetch || fetch)(url, options);
+
 async function api(ressource, args=null, files=null, message_id=null, finish_message=null) {
     if (window?.pywebview) {
         if (args !== null) {
@@ -60,15 +64,18 @@ async function api(ressource, args=null, files=null, message_id=null, finish_mes
         }
         url = `${framework.backendUrl}/backend-api/v2/${ressource}/${args}`;
         headers['content-type'] = 'application/json';
-        response = await fetch(url, {
+        response = await backendFetch(url, {
             method: 'GET',
             headers: headers,
         });
     } else if (ressource == "conversation") {
         let body = JSON.stringify(args);
+        // Over the backend WebSocket the login/secret headers went once, in
+        // its hello; only plain HTTP needs them (and a fresh x-secret) per call.
+        const overSocket = !!(await framework.backendSocket?.connect());
         headers = {
             accept: 'text/event-stream',
-            ...await framework.getHeaders(),
+            ...(overSocket ? {} : await framework.getHeaders()),
             ...headers
         };
         if (files.length > 0) {
@@ -87,11 +94,11 @@ async function api(ressource, args=null, files=null, message_id=null, finish_mes
         }
         // Run the fetch in a Web Worker so it keeps streaming
         // even when the tab is backgrounded / the user switches apps.
-        response = await fetchFn(url, {
+        response = await backendFetch(url, {
             method: 'POST',
             headers: headers,
             body: body,
-        });
+        }, fetchFn);
         // On Ratelimit
         if (response.status != 200) {
             let message = null;
@@ -137,14 +144,18 @@ async function api(ressource, args=null, files=null, message_id=null, finish_mes
             }
         }
         headers['content-type'] = 'application/json';
-        response = await fetch(url, {
+        response = await backendFetch(url, {
             method: 'POST',
             headers: headers,
             body: JSON.stringify(args),
         });
     }
     if (!response) {
-        response = await fetch(url, {headers: headers});
+        // The WebSocket's hello already carried the server version.
+        if (ressource == "version" && framework.backendSocket?.version) {
+            return framework.backendSocket.version;
+        }
+        response = await backendFetch(url, {headers: headers});
     }
     // Without a backend (static hosting/CI) /backend-api/* answers with an
     // HTML error page; parsing that as JSON throws a misleading
@@ -210,6 +221,7 @@ function get_api_key_by_provider(provider, single=false) {
         const expires = appStorage.getItem("g4f_expires");
         if (isTokenExpired(expires)) {
             appStorage.removeItem("g4f_session");
+            framework.backendSocket?.refresh();
             appStorage.removeItem("g4f_expires");
         }
         if (provider === "custom:srv_ml2kr1wn9b1fb453079a") {

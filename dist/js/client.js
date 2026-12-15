@@ -1,5 +1,38 @@
 import { convertModel, getModelLabel } from "./model.js";
 
+// Cloudflare's edge rate limit (error 1015) on g4f.space answers the CORS
+// preflight without Access-Control-Allow-Origin, so fetch() fails with a
+// TypeError instead of returning the 429. Its Retry-After is 10 seconds.
+const EDGE_RATE_LIMIT_RETRY_MS = 10000;
+
+function isEdgeRateLimitCandidate(url, err, options) {
+    if (!err || err.name !== 'TypeError' || options?.signal?.aborted) return false;
+    try {
+        const host = new URL(url, globalThis.location?.href).hostname;
+        return host === 'g4f.space' || host.endsWith('.g4f.space');
+    } catch {
+        return false;
+    }
+}
+
+function abortableDelay(ms, signal) {
+    return new Promise((resolve, reject) => {
+        if (signal?.aborted) {
+            reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+            return;
+        }
+        const timer = setTimeout(() => {
+            signal?.removeEventListener?.('abort', onAbort);
+            resolve();
+        }, ms);
+        function onAbort() {
+            clearTimeout(timer);
+            reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+        }
+        signal?.addEventListener?.('abort', onAbort, { once: true });
+    });
+}
+
 /**
  * Extracts the delay time (in seconds) from a "Try again in X seconds" message
  * @param {string} message - The message containing the delay
@@ -182,9 +215,27 @@ class Client {
         try {
             response = await this._fetch(url, options);
         } catch (err) {
-            if (!fallbackUrl) throw err;
-            console.warn(`Request to ${url} failed (${err.message || err}), retrying via fallback: ${fallbackUrl}`);
-            return this._fetch(fallbackUrl, options);
+            if (fallbackUrl) {
+                console.warn(`Request to ${url} failed (${err.message || err}), retrying via fallback: ${fallbackUrl}`);
+                return this._fetch(fallbackUrl, options);
+            }
+            if (!isEdgeRateLimitCandidate(url, err, options)) throw err;
+            // Cloudflare's own rate limit (error 1015) answers without CORS
+            // headers, so the browser only reports a CORS/network error. It
+            // asks for 10 s (Retry-After): wait once and try again.
+            console.warn(`Request to ${url} failed (${err.message || err}); possibly Cloudflare's rate limit, retrying in ${EDGE_RATE_LIMIT_RETRY_MS / 1000} s`);
+            await abortableDelay(EDGE_RATE_LIMIT_RETRY_MS, options?.signal);
+            try {
+                return await this._fetch(url, options);
+            } catch (retryError) {
+                if (retryError?.name === 'AbortError') throw retryError;
+                const error = new Error(
+                    `Could not reach ${new URL(url).host}: network error or rate limit ` +
+                    `(Cloudflare 1015). Wait a few seconds and try again.`
+                );
+                error.cause = retryError;
+                throw error;
+            }
         }
         if (!response.ok && fallbackUrl && [403, 404, 405, 429, 500, 501, 502, 503, 504, 521, 522, 523, 524].includes(response.status)) {
             console.warn(`Request to ${url} failed with status ${response.status}, retrying via fallback: ${fallbackUrl}`);

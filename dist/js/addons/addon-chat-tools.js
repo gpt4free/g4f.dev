@@ -157,6 +157,7 @@ function refreshToolsUI() {
         badge.classList.toggle("hidden", count === 0);
     }
     document.body.classList.toggle("coding-mode", codingOn);
+    refreshMcpSummary();
     window.dispatchEvent(new CustomEvent("chat-tools-change", {
         detail: { webSearch: searchOn, codingMode: codingOn, reasoningEffort }
     }));
@@ -189,8 +190,14 @@ function applyReasoningEffort(value, persist = true) {
 function refreshMcpSummary() {
     const state = document.getElementById("chat-tools-mcp-state");
     if (!state) return;
-    const selected = window.mcpClient?.selectedTools;
-    const count = Array.isArray(selected) ? selected.length : 0;
+    // Count what a request will carry: the default server's tools follow
+    // coding mode, other servers' tools the user's selection.
+    let count = 0;
+    try {
+        count = window.mcpClient?.getSelectedToolsForAPI?.()?.length || 0;
+    } catch (e) {
+        count = 0;
+    }
     state.textContent = count > 0 ? `${count} selected` : "None";
     state.classList.toggle("selected", count > 0);
 }

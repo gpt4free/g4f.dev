@@ -94,6 +94,36 @@ function add_error(event, log = false) {
 
 window.addEventListener('error', add_error, true);
 
+// A request the browser blocks for CORS rejects with a bare TypeError
+// ("Failed to fetch" in Chrome, "NetworkError when attempting to fetch
+// resource." in Firefox, "Load failed" in Safari); the page cannot tell it
+// from an unreachable server. The fetch Web Worker forwards only the message.
+const NETWORK_ERROR_PATTERN = /failed to fetch|networkerror|load failed|network request failed|fetch failed|err_failed/i;
+
+function isNetworkError(error) {
+    if (!error || error.name === 'AbortError') return false;
+    return NETWORK_ERROR_PATTERN.test(String(error.message || error));
+}
+
+/** A chat-ready message for a fetch that failed for CORS (or because the
+ *  server was unreachable), naming the server; null for any other error. */
+function describeFetchError(error, url = null) {
+    if (!isNetworkError(error)) return null;
+    let host = '';
+    try {
+        host = url ? new URL(url, window.location.href).host : '';
+    } catch (e) {
+        host = '';
+    }
+    const text = framework.translate(
+        'The request to {0} was blocked: the server does not allow requests from this page (CORS), or it cannot be reached.'
+    );
+    return text.replace('{0}', host || framework.translate('the server'));
+}
+
+framework.isNetworkError = isNetworkError;
+framework.describeFetchError = describeFetchError;
+
 // ---------------------------------------------------------------------------
 // 4. Backend connection
 // ---------------------------------------------------------------------------
@@ -979,6 +1009,318 @@ framework.query = query;
 framework.markdown = renderMarkdown;
 framework.filterMarkdown = filterMarkdown;
 framework.escape = escapeHtml;
+// ---------------------------------------------------------------------------
+// Backend WebSocket: the chat's backend-api requests over one connection
+// (server: g4f/api/backend_ws.py, route /backend-api/v2/ws). Login and credit
+// headers (x-user, authorization, a one-time x-secret) go once in a hello,
+// which answers with the server version; each later request is a frame on
+// the same socket, so no per-request preflight, public-key round trip or
+// edge rate limit. Optional: off with localStorage backend_ws = "false";
+// a server without the route, or a socket that drops, falls back to HTTP.
+// ---------------------------------------------------------------------------
+const BACKEND_WS_PATH = "/backend-api/v2/ws";
+const BACKEND_WS_RETRY_MS = 60000;
+// Parallel requests per socket: the g4f.dev Worker refuses more than 8.
+const BACKEND_WS_MAX_PARALLEL = 8;
+const backendSocket = (() => {
+    let socket = null;
+    let socketBase = null;
+    let connecting = null;
+    let failedUntil = 0;
+    let seq = 0;
+    let hello = null;
+    const pending = new Map();
+    const slotWaiters = [];
+    const inflight = (ws) => [...pending.values()].filter((entry) => entry.ws === ws).length;
+    async function acquireSlot(ws) {
+        while (inflight(ws) >= BACKEND_WS_MAX_PARALLEL && ws.readyState === WebSocket.OPEN) {
+            await new Promise((resolve) => slotWaiters.push(resolve));
+        }
+    }
+    function release(id) {
+        pending.delete(id);
+        for (const wake of slotWaiters.splice(0)) wake();
+    }
+
+    const enabled = () => typeof WebSocket !== "undefined"
+        && localStorage.getItem("backend_ws") !== "false"
+        && !window.pywebview;
+    const baseOf = (backendUrl) => {
+        try {
+            return new URL(backendUrl || window.location.href).origin;
+        } catch (e) {
+            return null;
+        }
+    };
+    const socketUrl = (base) => {
+        const url = new URL(BACKEND_WS_PATH, base);
+        url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+        return url.href;
+    };
+    async function helloHeaders() {
+        let headers = {};
+        try {
+            headers = await getHeaders();
+        } catch (e) {
+            console.debug("backend ws: no login headers", e);
+        }
+        try {
+            const user = JSON.parse(localStorage.getItem("g4f_user") || "{}").username;
+            if (user && !headers["x-user"]) headers["x-user"] = user;
+        } catch (e) { /* ignore a broken g4f_user */ }
+        return headers;
+    }
+    // retryable: the server closed with 4000 (request budget spent) only
+    // once idle, so requests it has not answered never ran there.
+    function failAll(ws, message, retryable = false) {
+        for (const entry of [...pending.values()]) {
+            if (entry.ws !== ws) continue;
+            const error = new TypeError(message);
+            if (retryable && !entry.started) error.retry = true;
+            entry.fail(error);
+        }
+    }
+    // Stop sending new requests on the current socket (the server asked us
+    // to reconnect); requests still streaming on it finish there.
+    function retire() {
+        const ws = socket;
+        socket = null;
+        hello = null;
+        if (ws && ![...pending.values()].some((entry) => entry.ws === ws)) ws.close();
+        return ws;
+    }
+    function onMessage(event) {
+        let message;
+        try {
+            message = JSON.parse(event.data);
+        } catch (e) {
+            return;
+        }
+        if (message.type === "hello") {
+            hello = message;
+            window.dispatchEvent(new CustomEvent("g4f:backend-hello", { detail: message }));
+            return;
+        }
+        const entry = pending.get(message.id);
+        if (entry) entry.handle(message);
+    }
+    function connect(base) {
+        if (socket && socketBase === base && socket.readyState === WebSocket.OPEN && hello) {
+            return Promise.resolve(socket);
+        }
+        if (connecting && socketBase === base) return connecting;
+        if (Date.now() < failedUntil && socketBase === base) return Promise.resolve(null);
+        retire();
+        socketBase = base;
+        connecting = (async () => {
+            const headers = await helloHeaders();
+            return await new Promise((resolve) => {
+                let ws;
+                try {
+                    ws = new WebSocket(socketUrl(base));
+                } catch (e) {
+                    resolve(null);
+                    return;
+                }
+                const timer = setTimeout(() => ws.close(), 10000);
+                const settle = (value) => {
+                    clearTimeout(timer);
+                    resolve(value);
+                };
+                ws.onopen = () => ws.send(JSON.stringify({ type: "hello", headers }));
+                ws.onmessage = (event) => {
+                    if (!hello) {
+                        let message = null;
+                        try { message = JSON.parse(event.data); } catch (e) { /* not json */ }
+                        if (message?.type !== "hello") {
+                            console.warn("backend ws refused:", message?.message || event.data);
+                            ws.close();
+                            return;
+                        }
+                        socket = ws;
+                        ws.onmessage = onMessage;
+                        onMessage(event);
+                        settle(ws);
+                    }
+                };
+                let opened = false;
+                const prevOnMessage = ws.onmessage;
+                ws.onmessage = (event) => {
+                    prevOnMessage(event);
+                    if (socket === ws) opened = true;
+                };
+                ws.onclose = (event) => {
+                    if (socket === ws) {
+                        socket = null;
+                        hello = null;
+                    }
+                    failAll(ws, "Backend WebSocket closed", event.code === 4000);
+                    // A socket that never answered the hello: no route on
+                    // this server (or refused); use HTTP for a while.
+                    if (!opened) failedUntil = Date.now() + BACKEND_WS_RETRY_MS;
+                    settle(null);
+                };
+            });
+        })().finally(() => { connecting = null; });
+        return connecting;
+    }
+    async function encodeBody(url, options) {
+        const body = options.body;
+        if (body === undefined || body === null) return { headers: {} };
+        if (typeof body === "string") return { body, headers: {} };
+        // FormData, Blob, URLSearchParams, buffers: let Request serialize it
+        // (with the multipart boundary in its content-type).
+        const request = new Request(url, { method: options.method || "POST", body });
+        const bytes = new Uint8Array(await request.arrayBuffer());
+        let binary = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+            binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        }
+        const headers = {};
+        const type = request.headers.get("content-type");
+        if (type) headers["content-type"] = type;
+        return { body_b64: btoa(binary), headers };
+    }
+    // Resolves to a Response, or to null when the request should go over HTTP.
+    async function request(url, options = {}) {
+        try {
+            return await requestOnce(url, options);
+        } catch (error) {
+            if (!error?.retry) throw error;
+            retire();
+            return await requestOnce(url, options);
+        }
+    }
+    async function requestOnce(url, options) {
+        if (!enabled()) return null;
+        let target;
+        try {
+            target = new URL(url, window.location.href);
+        } catch (e) {
+            return null;
+        }
+        const base = baseOf(framework.backendUrl);
+        if (!base || target.origin !== base || !target.pathname.startsWith("/backend-api/")
+            || target.pathname === BACKEND_WS_PATH) {
+            return null;
+        }
+        const ws = await connect(base);
+        if (!ws) return null;
+        await acquireSlot(ws);
+        if (ws.readyState !== WebSocket.OPEN) return null;
+        const encoded = await encodeBody(target.href, options);
+        const headers = { ...encoded.headers };
+        for (const [key, value] of new Headers(options.headers || {})) headers[key] = value;
+        const id = String(++seq);
+        const signal = options.signal;
+        if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+        return await new Promise((resolve, reject) => {
+            let controller = null;
+            let started = false;
+            const encoder = new TextEncoder();
+            const stream = new ReadableStream({
+                start(c) { controller = c; },
+                cancel() {
+                    release(id);
+                    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "cancel", id }));
+                },
+            });
+            const entry = {
+                ws,
+                get started() { return started; },
+                handle(message) {
+                    if (message.type === "response") {
+                        started = true;
+                        const status = message.status;
+                        const noBody = [204, 205, 304].includes(status) || status < 200;
+                        resolve(new Response(noBody ? null : stream, {
+                            status: status < 200 ? 502 : status,
+                            headers: message.headers || {},
+                        }));
+                    } else if (message.type === "data") {
+                        const chunk = "data" in message
+                            ? encoder.encode(message.data)
+                            : Uint8Array.from(atob(message.data_b64), (c) => c.charCodeAt(0));
+                        try { controller.enqueue(chunk); } catch (e) { /* stream cancelled */ }
+                    } else if (message.type === "end") {
+                        release(id);
+                        if (ws !== socket && ![...pending.values()].some((e) => e.ws === ws)) ws.close();
+                        try { controller.close(); } catch (e) { /* already closed */ }
+                    } else if (message.type === "error") {
+                        const error = new Error(message.message || "Backend WebSocket request failed");
+                        // The request never ran; a new socket may take it.
+                        if (message.retry && !started) error.retry = true;
+                        entry.fail(error);
+                    }
+                },
+                fail(error) {
+                    release(id);
+                    // A retired socket closes once its last request is done.
+                    if (ws !== socket && ![...pending.values()].some((e) => e.ws === ws)) ws.close();
+                    if (started) {
+                        try { controller.error(error); } catch (e) { /* already closed */ }
+                    } else {
+                        reject(error);
+                    }
+                },
+            };
+            pending.set(id, entry);
+            if (signal) {
+                signal.addEventListener("abort", () => {
+                    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "cancel", id }));
+                    entry.fail(new DOMException("Aborted", "AbortError"));
+                }, { once: true });
+            }
+            const { body_b64, body } = encoded;
+            ws.send(JSON.stringify({
+                type: "request", id,
+                method: (options.method || "GET").toUpperCase(),
+                path: target.pathname + target.search,
+                headers,
+                ...(body_b64 !== undefined ? { body_b64 } : body !== undefined ? { body } : {}),
+            }));
+        });
+    }
+    // Send new login headers on the open socket (after login or logout).
+    async function refresh() {
+        if (socket && socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ type: "hello", headers: await helloHeaders() }));
+        }
+    }
+    window.addEventListener("storage", (event) => {
+        if (["g4f_session", "user", "g4f_user"].includes(event.key)) refresh();
+    });
+    return {
+        request,
+        refresh,
+        enabled,
+        // True when requests to backendUrl go over an open socket.
+        isOpen: (backendUrl) => !!(socket && hello && socket.readyState === WebSocket.OPEN
+            && socketBase === baseOf(backendUrl ?? framework.backendUrl)),
+        connect: () => enabled() ? connect(baseOf(framework.backendUrl)) : Promise.resolve(null),
+        get version() { return hello?.version || null; },
+        close() { if (socket) socket.close(); },
+    };
+})();
+// fetch() for backend-api URLs: over the WebSocket when it is up, else HTTP
+// (with fallbackFetch, e.g. the chat's streaming Web Worker).
+async function backendFetch(url, options = {}, fallbackFetch = fetch) {
+    try {
+        const response = await backendSocket.request(url, options);
+        if (response) return response;
+    } catch (error) {
+        if (error?.name === "AbortError") throw error;
+        // The socket failed before any response arrived (refused, dropped,
+        // spent): send the request as a normal HTTP request instead. Credits
+        // and rate limits are charged per request on either path, so a
+        // request is only billed where it actually runs. Once a response
+        // has started, errors surface through its body stream instead.
+        console.debug("backend ws: falling back to HTTP", error);
+    }
+    return fallbackFetch(url, options);
+}
+framework.backendSocket = backendSocket;
+framework.backendFetch = backendFetch;
 framework.getHeaders = getHeaders;
 framework.getPublicKey = getPublicKey;
 framework.nl2br = nl2br;
