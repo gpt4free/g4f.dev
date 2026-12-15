@@ -827,26 +827,36 @@ var EXTRA_HEADERS = {
   "X-OpenRouter-Title": "GPT4Free (g4f.dev)",
   "X-OpenRouter-Categories": "cli-agent,cloud-agent,roleplay,general-chat",
 };
-// Concurrency queue for pass.g4f.space requests.
-// Limits simultaneous in-flight requests to PASS_MAX_CONCURRENT,
-// queuing the rest until a slot frees up.
+// Concurrency limit for pass.g4f.space requests (per isolate).
+// Limits simultaneous in-flight requests to PASS_MAX_CONCURRENT. It must not
+// wedge the isolate:
+// - A waiting request polls with its own timer. Awaiting a promise that only
+//   another request resolves makes the runtime cancel the waiter as "hung".
+// - Slots expire after PASS_SLOT_TTL_MS: a request canceled mid-fetch never
+//   reaches its `finally`, and a leaked slot used to block every later request.
+// - After PASS_MAX_WAIT_MS a request proceeds anyway (throttle, never block).
 const PASS_MAX_CONCURRENT = 4;
-let passActiveCount = 0;
-const passQueue = [];
-function acquirePassSlot() {
-  if (passActiveCount < PASS_MAX_CONCURRENT) {
-    passActiveCount++;
-    return Promise.resolve();
+const PASS_SLOT_TTL_MS = 60000;
+const PASS_MAX_WAIT_MS = 3000;
+const PASS_POLL_MS = 50;
+const passSlots = new Map();
+let passSlotCounter = 0;
+function prunePassSlots(now) {
+  for (const [id, startedAt] of passSlots) {
+    if (now - startedAt > PASS_SLOT_TTL_MS) passSlots.delete(id);
   }
-  return new Promise((resolve) => passQueue.push(resolve));
 }
-function releasePassSlot() {
-  if (passQueue.length > 0) {
-    const next = passQueue.shift();
-    next();
-  } else {
-    passActiveCount--;
+async function acquirePassSlot() {
+  const deadline = Date.now() + PASS_MAX_WAIT_MS;
+  while (true) {
+    const now = Date.now();
+    prunePassSlots(now);
+    if (passSlots.size < PASS_MAX_CONCURRENT || now >= deadline) break;
+    await new Promise((resolve) => setTimeout(resolve, PASS_POLL_MS));
   }
+  const id = ++passSlotCounter;
+  passSlots.set(id, Date.now());
+  return () => { passSlots.delete(id); };
 }
 var AUTO_PROVIDERS = []
 // serverId -> provider name from providers.json's autoProviders ("gemini", ...)
@@ -2795,7 +2805,7 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
     }
     const firstMessage = requestBody ? requestBody.prompt || getFirstMessage(requestBody.messages) : null;
     const isPassG4f = isG4FPass(targetUrl);
-    if (isPassG4f) await acquirePassSlot();
+    const releasePassSlot = isPassG4f ? await acquirePassSlot() : null;
     let response;
     try {
       const providerWorker = getProviderWorker(env, server);
@@ -2817,7 +2827,7 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
         ...getCorsHeaders(request)
       });
     } finally {
-      if (isPassG4f) releasePassSlot();
+      if (releasePassSlot) releasePassSlot();
     }
     if (isCloudflareEdgeError(response.status)) {
       return jsonResponse({
@@ -5613,7 +5623,7 @@ async function proxyToPassG4f(request, env, pathname, search, user, cacheKey, ct
   if (request.method !== "GET" && request.method !== "HEAD") {
     fetchOptions.body = request.clone().body;
   }
-  await acquirePassSlot();
+  const releasePassSlot = await acquirePassSlot();
   let response;
   try {
     response = await fetch(targetUrl, fetchOptions);
