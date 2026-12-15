@@ -35,6 +35,10 @@
  *   CAKE_DIFFICULTY      — number of leading zero bits required (default: 16)
  *   CAKE_PER_IP_PER_DAY / CAKES_PER_IP_PER_DAY  — max cakes an IP may bake per day (default: 100)
  *   CAKE_CREDIT_CENTS    — credit per cake in cents (default: 5 = 0.05¢)
+ *   CAKE_DIFFICULTY_STEP — cakes per IP/day after which the difficulty rises
+ *                          by one bit (default: 20); each extra bit doubles
+ *                          both the work and the credit of a cake
+ *   CAKE_DIFFICULTY_MAX_EXTRA — most extra bits (default: 4)
  *   CAKE_ISSUE_BATCH     — number of UUIDs issued per /cake/issue call (default: 5)
  *   CAKE_ISSUE_TTL_SEC   — seconds before an issued UUID expires (default: 600)
  *   CAKE_START_CREDIT_CENTS — starter credit per IP/day (default: 10 = $0.10)
@@ -820,6 +824,27 @@ async function handleStartClaim(request, env, ctx) {
 // Route handlers
 // ---------------------------------------------------------------------------
 
+/** Difficulty and credit for the next cake of an IP that baked `bakedToday`
+ *  cakes today. Every CAKE_DIFFICULTY_STEP cakes add one leading zero bit
+ *  (twice the work per cake) and double the cake's credit, so the credit
+ *  per unit of work stays the same while busy bakers send fewer, larger
+ *  cakes. */
+function cakeTier(env, bakedToday = 0) {
+    const base = Number(env.CAKE_DIFFICULTY || 16);
+    const baseCredit = Number(env.CAKE_CREDIT_CENTS || 5);
+    const step = Math.max(1, Number(env.CAKE_DIFFICULTY_STEP || 20));
+    const maxExtra = Math.max(0, Number(env.CAKE_DIFFICULTY_MAX_EXTRA ?? 4));
+    const extra = Math.min(maxExtra, Math.floor(Math.max(0, bakedToday) / step));
+    return { difficulty: base + extra, creditCents: baseCredit * 2 ** extra };
+}
+
+/** Credit for a cake issued at `difficulty` (see cakeTier). */
+function creditForDifficulty(env, difficulty) {
+    const base = Number(env.CAKE_DIFFICULTY || 16);
+    const baseCredit = Number(env.CAKE_CREDIT_CENTS || 5);
+    return baseCredit * 2 ** Math.max(0, difficulty - base);
+}
+
 async function handleIssue(request, env, ctx) {
     const ip = getClientIP(request);
     const url = new URL(request.url);
@@ -830,6 +855,7 @@ async function handleIssue(request, env, ctx) {
     const perDay = Number(env.CAKE_PER_IP_PER_DAY || env.CAKES_PER_IP_PER_DAY || 100);
 
     const daily = await getDailyCount(env, ip);
+    const tier = cakeTier(env, daily.count);
     if (daily.count >= perDay) {
         return json(
             { error: "daily_limit_reached", baked_today: daily.count, limit: perDay },
@@ -844,7 +870,9 @@ async function handleIssue(request, env, ctx) {
     const newUuids = [];
     for (let i = 0; i < batch; i++) {
         const id = uuidv4();
-        issued.push({ uuid: id, issued_at: now });
+        // The difficulty is fixed at issue time: a batch issued just before
+        // the next step stays valid at its own difficulty.
+        issued.push({ uuid: id, issued_at: now, difficulty: tier.difficulty });
         newUuids.push(id);
     }
     // Keep only the most recent 50 issued UUIDs to bound the list size.
@@ -853,9 +881,9 @@ async function handleIssue(request, env, ctx) {
 
     return json({
         uuids: newUuids,
-        difficulty: Number(env.CAKE_DIFFICULTY || 16),
+        difficulty: tier.difficulty,
         algorithm: "sha256",
-        credit_cents: Number(env.CAKE_CREDIT_CENTS || 5),
+        credit_cents: tier.creditCents,
         baked_today: daily.count,
         limit_per_day: perDay,
     }, 200, {}, request);
@@ -864,8 +892,6 @@ async function handleIssue(request, env, ctx) {
 async function handleBake(request, env, ctx) {
     const ip = getClientIP(request);
     const perDay = Number(env.CAKE_PER_IP_PER_DAY || env.CAKES_PER_IP_PER_DAY || 100);
-    const difficulty = Number(env.CAKE_DIFFICULTY || 16);
-    const creditCents = Number(env.CAKE_CREDIT_CENTS || 5);
 
     let body;
     try {
@@ -891,6 +917,9 @@ async function handleBake(request, env, ctx) {
     if (!match) {
         return json({ error: "uuid_not_issued", ip }, 403, {}, request);
     }
+    // Entries issued before tiers existed carry no difficulty: base tier.
+    const difficulty = Number(match.difficulty) || cakeTier(env, 0).difficulty;
+    const creditCents = creditForDifficulty(env, difficulty);
 
     // 2. Verify the hash is correct.
     const computed = await sha256Hex(`${uuid}:${salt}:${nonceStr}`);
@@ -993,6 +1022,8 @@ async function handleBake(request, env, ctx) {
         total_credit_cents: totalCents,
         baked_today: daily.count + 1,
         limit_per_day: perDay,
+        // Difficulty of the next cake (rises every CAKE_DIFFICULTY_STEP).
+        next_difficulty: cakeTier(env, daily.count + 1).difficulty,
         bound_to_ip: ip,
         user_credited: userCredited,
     }, 200, {}, request);
@@ -1013,7 +1044,8 @@ async function handleStatus(request, env) {
         limit_per_day: Number(env.CAKE_PER_IP_PER_DAY || env.CAKES_PER_IP_PER_DAY || 100),
         credit_cents: credit,
         credit_usd: (credit / 100).toFixed(4),
-        difficulty: Number(env.CAKE_DIFFICULTY || 16),
+        difficulty: cakeTier(env, daily.count).difficulty,
+        cake_credit_cents: cakeTier(env, daily.count).creditCents,
     };
     statusCacheSet(ip, payload);
     return json(payload, 200, {}, request);
