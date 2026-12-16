@@ -33,7 +33,7 @@ window.loadVoiceModels = async function loadVoiceModels() {
     try {
         const response = await fetch('https://g4f.space/api/audio/models');
         if (!response.ok) {
-            throw new Error('Failed to fetch voice models');
+            throw new Error(`Failed to fetch voice models: HTTP ${response.status}`);
         }
         const data = await response.json();
 
@@ -74,7 +74,8 @@ window.loadVoiceModels = async function loadVoiceModels() {
             }
         });
     } catch (error) {
-        console.error('Error loading voice models:', error);
+        // Voice list is optional UI; backend absent/unreachable just warns.
+        console.warn('Error loading voice models:', error);
         voiceSelect.innerHTML = '<option value="">Failed to load voices</option>';
     }
 };

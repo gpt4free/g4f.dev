@@ -53,11 +53,16 @@ async function loadProviders() {
     if (typeof window !== "undefined" && window.fetch) {
         // Web: fetch providers.json
         let origin = "https://g4f.dev";
-        if (["localhost", "gpt4free.github.io", "0.0.0.0"].includes(window.location.hostname)) {
+        if (["localhost", "127.0.0.1", "[::1]", "::1", "gpt4free.github.io", "0.0.0.0"].includes(window.location.hostname)) {
             origin = "";
         }
         return fetch(origin + "/dist/js/providers.json")
-            .then(res => res.json())
+            .then(res => {
+                if (!res.ok) {
+                    throw new Error(`Failed to load providers.json: HTTP ${res.status}`);
+                }
+                return res.json();
+            })
             .then(async json => {
                 providers = await filterSupportedProviders(json.providers || {});
                 defaultModels = json.defaultModels || {};

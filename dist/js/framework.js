@@ -974,10 +974,15 @@ async function getPublicKey(backendUrl) {
     try {
         response = await fetch(`${base}/backend-api/v2/public-key`);
     } catch (e) {
-        add_error(`Public key fetch failed: ${e}`, e);
+        // Backend absent/unreachable is an expected state (static hosting,
+        // no-backend mode) — warn, don't report as an error.
+        console.warn(`Public key fetch failed: ${e}`);
         throw new Error("Failed to load public key: " + (e.message || e));
     }
-    if (response.status === 404) {
+    // 404: backend serves no public key. 403: e.g. g4f.space refusing the
+    // public-key endpoint to this client — equally "no key available", so
+    // remember it and stop refetching instead of erroring on every request.
+    if (response.status === 404 || response.status === 403) {
         noPublicKey.add(base);
         throw new Error("The backend uses no public key");
     }
@@ -985,13 +990,36 @@ async function getPublicKey(backendUrl) {
         try {
             return await response.json();
         } catch (e) {
-            add_error(`Public key parse failed: ${e}`, e);
+            console.warn(`Public key parse failed: ${e}`);
             throw new Error("Failed to parse public key response");
         }
     }
-    throw new Error("Failed to load public key");
+    throw new Error(`Failed to load public key: HTTP ${response.status}`);
 }
-async function getHeaders(){const _0x2658={};const _0x3f7c=localStorage.getItem("user");if(_0x3f7c){_0x2658["x-user"]=_0x3f7c;}try{const _0x5f9a=new JSEncrypt();const _0x1c9e=await getPublicKey();_0x5f9a.setPublicKey(_0x1c9e['public_key']);const _0x36a5=["x-","sec","ret"].join("");_0x2658[_0x36a5]=_0x5f9a.encrypt(_0x1c9e['data']);}catch(_0x4b7f){if(!/no public key/.test(_0x4b7f?.message||""))console.error("Encryption failed:",_0x4b7f);}return {..._0x2658, ...(localStorage.getItem("g4f_session") ? {'authorization': `Bearer ${localStorage.getItem("g4f_session")}`} : {})};}
+async function getHeaders(){
+    const _0x2658 = {};
+    const _0x3f7c = localStorage.getItem("user");
+    if (_0x3f7c) {
+        _0x2658["x-user"] = _0x3f7c;
+    }
+    try {
+        const _0x5f9a = new JSEncrypt();
+        const _0x1c9e = await getPublicKey();
+        _0x5f9a.setPublicKey(_0x1c9e['public_key']);
+        const _0x36a5 = ["x-", "sec", "ret"].join("");
+        _0x2658[_0x36a5] = _0x5f9a.encrypt(_0x1c9e['data']);
+    } catch (_0x4b7f) {
+        // No usable public key (backend absent, 403/404, unparsable) means
+        // encryption is simply unavailable — warn. Anything else is a
+        // genuine JSEncrypt failure and stays an error.
+        if (/public key/i.test(_0x4b7f?.message || "")) {
+            console.warn("Encryption unavailable:", _0x4b7f);
+        } else {
+            console.error("Encryption failed:", _0x4b7f);
+        }
+    }
+    return {..._0x2658, ...(localStorage.getItem("g4f_session") ? {'authorization': `Bearer ${localStorage.getItem("g4f_session")}`} : {})};
+}
 async function includeAdsense() {
     if (window.location.pathname.startsWith("/chat/")) {
         return;
