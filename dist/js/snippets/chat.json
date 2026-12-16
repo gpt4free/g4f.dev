@@ -100,7 +100,11 @@
         "Search by model name (e.g. gpt-4, claude, gemini)...",
         "Search models",
         "Clear search",
-        "Filter by tags"
+        "Filter by tags",
+        "Type a message…",
+        "Add media or a link",
+        "Attach files",
+        "Toggle microphone"
     ],
     "Suggestions": [
         "How can I help you today?",
@@ -116,7 +120,9 @@
         "Help me write a friendly email asking my team for project updates",
         "Brainstorm 10 creative names for a coffee shop run by robots",
         "Write a Python function that finds all prime numbers up to n",
-        "Explain quantum computing in simple terms"
+        "Explain quantum computing in simple terms",
+        "What’s on your mind?",
+        "Choose a prompt to send it, or write your own."
     ],
     "Providers & Models": [
         "Providers API key",
@@ -145,7 +151,8 @@
         "Models",
         "Select a model to see base URL & quick actions",
         "Log/Routing URL",
-        "Route all requests through local backend for logging"
+        "Route all requests through local backend for logging",
+        "Auto"
     ],
     "Settings": [
         "Settings",
@@ -265,7 +272,8 @@
         "Download from Secret Storage",
         "Get Secret from Online Device",
         "Close",
-        "Login required for cloud storage"
+        "Login required for cloud storage",
+        "Store Requests (debugging / training)"
     ],
     "MCP & Tools": [
         "MCP Servers",
@@ -293,7 +301,9 @@
         "Terms of Service",
         "I understand — Continue",
         "support ~",
-        "legal ~"
+        "legal ~",
+        "Discord support",
+        "GitHub repository"
     ],
     "Addons": [
         "Addons",

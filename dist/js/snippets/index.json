@@ -187,6 +187,37 @@
         "GPT4Free contributors",
         "Privacy",
         "Terms",
-        "Site source"
+        "Site source",
+        "Quick links"
+    ],
+    "One API for many models.": [
+        "One API for",
+        "many models.",
+        "Use GPT4Free in your browser or switch providers in your app with one OpenAI-compatible client.",
+        "Try a prompt with Pollinations",
+        "Latency haiku",
+        "Date regex"
+    ],
+    "Start building": [
+        "Start building",
+        "Hosted API",
+        "Choose a base URL for your SDK.",
+        "Install g4f and make a request.",
+        "Use a browser import or npm.",
+        "Self-hosting",
+        "Run the API and chat with Docker.",
+        "Attach files, use voice input or run a model on your device with WebGPU. Conversations stay in your browser unless you enable sync."
+    ],
+    "Choose a provider": [
+        "Choose a provider",
+        "Pick the service that runs your model, or let GPT4Free route the request. Availability and supported inputs vary by provider.",
+        "Compare providers",
+        "All providers and models"
+    ],
+    "Downloads": [
+        "Choose your platform",
+        "Find the right build",
+        "The desktop launcher and Android app are available on GitHub.",
+        "x64"
     ]
 }

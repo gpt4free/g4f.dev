@@ -1,0 +1,30 @@
+{
+    "_meta": {
+        "page": "models",
+        "comment": "UI text snippets of the models page (models.html) grouped by section. The group name is sent as translation context alongside each snippet in the challenge worker's batch translation challenges (kind=translations). Groups starting with '_' are metadata."
+    },
+    "Models": [
+        "G4F - Models",
+        "Prices, context windows and capabilities of models across providers.",
+        "All providers",
+        "Any input",
+        "Image input",
+        "Audio input",
+        "PDF input",
+        "Video input",
+        "Open weights",
+        "Input $/1M",
+        "Output $/1M",
+        "Context",
+        "Max output",
+        "Modalities",
+        "Capabilities",
+        "Released",
+        "Loading…",
+        "Show more",
+        "Data:",
+        "models.dev",
+        "Search model, family or provider",
+        "Browse AI models across providers: prices, context windows, modalities and capabilities (data from models.dev)."
+    ]
+}

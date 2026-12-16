@@ -33,6 +33,7 @@
     "deploy:404": "wrangler deploy --config workers/404.json",
     "deploy:split": "bash workers/deploy-g4f-space.sh",
     "check:links": "python3 scripts/check-links.py",
+    "check:snippets": "node scripts/check-snippets.mjs",
     "docs:render": "python3 scripts/render-docs.py",
     "sitemap": "python3 sitemap.py"
   },
