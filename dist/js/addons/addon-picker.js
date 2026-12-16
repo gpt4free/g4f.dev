@@ -997,7 +997,7 @@ const apiExport = {};
             }, `models for ${providerName}`);
             return result.ok ? (result.data || []) : [];
         } catch (e) {
-            console.error(`Failed to fetch models for ${providerName}:`, e);
+            console.warn(`Failed to fetch models for ${providerName} (backend unavailable?):`, e);
             return [];
         }
     }
@@ -1018,7 +1018,7 @@ const apiExport = {};
             const result = await fetchWithRetry(url, headers, `core models for ${providerName}`);
             return result.ok ? (result.data || []) : [];
         } catch (e) {
-            console.error(`Failed to fetch core models for ${providerName}:`, e);
+            console.warn(`Failed to fetch core models for ${providerName} (backend unavailable?):`, e);
             return [];
         }
     }
@@ -1322,10 +1322,10 @@ const apiExport = {};
             let timmer = 0;
             const runner = setInterval(() => { ++timmer; console.log(`Loading providers for ${timmer} seconds...`); }, 1000);
             await Promise.all([
-                loadCoreProviders().then(e => console.log('Loaded core providers in ', timmer, ' seconds', e)).catch(e => console.error('Failed to load core providers', e)),
-                loadLiveProviders().then(e => console.log('Loaded live providers in ', timmer, ' seconds', e)).catch(e => console.error('Failed to load live providers', e)),
-                loadCustomProviders().then(e => console.log('Loaded custom providers in ', timmer, ' seconds', e)).catch(e => console.error('Failed to load custom providers', e)),
-                loadPaProviders().then(e => console.log('Loaded PA providers in ', timmer, ' seconds', e)).catch(e => console.error('Failed to load PA providers', e))
+                loadCoreProviders().then(e => console.log('Loaded core providers in ', timmer, ' seconds', e)).catch(e => console.warn('Failed to load core providers (backend unavailable?)', e)),
+                loadLiveProviders().then(e => console.log('Loaded live providers in ', timmer, ' seconds', e)).catch(e => console.warn('Failed to load live providers (backend unavailable?)', e)),
+                loadCustomProviders().then(e => console.log('Loaded custom providers in ', timmer, ' seconds', e)).catch(e => console.warn('Failed to load custom providers (backend unavailable?)', e)),
+                loadPaProviders().then(e => console.log('Loaded PA providers in ', timmer, ' seconds', e)).catch(e => console.warn('Failed to load PA providers (backend unavailable?)', e))
             ]);
             clearInterval(runner);
 
