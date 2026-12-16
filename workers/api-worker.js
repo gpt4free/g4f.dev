@@ -340,6 +340,7 @@ var PROXY_DROP_REQUEST_HEADERS = new Set([
   "te", "trailer", "transfer-encoding", "upgrade", "host", "content-length",
   "accept-encoding", "cookie", "origin", "referer",
   "x-workspace-secret", "g4f-api-key", "x-secret",
+  "x-g4f-worker-hop", "x-g4f-worker-hop-sig",
   "x-user", "x-user-id", "x-user-tier", "x-user-provider",
   "forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto",
   "x-real-ip",
@@ -766,6 +767,10 @@ function filterFreeProviderModels(server, data) {
 // over even though this call never leaves the isolate.
 function makeProviderRequest(targetUrl, init, request) {
   const headers = new Headers(init.headers);
+  // In-process dispatch is terminal; the signed router hop must not reach
+  // a provider module that might forward it to an upstream.
+  headers.delete("x-g4f-worker-hop");
+  headers.delete("x-g4f-worker-hop-sig");
   for (const key of ["cf-connecting-ip", "cf-ipcountry", "cf-ray", "x-forwarded-for"]) {
     const value = request.headers.get(key);
     if (value) headers.set(key, value);
@@ -2644,12 +2649,6 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
   if (apiKey && !userProvidedKey) {
     proxyHeaders["X-G4F-Server-Key"] = "1";
   }
-  // Preserve the router hop counter so a provider path that points back into
-  // this Worker is rejected as a routing loop instead of timing out (522).
-  const workerHop = request.headers.get("x-g4f-worker-hop");
-  if (workerHop) {
-    proxyHeaders["x-g4f-worker-hop"] = workerHop;
-  }
   let targetUrl;
   if (server.all_urls) {
     server.base_url = server.all_urls[Math.floor(Math.random() * server.all_urls.length)];
@@ -2669,6 +2668,23 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
   if (mappedUrl) {
     targetUrl = mappedUrl;
   }
+  // Preserve the router-signed hop counter so a provider path that points
+  // back into this Worker is rejected as a routing loop instead of timing
+  // out (522). Only forward it to our own hosts: the signature is a
+  // replayable internal-pass token and must never leak to an upstream.
+  // The router ignores unsigned counters, so a client-supplied value
+  // forwarded from a split deployment is harmless.
+  try {
+    const targetHost = new URL(targetUrl).hostname.toLowerCase();
+    if (targetHost === "g4f.space" || targetHost.endsWith(".g4f.space")) {
+      const workerHop = request.headers.get("x-g4f-worker-hop");
+      const workerHopSig = request.headers.get("x-g4f-worker-hop-sig");
+      if (workerHop && workerHopSig) {
+        proxyHeaders["x-g4f-worker-hop"] = workerHop;
+        proxyHeaders["x-g4f-worker-hop-sig"] = workerHopSig;
+      }
+    }
+  } catch (e) {}
   // A health check must never consume a completion: unmapped /quota and
   // /health paths are proxied as-is and the upstream 404 is returned.
   if ((subPath.endsWith("/quota") || subPath.endsWith("/health")) && !mappedUrl) {
@@ -5356,6 +5372,7 @@ var PASS_PROXY_DROP_REQUEST_HEADERS = new Set([
   "x-real-ip", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto",
   "x-user", "x-user-id", "x-user-tier", "x-user-provider",
   "g4f-api-key", "x-workspace-secret", "x-secret",
+  "x-g4f-worker-hop", "x-g4f-worker-hop-sig",
   "x-credits", "x-credits-used", "x-credits-unit", PASS_HOP_HEADER
 ]);
 // Content headers are recalculated when the Worker re-streams the body.

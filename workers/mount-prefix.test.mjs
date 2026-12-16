@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import puter from "./puter-worker.js";
 import pollinations from "./pollinations.js";
 import ollama from "./ollama.js";
-import router from "./g4f-space-router.js";
+import router, { workerHopHeaders } from "./g4f-space-router.js";
 
 globalThis.caches = {
   default: {
@@ -101,9 +101,11 @@ console.log(`Router version smoke test passed (${versionBody.version}).`);
 
 // A second pass through the router is a provider self-fetch loop. It must
 // return a clear 508 JSON error instead of timing out as Cloudflare 522.
+// Only router-signed hop counters count; see router-worker-hop.test.mjs.
+const hopEnv = { ROUTER_HOP_SECRET: "test-hop-secret" };
 const loop = await router.fetch(
-  new Request("https://g4f.space/v1", { headers: { "x-g4f-worker-hop": "3" } }),
-  {},
+  new Request("https://g4f.space/v1", { headers: await workerHopHeaders(hopEnv, 3) }),
+  hopEnv,
   ctx
 );
 assert.equal(loop.status, 508, "router loop guard should return 508");
@@ -114,8 +116,8 @@ console.log("Router loop guard smoke test passed (508 instead of 522).");
 // At the loop limit, provider requests still fall back to their module rather
 // than surfacing 508 to the caller.
 const recovered = await router.fetch(
-  new Request("https://pollinations.g4f.space/", { headers: { "x-g4f-worker-hop": "3" } }),
-  {},
+  new Request("https://pollinations.g4f.space/", { headers: await workerHopHeaders(hopEnv, 3) }),
+  hopEnv,
   ctx
 );
 assert.equal(recovered.status, 200, "provider loop fallback should serve health");
