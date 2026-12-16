@@ -7,13 +7,58 @@
 
 const TARGET_URL = "https://oi-vscode-server-2.onrender.com/v1";
 
+// CORS methods/headers shared by every response. The origin itself is
+// resolved per request by getCorsHeaders() below.
 const CORS_HEADERS = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Credentials": "true",
     "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Access-Control-Expose-Headers": "Content-Type, X-Provider"
 };
+
+// Origins allowed to make credentialed cross-origin requests: g4f.dev and
+// its subdomains, *.g4f.space sandbox/provider workers, and the Android
+// app's g4f.local origin (plus loopback for local development). Same
+// echo-allowlist pattern as workers/api-worker.js.
+function isAllowedCorsOrigin(origin) {
+    if (!origin) return false;
+    try {
+        const parsed = new URL(origin);
+        const host = parsed.hostname.toLowerCase();
+        const isLocal = host === "localhost" || host === "127.0.0.1"
+            || host === "0.0.0.0" || host === "::1"
+            || host === "g4f.local" || host.endsWith(".g4f.local");
+        // Plain HTTP is only acceptable on loopback/sandbox hosts.
+        if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLocal)) {
+            return false;
+        }
+        return isLocal
+            || host === "g4f.dev" || host.endsWith(".g4f.dev")
+            || host === "g4f.space" || host.endsWith(".g4f.space")
+            || host === "gpt4free.github.io" || host.endsWith(".gpt4free.github.io");
+    } catch (e) {
+        return false;
+    }
+}
+
+// Resolve CORS headers per request: an allowlisted Origin is echoed with
+// Allow-Credentials; any other origin gets a wildcard WITHOUT credentials
+// (browsers reject "*" paired with Allow-Credentials outright).
+function getCorsHeaders(request) {
+    const origin = request?.headers?.get("Origin");
+    if (origin && isAllowedCorsOrigin(origin)) {
+        return {
+            ...CORS_HEADERS,
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Credentials": "true",
+            "Vary": "Origin"
+        };
+    }
+    return {
+        ...CORS_HEADERS,
+        "Access-Control-Allow-Origin": "*",
+        "Vary": "Origin"
+    };
+}
 
 /**
  * Generate a random user ID (21 alphanumeric characters)
@@ -36,7 +81,7 @@ export default {
 
         // Handle CORS preflight
         if (request.method === "OPTIONS") {
-            return new Response(null, { headers: CORS_HEADERS });
+            return new Response(null, { headers: getCorsHeaders(request) });
         }
 
         try {
@@ -56,7 +101,7 @@ export default {
                     status: "ok", 
                     provider: "OIVSCodeSer2",
                     target: TARGET_URL 
-                });
+                }, 200, request);
             }
 
             // Generic proxy for other /v1/* endpoints
@@ -64,10 +109,10 @@ export default {
                 return proxyRequest(request, pathname);
             }
 
-            return jsonResponse({ error: "Not found" }, 404);
+            return jsonResponse({ error: "Not found" }, 404, request);
         } catch (error) {
             console.error("Worker error:", error);
-            return jsonResponse({ error: error.message || "Internal server error" }, 500);
+            return jsonResponse({ error: error.message || "Internal server error" }, 500, request);
         }
     }
 };
@@ -117,8 +162,12 @@ async function proxyRequest(request, subPath) {
         headers: response.headers
     });
 
-    for (const [key, value] of Object.entries(CORS_HEADERS)) {
+    const corsHeaders = getCorsHeaders(request);
+    for (const [key, value] of Object.entries(corsHeaders)) {
         newResponse.headers.set(key, value);
+    }
+    if (!corsHeaders["Access-Control-Allow-Credentials"]) {
+        newResponse.headers.delete("Access-Control-Allow-Credentials");
     }
     newResponse.headers.set("X-Provider", "OIVSCodeSer2");
     newResponse.headers.set("X-User-Id", userid);
@@ -126,12 +175,12 @@ async function proxyRequest(request, subPath) {
     return newResponse;
 }
 
-function jsonResponse(data, status = 200) {
+function jsonResponse(data, status = 200, request) {
     return new Response(JSON.stringify(data), {
         status,
         headers: {
             "Content-Type": "application/json",
-            ...CORS_HEADERS
+            ...getCorsHeaders(request)
         }
     });
 }

@@ -18,13 +18,58 @@
 
 const NIM_BASE_URL = "https://integrate.api.nvidia.com/v1";
 
+// CORS methods/headers shared by every response. The origin itself is
+// resolved per request by getCorsHeaders() below.
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Credentials": "true",
   "Access-Control-Allow-Methods": "GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-API-Key",
   "Access-Control-Expose-Headers": "Content-Type, X-Provider, X-Model"
 };
+
+// Origins allowed to make credentialed cross-origin requests: g4f.dev and
+// its subdomains, *.g4f.space sandbox/provider workers, and the Android
+// app's g4f.local origin (plus loopback for local development). Same
+// echo-allowlist pattern as workers/api-worker.js.
+function isAllowedCorsOrigin(origin) {
+  if (!origin) return false;
+  try {
+    const parsed = new URL(origin);
+    const host = parsed.hostname.toLowerCase();
+    const isLocal = host === "localhost" || host === "127.0.0.1"
+      || host === "0.0.0.0" || host === "::1"
+      || host === "g4f.local" || host.endsWith(".g4f.local");
+    // Plain HTTP is only acceptable on loopback/sandbox hosts.
+    if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLocal)) {
+      return false;
+    }
+    return isLocal
+      || host === "g4f.dev" || host.endsWith(".g4f.dev")
+      || host === "g4f.space" || host.endsWith(".g4f.space")
+      || host === "gpt4free.github.io" || host.endsWith(".gpt4free.github.io");
+  } catch (e) {
+    return false;
+  }
+}
+
+// Resolve CORS headers per request: an allowlisted Origin is echoed with
+// Allow-Credentials; any other origin gets a wildcard WITHOUT credentials
+// (browsers reject "*" paired with Allow-Credentials outright).
+function getCorsHeaders(request) {
+  const origin = request?.headers?.get("Origin");
+  if (origin && isAllowedCorsOrigin(origin)) {
+    return {
+      ...CORS_HEADERS,
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Credentials": "true",
+      "Vary": "Origin"
+    };
+  }
+  return {
+    ...CORS_HEADERS,
+    "Access-Control-Allow-Origin": "*",
+    "Vary": "Origin"
+  };
+}
 
 // Text models from the NIM preview catalog (nim_type_preview), curated for
 // chat completions. ASR/TTS/image/embedding/guard NIMs are excluded.
@@ -77,7 +122,7 @@ export default {
     const pathname = url.pathname;
 
     if (request.method === "OPTIONS") {
-      return new Response(null, { headers: CORS_HEADERS });
+      return new Response(null, { headers: getCorsHeaders(request) });
     }
 
     try {
@@ -90,7 +135,7 @@ export default {
       }
 
       if (pathname === "/health" || pathname === "/nvidia/health") {
-        return jsonResponse({ status: "ok", service: "nvidia-worker" });
+        return jsonResponse({ status: "ok", service: "nvidia-worker" }, 200, request);
       }
 
       if (pathname === "/" || pathname === "/nvidia" || pathname === "/nvidia/") {
@@ -103,21 +148,21 @@ export default {
             health: "/health"
           },
           models: "auto | best | fast | <nim model id>"
-        });
+        }, 200, request);
       }
 
-      return jsonResponse({ error: { message: "Not found" } }, 404);
+      return jsonResponse({ error: { message: "Not found" } }, 404, request);
     } catch (error) {
       console.error("NVIDIA worker error:", error);
-      return jsonResponse({ error: { message: error.message || "Internal server error" } }, 500);
+      return jsonResponse({ error: { message: error.message || "Internal server error" } }, 500, request);
     }
   }
 };
 
-function jsonResponse(body, status = 200) {
+function jsonResponse(body, status = 200, request) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS_HEADERS, "Content-Type": "application/json" }
+    headers: { ...getCorsHeaders(request), "Content-Type": "application/json" }
   });
 }
 
@@ -207,20 +252,20 @@ async function handleModels(request, env) {
         fast: !!m.fast
       }))
     ]
-  });
+  }, 200, request);
 }
 
 async function handleChatCompletions(request, env) {
   const apiKey = getApiKey(env);
   if (!apiKey) {
-    return jsonResponse({ error: { message: "Missing NVIDIA_API_KEY environment variable", code: 401 } }, 401);
+    return jsonResponse({ error: { message: "Missing NVIDIA_API_KEY environment variable", code: 401 } }, 401, request);
   }
 
   let body;
   try {
     body = await request.json();
   } catch (error) {
-    return jsonResponse({ error: { message: "Invalid JSON body", code: 400 } }, 400);
+    return jsonResponse({ error: { message: "Invalid JSON body", code: 400 } }, 400, request);
   }
 
   const requestedModel = body.model || "auto";
@@ -231,7 +276,7 @@ async function handleChatCompletions(request, env) {
         message: `Unknown model: ${requestedModel}. Available: auto, best, fast or ${PREVIEW_TEXT_MODELS.map((m) => m.id).join(", ")}`,
         code: 404
       }
-    }, 404);
+    }, 404, request);
   }
 
   const stream = !!body.stream;
@@ -257,7 +302,7 @@ async function handleChatCompletions(request, env) {
 
     if (response.ok) {
       const headers = {
-        ...CORS_HEADERS,
+        ...getCorsHeaders(request),
         "Content-Type": stream ? "text/event-stream" : "application/json",
         "X-Provider": "nvidia-nim",
         "X-Model": candidate.id
@@ -279,5 +324,5 @@ async function handleChatCompletions(request, env) {
 
   const message = lastError?.message || "All candidate models failed";
   const status = message.startsWith("401") || message.startsWith("403") ? 401 : 502;
-  return jsonResponse({ error: { message, code: status } }, status);
+  return jsonResponse({ error: { message, code: status } }, status, request);
 }

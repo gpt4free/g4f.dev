@@ -12,13 +12,58 @@ const PUTER_USAGE_ENDPOINT = "https://api.puter.com/metering/usage";
 const MODEL_ALIASES = {
 };
 
+// CORS methods/headers shared by every response. The origin itself is
+// resolved per request by getCorsHeaders() below.
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Credentials": "true",
   "Access-Control-Allow-Methods": "GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS",
   "Access-Control-Allow-Headers": "content-type, authorization, x-api-key",
   "Access-Control-Expose-Headers": "content-type, x-provider"
 };
+
+// Origins allowed to make credentialed cross-origin requests: g4f.dev and
+// its subdomains, *.g4f.space sandbox/provider workers, and the Android
+// app's g4f.local origin (plus loopback for local development). Same
+// echo-allowlist pattern as workers/api-worker.js.
+function isAllowedCorsOrigin(origin) {
+  if (!origin) return false;
+  try {
+    const parsed = new URL(origin);
+    const host = parsed.hostname.toLowerCase();
+    const isLocal = host === "localhost" || host === "127.0.0.1"
+      || host === "0.0.0.0" || host === "::1"
+      || host === "g4f.local" || host.endsWith(".g4f.local");
+    // Plain HTTP is only acceptable on loopback/sandbox hosts.
+    if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLocal)) {
+      return false;
+    }
+    return isLocal
+      || host === "g4f.dev" || host.endsWith(".g4f.dev")
+      || host === "g4f.space" || host.endsWith(".g4f.space")
+      || host === "gpt4free.github.io" || host.endsWith(".gpt4free.github.io");
+  } catch (e) {
+    return false;
+  }
+}
+
+// Resolve CORS headers per request: an allowlisted Origin is echoed with
+// Allow-Credentials; any other origin gets a wildcard WITHOUT credentials
+// (browsers reject "*" paired with Allow-Credentials outright).
+function getCorsHeaders(request) {
+  const origin = request?.headers?.get("Origin");
+  if (origin && isAllowedCorsOrigin(origin)) {
+    return {
+      ...CORS_HEADERS,
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Credentials": "true",
+      "Vary": "Origin"
+    };
+  }
+  return {
+    ...CORS_HEADERS,
+    "Access-Control-Allow-Origin": "*",
+    "Vary": "Origin"
+  };
+}
 
 /**
  * Estimate token count from text using a simple heuristic
@@ -137,7 +182,7 @@ function createChatCompletionResponse(id, model, content, finishReason, usage, r
 /**
  * Handle streaming response from Puter API
  */
-async function handleStreamingResponse(env, ctx, response, model, promptTokens) {
+async function handleStreamingResponse(request, env, ctx, response, model, promptTokens) {
   const { readable, writable } = new TransformStream();
   const writer = writable.getWriter();
   const encoder = new TextEncoder();
@@ -208,7 +253,7 @@ async function handleStreamingResponse(env, ctx, response, model, promptTokens) 
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-store",
       "Connection": "keep-alive",
-      "Access-Control-Allow-Origin": "*",
+      ...getCorsHeaders(request),
     },
   });
 }
@@ -302,7 +347,7 @@ function createStreamChunk(data, model, toolCallIndex = 0) {
 /**
  * Handle non-streaming response from Puter API
  */
-async function handleNonStreamingResponse(env, ctx, response, requestId, model, promptTokens) {
+async function handleNonStreamingResponse(request, env, ctx, response, requestId, model, promptTokens) {
   const contentType = response.headers.get('content-type') || '';
   
   if (contentType.includes('application/json')) {
@@ -311,7 +356,7 @@ async function handleNonStreamingResponse(env, ctx, response, requestId, model, 
     if (result.error) {
       return Response.json(
         { error: { message: result.error.message || JSON.stringify(result.error), type: "api_error" } },
-        { status: 500, headers: CORS_HEADERS }
+        { status: 500, headers: getCorsHeaders(request) }
       );
     }
     
@@ -357,12 +402,12 @@ async function handleNonStreamingResponse(env, ctx, response, requestId, model, 
       }
     }
     
-    return Response.json(responseObj, { headers: CORS_HEADERS });
+    return Response.json(responseObj, { headers: getCorsHeaders(request) });
   }
   
   return Response.json(
     { error: { message: `Unexpected content type: ${contentType}`, type: "api_error" } },
-    { status: 500, headers: CORS_HEADERS }
+    { status: 500, headers: getCorsHeaders(request) }
   );
 }
 
@@ -413,23 +458,23 @@ async function handleChatCompletion(env, ctx, request, apiKey) {
     
     return Response.json(
       { error: { message: errorMessage, type: "api_error" } },
-      { status: response.status, headers: CORS_HEADERS }
+      { status: response.status, headers: getCorsHeaders(request) }
     );
   }
   
   const contentType = response.headers.get('content-type') || '';
   
   if (body.stream && contentType.includes('application/x-ndjson')) {
-    return handleStreamingResponse(env, ctx, response, body.model, promptTokens);
+    return handleStreamingResponse(request, env, ctx, response, body.model, promptTokens);
   } else {
-    return handleNonStreamingResponse(env, ctx, response, requestId, body.model, promptTokens);
+    return handleNonStreamingResponse(request, env, ctx, response, requestId, body.model, promptTokens);
   }
 }
 
 /**
  * Get available models
  */
-async function handleModels() {
+async function handleModels(request) {
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
@@ -457,24 +502,37 @@ async function handleModels() {
       owned_by: id.includes('openrouter:') ? id.split(':')[1].split('/')[0] : "puter"
     }));
     
-    return Response.json({ object: "list", data: modelList }, { headers: CORS_HEADERS });
+    return Response.json({ object: "list", data: modelList }, { headers: getCorsHeaders(request) });
   } catch (error) {
     return Response.json(
       { error: { message: "Failed to fetch models: " + error.message, type: "api_error" } },
-      { status: 500, headers: CORS_HEADERS }
+      { status: 500, headers: getCorsHeaders(request) }
     );
   }
 }
 
 async function handleQuota(request) {
-  return await fetch(PUTER_USAGE_ENDPOINT, request);
+  const response = await fetch(PUTER_USAGE_ENDPOINT, request);
+  const headers = new Headers(response.headers);
+  const corsHeaders = getCorsHeaders(request);
+  for (const [key, value] of Object.entries(corsHeaders)) {
+    headers.set(key, value);
+  }
+  if (!corsHeaders["Access-Control-Allow-Credentials"]) {
+    headers.delete("Access-Control-Allow-Credentials");
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
 }
 
 /**
  * Handle OPTIONS request
  */
-function handleOptions() {
-  return new Response(null, { headers: CORS_HEADERS });
+function handleOptions(request) {
+  return new Response(null, { headers: getCorsHeaders(request) });
 }
 
 /**
@@ -497,7 +555,7 @@ async function handleRequest(request, env, ctx) {
   
   // Handle CORS preflight
   if (request.method === 'OPTIONS') {
-    return handleOptions();
+    return handleOptions(request);
   }
   
   // Get API key from Authorization header
@@ -506,7 +564,7 @@ async function handleRequest(request, env, ctx) {
   
   // Routes
   if (pathname.endsWith('/models')) {
-    return handleModels();
+    return handleModels(request);
   }
 
    if (pathname.endsWith('/quota')) {
@@ -517,14 +575,14 @@ async function handleRequest(request, env, ctx) {
     if (!apiKey) {
       return Response.json(
         { error: { message: "API key required. Get one from https://github.com/HeyPuter/puter-cli", type: "auth_error" } },
-        { status: 401, headers: CORS_HEADERS }
+        { status: 401, headers: getCorsHeaders(request) }
       );
     }
     
     if (request.method !== 'POST') {
       return Response.json(
         { error: { message: "Method not allowed", type: "invalid_request_error" } },
-        { status: 405, headers: CORS_HEADERS }
+        { status: 405, headers: getCorsHeaders(request) }
       );
     }
     
@@ -541,12 +599,12 @@ async function handleRequest(request, env, ctx) {
         models: "/models",
         chat_completions: "/chat/completions"
       }
-    }, { headers: CORS_HEADERS });
+    }, { headers: getCorsHeaders(request) });
   }
   
   return Response.json(
     { error: { message: "Not found", type: "invalid_request_error" } },
-    { status: 404, headers: CORS_HEADERS }
+    { status: 404, headers: getCorsHeaders(request) }
   );
 }
 
@@ -558,7 +616,7 @@ export default {
       console.error('Worker error:', error);
       return Response.json(
         { error: { message: error.message || "Internal server error", type: "server_error" } },
-        { status: 500, headers: CORS_HEADERS }
+        { status: 500, headers: getCorsHeaders(request) }
       );
     }
   }

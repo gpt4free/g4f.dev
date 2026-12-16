@@ -1,0 +1,45 @@
+# Runs the full test suite and the internal-link check on pull requests.
+# Until now `npm test` and `check:links` ran in no workflow at all: the
+# deploy workflow (static.yml) only syntax-checks JS and runs a handful of
+# smoke tests, so worker/script regressions could merge unnoticed.
+name: Tests
+
+on:
+  pull_request:
+    paths:
+      - "workers/**"
+      - "scripts/**"
+      - "dist/**"
+      - "package.json"
+      - ".github/workflows/tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # No `npm ci`: package.json has no dependencies, the tests only use
+      # Node builtins.
+      - name: Run tests
+        run: npm test
+
+      # python3 is preinstalled on ubuntu-latest (static.yml relies on it
+      # the same way).
+      - name: Check internal links
+        run: npm run check:links
