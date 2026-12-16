@@ -26,6 +26,13 @@ const USER = {
   tier: "pro",
   custom_servers: []
 };
+const ADMIN_SESSION = "gfs_admin-session";
+const ADMIN = {
+  id: "user_admin",
+  username: "admin",
+  tier: "admin",
+  custom_servers: []
+};
 
 function makeKvEnv() {
   const kv = new Map();
@@ -34,6 +41,11 @@ function makeKvEnv() {
     expires_at: new Date(Date.now() + 3600e3).toISOString()
   }));
   kv.set(`user:${USER.id}`, JSON.stringify(USER));
+  kv.set(`session:${ADMIN_SESSION}`, JSON.stringify({
+    user_id: ADMIN.id,
+    expires_at: new Date(Date.now() + 3600e3).toISOString()
+  }));
+  kv.set(`user:${ADMIN.id}`, JSON.stringify(ADMIN));
   let sqlCalls = 0;
   return {
     kv,
@@ -127,8 +139,21 @@ assert.equal(stored.length, 200, "KV error index must retain only the last 200 e
 assert.match(stored[0].message, /upstream failure #205/, "newest error must be first");
 assert.match(stored[199].message, /upstream failure #6/, "oldest retained error must be #6");
 
-// 2. GET /api/errors returns from KV index with limit and filters.
+// 2. GET /api/errors is admin-only: rows carry user_id/tier/context.
+// Anonymous callers get 401, signed-in non-admins 403, and neither leaks data.
 let res = await callWorker("/api/errors?limit=10", env);
+assert.equal(res.status, 401, "anonymous /api/errors must be rejected");
+assert.ok(!(await res.text()).includes("user_1"), "401 body must not leak error rows");
+
+res = await callWorker("/api/errors?limit=10", env, {
+  headers: { Authorization: `Bearer ${SESSION}` }
+});
+assert.equal(res.status, 403, "non-admin /api/errors must be rejected");
+assert.ok(!(await res.text()).includes("upstream failure"), "403 body must not leak error rows");
+
+// Admins read the KV index with limit and filters.
+const adminInit = { headers: { Authorization: `Bearer ${ADMIN_SESSION}` } };
+res = await callWorker("/api/errors?limit=10", env, adminInit);
 assert.equal(res.status, 200);
 let body = await res.json();
 assert.equal(body.total, 200);
@@ -136,7 +161,7 @@ assert.equal(body.limit, 10);
 assert.equal(body.data.length, 10);
 assert.match(body.data[0].message, /upstream failure #205/);
 
-res = await callWorker("/api/errors?source=upstream&status=500&limit=5", env);
+res = await callWorker("/api/errors?source=upstream&status=500&limit=5", env, adminInit);
 assert.equal(res.status, 200);
 body = await res.json();
 assert.equal(body.total, 200);

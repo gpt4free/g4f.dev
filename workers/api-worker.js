@@ -3393,6 +3393,8 @@ async function persistErrorToKv(env, error, context = {}) {
   }
 }
 // GET /api/errors — list recent tracked errors from the KV error index.
+// Admin only: rows carry user_id, user_tier and request context for every
+// caller, so they must not be readable anonymously or by other users.
 // Query params:
 //   limit  (1-200, default 50)  — max rows to return
 //   source (string)             — filter by source (fetch, handleV1ChatCompletions, ...)
@@ -3400,6 +3402,16 @@ async function persistErrorToKv(env, error, context = {}) {
 //   since  (ISO 8601)           — only rows newer than this timestamp
 // Returns newest first.
 async function handleApiErrors(request, env, user) {
+  if (!user || user.tier != "admin") {
+    // Auth failures here must not flood the very index being protected.
+    if (currentRequestContext) currentRequestContext.skipErrorLog = true;
+    return jsonResponse({
+      error: {
+        message: user ? "Admin access required" : "Authentication required",
+        type: user ? "forbidden" : "authentication_required"
+      }
+    }, user ? 403 : 401);
+  }
   if (!env.MEMBERS_KV) {
     return jsonResponse({ error: "Error tracking not configured (MEMBERS_KV binding missing)" }, 503);
   }
