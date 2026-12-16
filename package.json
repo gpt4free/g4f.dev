@@ -20,7 +20,9 @@
     "dist/js/client.js",
     "dist/js/client.d.ts",
     "dist/js/providers.js",
-    "dist/js/model.js"
+    "dist/js/providers.d.ts",
+    "dist/js/model.js",
+    "dist/js/model.d.ts"
   ],
   "scripts": {
     "test": "node --test scripts/*.test.mjs workers/*.test.mjs dist/js/*.smoke.test.cjs etc/testing/test-*.mjs",
