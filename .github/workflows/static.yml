@@ -52,13 +52,32 @@ jobs:
             --clean
       - name: Build locale routes
         run: node scripts/build-locales.mjs
+      - name: Stage Pages artifact
+        # Upload the site content only. Worker sources, build scripts, tests
+        # and package files are not served by any page (verified: no HTML/JS
+        # references workers/ or scripts/), so keep them out of the artifact.
+        # Served content (background/, cmd/, community-day-2026/, docs/,
+        # dist/, locale routes, playground clone) is unchanged.
+        run: |
+          rsync -a \
+            --exclude='/.git/' \
+            --exclude='/.github/' \
+            --exclude='/_site/' \
+            --exclude='/node_modules/' \
+            --exclude='/workers/' \
+            --exclude='/scripts/' \
+            --exclude='/package.json' \
+            --exclude='/package-lock.json' \
+            --exclude='/sitemap.py' \
+            --exclude='*.test.mjs' \
+            --exclude='*.test.cjs' \
+            ./ _site/
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          # Upload entire repository
-          path: '.'
+          path: '_site'
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
