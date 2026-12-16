@@ -1496,7 +1496,7 @@ async function handleTranslationsDelete(request, env) {
 async function handleTranslationsCheck(request, env) {
     const auth = request.headers.get("Authorization") || "";
     if (!env.ADMIN_API_KEY || auth !== `Bearer ${env.ADMIN_API_KEY}`) {
-        // return json({ error: "unauthorized" }, 401, {}, request);
+        return json({ error: "unauthorized" }, 401, {}, request);
     }
     const url = new URL(request.url);
     const language = baseLanguage(url.searchParams.get("lang") || "");

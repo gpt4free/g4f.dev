@@ -64,7 +64,7 @@ const ctx = { waitUntil() {} };
  *  pruning, not a network round-trip. Seed translation files are served from
  *  `seeds` (one object per language) and `seedIndex`; anything else is a 404,
  *  so tests never depend on the real network. */
-async function callWorker(path, env, { seeds = {}, seedIndex = null, ctx: requestCtx = ctx } = {}) {
+async function callWorker(path, env, { seeds = {}, seedIndex = null, ctx: requestCtx = ctx, headers = {} } = {}) {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const target = String(url);
@@ -95,7 +95,7 @@ async function callWorker(path, env, { seeds = {}, seedIndex = null, ctx: reques
     throw new Error(`unexpected fetch: ${url}`);
   };
   try {
-    return await worker.fetch(new Request(`https://g4f.dev${path}`), env, requestCtx);
+    return await worker.fetch(new Request(`https://g4f.dev${path}`, { headers }), env, requestCtx);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -371,4 +371,39 @@ test("a cached public GET ignores query parameter order", async () => {
   } finally {
     delete globalThis.caches;
   }
+});
+
+test("translations/check requires the admin bearer, especially with remove=1", async () => {
+  const primary = new MemoryKv({
+    "challenge:translations:it": JSON.stringify({ Home: "Casa", StaleKey: "vecchio" }),
+  });
+  const env = { CAKE_KV: primary, ADMIN_API_KEY: "test-admin-key" };
+  const path = "/challenge/translations/check?lang=it&remove=1";
+  const before = primary.data.get("challenge:translations:it");
+
+  // No bearer: 401 and the store is untouched.
+  let response = await callWorker(path, env);
+  assert.equal(response.status, 401);
+  assert.equal(primary.data.get("challenge:translations:it"), before);
+
+  // Wrong bearer: same.
+  response = await callWorker(path, env, {
+    headers: { Authorization: "Bearer wrong-key" },
+  });
+  assert.equal(response.status, 401);
+  assert.equal(primary.data.get("challenge:translations:it"), before);
+
+  // Correct bearer: stale entry is reported and removed, valid one kept.
+  response = await callWorker(path, env, {
+    headers: { Authorization: "Bearer test-admin-key" },
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.removed, true);
+  assert.equal(body.languages[0].stale, 1);
+  assert.deepEqual(body.languages[0].stale_keys, ["StaleKey"]);
+  assert.deepEqual(
+    JSON.parse(primary.data.get("challenge:translations:it")),
+    { Home: "Casa" }
+  );
 });
