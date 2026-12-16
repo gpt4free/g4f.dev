@@ -16,6 +16,249 @@
     else document.addEventListener("DOMContentLoaded", () => setTimeout(fn, 0));
   };
 
+// ------------------------------------------- backend WebSocket transport
+  // Parity with index.html (framework.js backendSocket + mcp-client.js
+  // _transportFetch, incl. upstream d664719): same-origin /backend-api/*
+  // and /mcp requests go over one WebSocket (/backend-api/v2/ws, server:
+  // g4f/api/backend_ws.py); login/credit headers go once in a hello.
+  // ws(s):// MCP server URLs are handled by the shared mcp-client.js.
+  // Optional: off with localStorage backend_ws = "false"; a server without
+  // the route, or a socket that drops, falls back to HTTP.
+  const BACKEND_WS_PATH = "/backend-api/v2/ws";
+  const BACKEND_WS_EXTRA_PATHS = new Set(["/mcp"]);
+  const BACKEND_WS_RETRY_MS = 60000;
+  const BACKEND_WS_MAX_PARALLEL = 8;
+  const backendUrl = () => ((R() && R().settings && R().settings.server_url) || location.origin).replace(/\/+$/, "");
+  const noPublicKey = new Set();
+  async function helloHeaders() {
+    const headers = {};
+    const user = localStorage.getItem("user") || (currentUser() || {}).username;
+    if (user) headers["x-user"] = user;
+    const token = localStorage.getItem("g4f_session") || (R() && R().settings && R().settings.api_key);
+    if (token) headers.authorization = "Bearer " + token;
+    const base = backendUrl();
+    if (window.JSEncrypt && !noPublicKey.has(base)) {
+      try {
+        const r = await fetch(base + "/backend-api/v2/public-key");
+        if (r.status === 404) noPublicKey.add(base);
+        else if (r.ok) {
+          const key = await r.json();
+          const enc = new window.JSEncrypt();
+          enc.setPublicKey(key.public_key);
+          const secret = enc.encrypt(key.data);
+          if (secret) headers["x-secret"] = secret;
+        }
+      } catch (e) { console.debug("backend ws: no x-secret", e); }
+    }
+    return headers;
+  }
+  const backendSocket = (() => {
+    let socket = null, socketBase = null, connecting = null, failedUntil = 0, seq = 0, hello = null;
+    const pending = new Map(), slotWaiters = [];
+    const inflight = (ws) => [...pending.values()].filter((e) => e.ws === ws).length;
+    async function acquireSlot(ws) {
+      while (inflight(ws) >= BACKEND_WS_MAX_PARALLEL && ws.readyState === WebSocket.OPEN)
+        await new Promise((resolve) => slotWaiters.push(resolve));
+    }
+    function release(id) { pending.delete(id); for (const wake of slotWaiters.splice(0)) wake(); }
+    const enabled = () => typeof WebSocket !== "undefined"
+      && localStorage.getItem("backend_ws") !== "false" && !window.pywebview && !window.__TAURI__;
+    const baseOf = (url) => { try { return new URL(url || location.href).origin; } catch (_) { return null; } };
+    const socketUrl = (base) => {
+      const url = new URL(BACKEND_WS_PATH, base);
+      url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+      return url.href;
+    };
+    function failAll(ws, message, retryable) {
+      for (const entry of [...pending.values()]) {
+        if (entry.ws !== ws) continue;
+        const error = new TypeError(message);
+        if (retryable && !entry.started) error.retry = true;
+        entry.fail(error);
+      }
+    }
+    function retire() {
+      const ws = socket; socket = null; hello = null;
+      if (ws && ![...pending.values()].some((e) => e.ws === ws)) ws.close();
+      return ws;
+    }
+    function onMessage(event) {
+      let message;
+      try { message = JSON.parse(event.data); } catch (_) { return; }
+      if (message.type === "hello") {
+        hello = message;
+        window.dispatchEvent(new CustomEvent("g4f:backend-hello", { detail: message }));
+        return;
+      }
+      const entry = pending.get(message.id);
+      if (entry) entry.handle(message);
+    }
+    function connect(base) {
+      if (socket && socketBase === base && socket.readyState === WebSocket.OPEN && hello)
+        return Promise.resolve(socket);
+      if (connecting && socketBase === base) return connecting;
+      if (Date.now() < failedUntil && socketBase === base) return Promise.resolve(null);
+      retire();
+      socketBase = base;
+      connecting = (async () => {
+        const headers = await helloHeaders();
+        return await new Promise((resolve) => {
+          let ws;
+          try { ws = new WebSocket(socketUrl(base)); } catch (_) { resolve(null); return; }
+          const timer = setTimeout(() => ws.close(), 10000);
+          const settle = (v) => { clearTimeout(timer); resolve(v); };
+          let opened = false;
+          ws.onopen = () => ws.send(JSON.stringify({ type: "hello", headers }));
+          ws.onmessage = (event) => {
+            if (opened) { onMessage(event); return; }
+            let message = null;
+            try { message = JSON.parse(event.data); } catch (_) { /* not json */ }
+            if (!message || message.type !== "hello") {
+              console.warn("backend ws refused:", (message && message.message) || event.data);
+              ws.close();
+              return;
+            }
+            opened = true;
+            socket = ws;
+            onMessage(event);
+            settle(ws);
+          };
+          ws.onclose = (event) => {
+            if (socket === ws) { socket = null; hello = null; }
+            failAll(ws, "Backend WebSocket closed", event.code === 4000);
+            if (!opened) failedUntil = Date.now() + BACKEND_WS_RETRY_MS;
+            settle(null);
+          };
+        });
+      })().finally(() => { connecting = null; });
+      return connecting;
+    }
+    async function encodeBody(url, options) {
+      const body = options.body;
+      if (body === undefined || body === null) return { headers: {} };
+      if (typeof body === "string") return { body, headers: {} };
+      const request = new Request(url, { method: options.method || "POST", body });
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 0x8000)
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      const headers = {};
+      const type = request.headers.get("content-type");
+      if (type) headers["content-type"] = type;
+      return { body_b64: btoa(binary), headers };
+    }
+    async function request(url, options) {
+      try { return await requestOnce(url, options || {}); }
+      catch (error) {
+        if (!error || !error.retry) throw error;
+        retire();
+        return await requestOnce(url, options || {});
+      }
+    }
+    async function requestOnce(url, options) {
+      if (!enabled()) return null;
+      let target;
+      try { target = new URL(url, location.href); } catch (_) { return null; }
+      const base = baseOf(backendUrl());
+      if (!base || target.origin !== base
+        || (!target.pathname.startsWith("/backend-api/") && !BACKEND_WS_EXTRA_PATHS.has(target.pathname))
+        || target.pathname === BACKEND_WS_PATH) return null;
+      const ws = await connect(base);
+      if (!ws) return null;
+      await acquireSlot(ws);
+      if (ws.readyState !== WebSocket.OPEN) return null;
+      const encoded = await encodeBody(target.href, options);
+      const headers = Object.assign({}, encoded.headers);
+      for (const [k, v] of new Headers(options.headers || {})) headers[k] = v;
+      const id = String(++seq);
+      const signal = options.signal;
+      if (signal && signal.aborted) throw new DOMException("Aborted", "AbortError");
+      return await new Promise((resolve, reject) => {
+        let controller = null, started = false;
+        const encoder = new TextEncoder();
+        const stream = new ReadableStream({
+          start(c) { controller = c; },
+          cancel() {
+            release(id);
+            if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "cancel", id }));
+          },
+        });
+        const entry = {
+          ws,
+          get started() { return started; },
+          handle(message) {
+            if (message.type === "response") {
+              started = true;
+              const status = message.status;
+              const noBody = [204, 205, 304].includes(status) || status < 200;
+              resolve(new Response(noBody ? null : stream, {
+                status: status < 200 ? 502 : status, headers: message.headers || {},
+              }));
+            } else if (message.type === "data") {
+              const chunk = "data" in message ? encoder.encode(message.data)
+                : Uint8Array.from(atob(message.data_b64), (c) => c.charCodeAt(0));
+              try { controller.enqueue(chunk); } catch (_) { /* cancelled */ }
+            } else if (message.type === "end") {
+              release(id);
+              if (ws !== socket && ![...pending.values()].some((e) => e.ws === ws)) ws.close();
+              try { controller.close(); } catch (_) { /* closed */ }
+            } else if (message.type === "error") {
+              const error = new Error(message.message || "Backend WebSocket request failed");
+              if (message.retry && !started) error.retry = true;
+              entry.fail(error);
+            }
+          },
+          fail(error) {
+            release(id);
+            if (ws !== socket && ![...pending.values()].some((e) => e.ws === ws)) ws.close();
+            if (started) { try { controller.error(error); } catch (_) { /* closed */ } }
+            else reject(error);
+          },
+        };
+        pending.set(id, entry);
+        if (signal) signal.addEventListener("abort", () => {
+          if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "cancel", id }));
+          entry.fail(new DOMException("Aborted", "AbortError"));
+        }, { once: true });
+        ws.send(JSON.stringify(Object.assign({
+          type: "request", id,
+          method: (options.method || "GET").toUpperCase(),
+          path: target.pathname + target.search, headers,
+        }, encoded.body_b64 !== undefined ? { body_b64: encoded.body_b64 }
+          : encoded.body !== undefined ? { body: encoded.body } : {})));
+      });
+    }
+    async function refresh() {
+      if (socket && socket.readyState === WebSocket.OPEN)
+        socket.send(JSON.stringify({ type: "hello", headers: await helloHeaders() }));
+    }
+    window.addEventListener("storage", (event) => {
+      if (["g4f_session", "user", "g4f_user"].includes(event.key)) refresh();
+    });
+    return {
+      request, refresh, enabled,
+      isOpen: () => !!(socket && hello && socket.readyState === WebSocket.OPEN && socketBase === baseOf(backendUrl())),
+      connect: () => enabled() ? connect(baseOf(backendUrl())) : Promise.resolve(null),
+      get version() { return (hello && hello.version) || null; },
+      close() { if (socket) socket.close(); },
+    };
+  })();
+  async function backendFetch(url, options, fallbackFetch) {
+    try {
+      const response = await backendSocket.request(url, options || {});
+      if (response) return response;
+    } catch (error) {
+      if (error && error.name === "AbortError") throw error;
+      console.debug("backend ws: falling back to HTTP", error);
+    }
+    return (fallbackFetch || fetch)(url, options);
+  }
+  // mcp-client.js _transportFetch looks for window.framework.backendFetch.
+  window.framework = window.framework || {};
+  Object.defineProperty(window.framework, "backendUrl", { get: backendUrl, configurable: true });
+  window.framework.backendSocket = backendSocket;
+  window.framework.backendFetch = backendFetch;
+
   // ------------------------------------------------------------ log capture
   const logLines = [];
   ["log", "warn", "error"].forEach((k) => {
@@ -506,7 +749,7 @@
     $("#secretSyncDownload").addEventListener("click", () => secretSync("download"));
     $("#secretRequestBtn").addEventListener("click", () => secretSync("request"));
     $("#add-mcp-server-btn").addEventListener("click", () => {
-      const url = prompt("MCP server URL", "https://mcp.g4f.space/mcp");
+      const url = prompt("MCP server URL (https:// or ws://)", "https://mcp.g4f.space/mcp");
       if (!url) return;
       const servers = (R().settings.mcp_servers || []).concat([{ url, enabled: true }]);
       R().saveSettings({ mcp_servers: servers }).then(renderMcpServers);
