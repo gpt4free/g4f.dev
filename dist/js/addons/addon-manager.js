@@ -64,7 +64,7 @@
                 id: 'chat-addon-manager-btn',
                 title: 'Addon Manager',
                 label: 'Manage addons',
-                ariaLabel: 'Open Addon Manager',
+                ariaLabel: 'Manage addons',
                 icon: 'fa-solid fa-puzzle-piece',
                 order: 1000,
                 onClick: () => openManager(),

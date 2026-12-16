@@ -19,7 +19,9 @@ function setStatus(state, text) {
 }
 
 function getClient() {
-  clientPromise ||= import("/dist/js/client.js").then(({ Pollinations }) => new Pollinations({ logCallback: null }));
+  clientPromise ||= import("/dist/js/client.js")
+    .then(({ Pollinations }) => new Pollinations({ logCallback: null }))
+    .catch((error) => { clientPromise = null; throw error; });
   return clientPromise;
 }
 
@@ -38,8 +40,24 @@ async function run(prompt) {
   const answer = document.createElement("div");
   answer.className = "live-a is-streaming";
   turn.append(question, answer);
+  output.setAttribute("aria-busy", "true");
   output.append(turn);
   output.scrollTop = output.scrollHeight;
+
+  // Batch streamed deltas into one append and at most one scroll per frame.
+  // The final flush is synchronous, even in a background tab where frames pause.
+  const node = document.createTextNode("");
+  answer.append(node);
+  let frame = null;
+  let pending = "";
+  const flush = () => {
+    frame = null;
+    if (!pending || signal.aborted) return;
+    const follow = output.scrollHeight - output.clientHeight - output.scrollTop < 24;
+    node.appendData(pending);
+    pending = "";
+    if (follow) output.scrollTop = output.scrollHeight;
+  };
 
   submit.disabled = true;
   setStatus("busy", "Connecting…");
@@ -48,7 +66,8 @@ async function run(prompt) {
   let model = "";
   try {
     const client = await getClient();
-    const messages = [...history.slice(-4), { role: "user", content: prompt }];
+    if (signal.aborted) return;
+    const messages = [...history, { role: "user", content: prompt }];
     const stream = await client.chat.completions.create({ messages, stream: true, signal });
     for await (const chunk of stream) {
       if (signal.aborted) break;
@@ -57,22 +76,29 @@ async function run(prompt) {
       if (!delta) continue;
       if (!text) setStatus("busy", "Streaming" + (model ? " · " + model : ""));
       text += delta;
-      answer.textContent = text;
-      output.scrollTop = output.scrollHeight;
+      pending += delta;
+      if (frame === null) frame = requestAnimationFrame(flush);
     }
+    if (signal.aborted) return;
     if (!text) throw new Error("The model returned an empty response.");
+    if (history.length >= 4) history.splice(0, 2);
     history.push({ role: "user", content: prompt }, { role: "assistant", content: text });
     const seconds = ((performance.now() - started) / 1000).toFixed(1);
     setStatus("done", [model || "auto", "pollinations", seconds + "s"].join(" · "));
   } catch (error) {
     if (signal.aborted) return;
     answer.classList.add("is-error");
-    answer.textContent = text || "The request did not go through (" + (error?.message || "network error") + "). Free providers are sometimes busy; try again or open the full chat.";
+    if (!text) answer.textContent = "The request did not go through (" + (error?.message || "network error") + "). Free providers are sometimes busy; try again or open the full chat.";
     setStatus("error", "Request failed");
   } finally {
+    if (frame !== null) cancelAnimationFrame(frame);
+    flush();
     answer.classList.remove("is-streaming");
-    submit.disabled = false;
-    if (controller?.signal === signal) controller = null;
+    if (controller?.signal === signal) {
+      output.setAttribute("aria-busy", "false");
+      submit.disabled = false;
+      controller = null;
+    }
   }
 }
 
@@ -177,7 +203,7 @@ if (lazyTarget && "IntersectionObserver" in window) {
     if (!entries.some((entry) => entry.isIntersecting)) return;
     observer.disconnect();
     loadGitHub();
-  }, { rootMargin: "600px 0px" });
+  }, { rootMargin: "240px 0px" });
   observer.observe(lazyTarget);
 } else {
   loadGitHub();

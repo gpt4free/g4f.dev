@@ -893,8 +893,24 @@ function renderMediaSelect() {
 }
 
 const imageInput = document.querySelector(".image-label");
-imageInput ? imageInput.onclick = () => mediaSelect.classList.toggle("hidden") : null;
 const mediaSelect = document.querySelector(".media-select");
+function setMediaPanel(open) {
+    mediaSelect.classList.toggle("hidden", !open);
+    imageInput?.setAttribute("aria-expanded", String(open));
+    if (!open && mediaSelect.contains(document.activeElement)) imageInput?.focus();
+}
+if (imageInput) {
+    imageInput.onclick = (event) => {
+        const open = mediaSelect.classList.contains("hidden");
+        setMediaPanel(open);
+        if (open && event.detail === 0) mediaSelect.querySelector("#image")?.focus();
+    };
+    mediaSelect.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        event.stopPropagation();
+        setMediaPanel(false);
+    });
+}
 mediaSelect.querySelector(".close").onclick = () => {
     if (Object.values(image_storage).length) {
         Object.entries(image_storage).forEach(async ([object_url, file]) => {
@@ -907,7 +923,7 @@ mediaSelect.querySelector(".close").onclick = () => {
         image_storage = {};
         renderMediaSelect();
     } else {
-        mediaSelect.classList.add("hidden");
+        setMediaPanel(false);
     }
 }
 

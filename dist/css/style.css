@@ -1269,6 +1269,22 @@ input-count .text {
     display: none;
 }
 
+/* Keep native file choosers reachable with Tab, even in classic mode. */
+.file-label #file, .media-select #image, .media-select #camera {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+}
+.file-label:focus-within, .media-select label:focus-within { outline: 2px solid var(--accent); }
+:where(button.file-label, button.micro-label) {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    font: inherit;
+}
+
 .file-label,
 .micro-label,
 .code {
@@ -1295,11 +1311,11 @@ input-count .text {
     outline: 2px solid var(--accent);
 }
 
-label.image-label {
+.file-label.image-label {
     top: 30px;
 }
 
-label[for="micro"] {
+.input-area .micro-label {
     top: 52px;
 }
 
