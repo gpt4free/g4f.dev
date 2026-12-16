@@ -57,7 +57,13 @@
         }
         return { ids, prices };
       },
-      providers: async (s) => await (await fetch(base(s) + "/v1/providers", { headers: headers(s) })).json(),
+      providers: async (s) => {
+        const r = await fetch(base(s) + "/v1/providers", { headers: headers(s) });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const list = await r.json();
+        if (!Array.isArray(list)) throw new Error("providers: not a list");
+        return list;
+      },
       check: async (s) => { const r = await fetch(base(s) + "/v1/models", { headers: headers(s) }); if (!r.ok) throw new Error("HTTP " + r.status); return { ok: true }; },
       async chat(id, s, messages, onEvent) {
         const ctrl = (ctrls[id] = new AbortController());
@@ -97,7 +103,10 @@
   }
 
   // ------------------------------------------------------------------ state
-  const DEFAULTS = { server_url: (window.__TAURI__ ? "http://127.0.0.1:1337" : location.origin), api_key: "", model: "", provider: "", theme: "system", show_reasoning: true, tts: false,
+  const HOSTED = /(^|\.)g4f\.dev$/.test(location.hostname);
+  const DEFAULT_SERVER = window.__TAURI__ ? "http://127.0.0.1:1337"
+    : HOSTED ? "https://g4f.space" : location.origin;
+  const DEFAULTS = { server_url: DEFAULT_SERVER, api_key: "", model: "", provider: "", theme: "system", show_reasoning: true, tts: false,
     // Feature parity with chat/index.html (settings tabs / chat tools).
     render_markdown: true, simulate_typing: true, ai_features: false, reasoning_effort: "",
     disable_history: false, count_tokens: true, download_media: true, store_request: false,
@@ -677,12 +686,22 @@
     const tts = $("#tts"); if (tts) tts.checked = !!settings.tts;
     applyTheme();
   }
+  // Static provider catalog (providers.json) for servers without
+  // /v1/providers (e.g. g4f.space answers 530 there): the picker and the
+  // settings select must not collapse to Auto-only.
+  async function fallbackProviders() {
+    const providers = await loadProviderIndex();
+    return Object.keys(providers).filter((k) => k !== "default")
+      .map((k) => ({ id: k, label: providers[k].label || k }));
+  }
   async function loadProviders() {
     const sel = $("#provider");
-    try {
-      const list = await backend.providers(readForm());
-      sel.innerHTML = '<option value="">Auto (AnyProvider)</option>' + list.map((p) => '<option value="' + md.escape(p.id) + '">' + md.escape(p.label || p.id) + "</option>").join("");
-    } catch (_) {}
+    let list = [];
+    try { list = await backend.providers(readForm()); } catch (_) {}
+    if (!list.length) { try { list = await fallbackProviders(); } catch (_) {} }
+    sel.innerHTML = '<option value="">Auto (AnyProvider)</option>'
+      + list.map((p) => '<option value="' + md.escape(p.id) + '">' + md.escape(p.label || p.id) + "</option>").join("")
+      + '<option value="Custom">Custom provider</option>';
     sel.value = settings.provider || "";
   }
   function readForm() {
@@ -964,7 +983,7 @@
     get activeId() { return activeId; },
     get running() { return !!running; },
     active, toast, vibrate, persist, renderChatList, renderMessages, newChat, openChat,
-    deleteChat, send, generate, stop, addFiles, speakText, refreshModels, loadProviders,
+    deleteChat, send, generate, stop, addFiles, speakText, refreshModels, loadProviders, fallbackProviders,
     models: () => models, modelPrices: () => modelPrices,
     async saveSettings(patch) {
       settings = Object.assign({}, settings, patch || {});
@@ -995,6 +1014,8 @@
   // ----------------------------------------------------------------- init
   (async function init() {
     try { settings = Object.assign({}, DEFAULTS, (await backend.loadSettings()) || {}); } catch (_) {}
+    if (HOSTED && (!settings.server_url || settings.server_url.replace(/\/+$/, "") === location.origin))
+      settings.server_url = DEFAULT_SERVER;
     // oauth-client.js is deferred: wait until it has run before the callback.
     if (document.readyState === "loading") await new Promise((r) => document.addEventListener("DOMContentLoaded", r, { once: true }));
     await handleOAuthCallback();
