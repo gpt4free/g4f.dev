@@ -64,6 +64,12 @@
         try {
           await ensureFreshToken(s);
           const body = { messages, stream: true, model: s.model || undefined, provider: s.provider || undefined };
+          if (s.reasoning_effort) body.reasoning_effort = s.reasoning_effort;
+          if (s.web_search) body.web_search = true;
+          if (s.store_request) body.store_request = true;
+          if (s.download_media) body.download_media = true;
+          if (s.automatic_orientation) body.automatic_orientation = true;
+          if (Array.isArray(s.mcp_tools) && s.mcp_tools.length) { body.tools = s.mcp_tools; body.tool_choice = "auto"; }
           const r = await fetch(base(s) + "/v1/chat/completions", { method: "POST", headers: headers(s), body: JSON.stringify(body), signal: ctrl.signal });
           if (!r.ok) { const t = await r.text(); let m = t; try { m = JSON.parse(t).error.message; } catch (_) {} throw new Error(m); }
           const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = "";
@@ -91,7 +97,15 @@
   }
 
   // ------------------------------------------------------------------ state
-  const DEFAULTS = { server_url: (window.__TAURI__ ? "http://127.0.0.1:1337" : location.origin), api_key: "", model: "", provider: "", theme: "system", show_reasoning: true, tts: false };
+  const DEFAULTS = { server_url: (window.__TAURI__ ? "http://127.0.0.1:1337" : location.origin), api_key: "", model: "", provider: "", theme: "system", show_reasoning: true, tts: false,
+    // Feature parity with chat/index.html (settings tabs / chat tools).
+    render_markdown: true, simulate_typing: true, ai_features: false, reasoning_effort: "",
+    disable_history: false, count_tokens: true, download_media: true, store_request: false,
+    automatic_orientation: true, input_max_height: 200, recognition_language: "", voice: "",
+    hide_system_prompt: false, global_prompt: "", system_prompt: "", web_search: false,
+    coding_mode: false, log_routing: false, report_error: true, debug_mode: false,
+    provider_api_keys: {}, disabled_providers: [], custom_api_base: "", custom_api_key: "",
+    mcp_servers: [], mcp_tools: [], secret_sync: false, storage_mode: "local" };
   let settings = Object.assign({}, DEFAULTS);
   let chats = [];
   let activeId = null;
@@ -108,7 +122,7 @@
   let saveTimer = null;
   function persist() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => backend.saveChats({ chats, activeId }).catch(() => {}), 300);
+    saveTimer = setTimeout(() => backend.saveChats({ chats: chats.filter((c) => !c.private), activeId: (active() && active().private) ? null : activeId }).catch(() => {}), 300);
   }
 
   // ------------------------------------------------------------- attachments
@@ -208,8 +222,8 @@
 
   function renderChatList() {
     const q = $("#chat-search").value.trim().toLowerCase();
-    const list = chats.filter((c) => !q || c.title.toLowerCase().includes(q) || c.messages.some((m) => (m.content || "").toLowerCase().includes(q)))
-      .sort((a, b) => b.updated - a.updated);
+    const list = chats.filter((c) => !q || c.title.toLowerCase().includes(q) || c.messages.some((m) => messageText(m.content).toLowerCase().includes(q)))
+      .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updated - a.updated);
     el.chatList.innerHTML = "";
     let group = null;
     list.forEach((c, i) => {
@@ -224,7 +238,7 @@
       b.className = "chat-item" + (c.id === activeId ? " active" : "");
       b.style.animationDelay = Math.min(i * 25, 300) + "ms";
       b.innerHTML = '<span class="title"></span><span class="del" title="Delete" role="button" aria-label="Delete chat"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></span>';
-      b.querySelector(".title").textContent = c.title || "New chat";
+      b.querySelector(".title").textContent = (c.pinned ? "📌 " : "") + (c.private ? "🕶 " : "") + (c.title || "New chat");
       b.addEventListener("click", (e) => {
         if (e.target.closest(".del")) { deleteChat(c.id); return; }
         openChat(c.id); closeDrawer();
@@ -279,6 +293,10 @@
       } else {
         bubble.textContent = m.content;
       }
+      const meta = document.createElement("div");
+      meta.className = "meta user-meta";
+      meta.innerHTML = '<span class="actions"><button data-a="edit" title="Edit message">✎</button><button data-a="copy" title="Copy">⧉</button></span>';
+      wrap.appendChild(meta);
       return wrap;
     }
     const meta = document.createElement("div");
@@ -299,7 +317,7 @@
         "<summary>" + ICONS.chevron + '<span class="label">' + (thinking ? "Thinking..." : "Thought process") + "</span></summary>" +
         '<div class="body">' + md.escape(m.reasoning) + "</div></details>";
     }
-    if (m.content) html += '<div class="g4f-md">' + md.render(m.content) + "</div>";
+    if (m.content) html += settings.render_markdown === false ? '<div class="g4f-plain">' + md.escape(m.content) + "</div>" : '<div class="g4f-md">' + md.render(m.content) + "</div>";
     else if (streaming) html += '<div class="typing"><i></i><i></i><i></i></div>';
     if (m.error) html += '<div class="error-box">' + md.escape(m.error) + "</div>";
     // Keep the reasoning panel's open state while streaming.
@@ -322,7 +340,7 @@
     if (!streaming) {
       const actions = document.createElement("span");
       actions.className = "actions";
-      actions.innerHTML = '<button data-a="copy" title="Copy">' + ICONS.copy + '</button><button data-a="retry" title="Regenerate">' + ICONS.retry + "</button>";
+      actions.innerHTML = '<button data-a="copy" title="Copy">' + ICONS.copy + '</button><button data-a="retry" title="Regenerate">' + ICONS.retry + '</button><button data-a="speak" title="Read aloud">🔊</button><button data-a="download" title="Download message">⬇</button>';
       meta.appendChild(actions);
     }
   }
@@ -366,6 +384,7 @@
     if (!chat) return;
     if (btn.dataset.a === "copy") { navigator.clipboard.writeText(chat.messages[idx].content || ""); toast("Copied"); vibrate(8); }
     if (btn.dataset.a === "retry" && !running) { chat.messages = chat.messages.slice(0, idx); renderMessages(); generate(); }
+    if (window.G4FRustFeatures) window.G4FRustFeatures.messageAction(btn.dataset.a, chat, idx);
   });
 
   // ------------------------------------------------------------- sending
@@ -378,7 +397,7 @@
 
   function autosize() {
     el.input.style.height = "auto";
-    el.input.style.height = Math.min(el.input.scrollHeight, 200) + "px";
+    el.input.style.height = Math.min(el.input.scrollHeight, settings.input_max_height || 200) + "px";
     updateSendState();
   }
 
@@ -409,7 +428,12 @@
   function generate() {
     const chat = active();
     if (!chat) return;
-    const history = chat.messages.filter((m) => !m.error || m.content).map((m) => ({ role: m.role, content: m.content || "" }));
+    let history = chat.messages.filter((m) => !m.error || m.content).map((m) => ({ role: m.role, content: m.content || "" }));
+    if (settings.disable_history) history = history.filter((m) => m.role === "user").slice(-1);
+    const sys = [settings.global_prompt, settings.system_prompt, chat.system_prompt,
+      settings.coding_mode ? "Coding mode: answer code-first, provide complete files and tests where relevant." : ""]
+      .map((t) => (t || "").trim()).filter(Boolean).join("\n\n");
+    if (sys) history = [{ role: "system", content: sys }].concat(history);
     const msg = { role: "assistant", content: "", reasoning: "", streaming: true };
     chat.messages.push(msg);
     el.messages.querySelectorAll(".msg.last").forEach((n) => n.classList.remove("last"));
@@ -428,7 +452,15 @@
       if (stick) scrollToBottom(false);
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(paint); };
-    backend.chat(requestId, settings, history, (ev) => {
+    const effective = Object.assign({}, settings);
+    if (settings.provider === "Custom" && settings.custom_api_base) {
+      effective.server_url = settings.custom_api_base.replace(/\/v1\/?$/, "");
+      if (settings.custom_api_key) effective.api_key = settings.custom_api_key;
+    } else if (settings.provider && settings.provider_api_keys && settings.provider_api_keys[settings.provider]) {
+      effective.api_key = settings.provider_api_keys[settings.provider];
+    }
+    if (settings.log_routing) effective.server_url = location.origin;
+    backend.chat(requestId, effective, history, (ev) => {
       if (!running || running.requestId !== requestId) return;
       if (ev.kind === "content") msg.content += ev.text;
       else if (ev.kind === "reasoning") msg.reasoning += ev.text;
@@ -451,6 +483,7 @@
       persist();
       renderChatList();
       if (!msg.error && settings.tts && msg.content) speakText(msg.content);
+      document.dispatchEvent(new CustomEvent("g4f:chat-done", { detail: { chat, msg } }));
     }
     running.finish = finish;
   }
@@ -885,7 +918,7 @@
     recognition = new SpeechRecognition();
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = navigator.language || "en-US";
+    recognition.lang = settings.recognition_language || navigator.language || "en-US";
     let baseText = "";
     recognition.onresult = (e) => {
       let interim = "";
@@ -917,10 +950,47 @@
       const plain = text.replace(/```[\s\S]*?```/g, " code block ").replace(/[#*`_~>\[\]()] /g, " ").replace(/\s+/g, " ").trim().slice(0, 4000);
       if (!plain) return;
       const u = new SpeechSynthesisUtterance(plain);
-      u.lang = navigator.language || "en-US";
+      u.lang = settings.recognition_language || navigator.language || "en-US";
+      const v = window.speechSynthesis.getVoices().find((x) => x.name === settings.voice);
+      if (v) u.voice = v;
       window.speechSynthesis.speak(u);
     } catch (_) {}
   }
+
+  // ------------------------------------------------- feature-parity API
+  window.G4FRust = {
+    get settings() { return settings; },
+    get chats() { return chats; },
+    get activeId() { return activeId; },
+    get running() { return !!running; },
+    active, toast, vibrate, persist, renderChatList, renderMessages, newChat, openChat,
+    deleteChat, send, generate, stop, addFiles, speakText, refreshModels, loadProviders,
+    models: () => models, modelPrices: () => modelPrices,
+    async saveSettings(patch) {
+      settings = Object.assign({}, settings, patch || {});
+      await backend.saveSettings(settings).catch(() => {});
+      applyTheme(); updateModelLabel(); renderMessages();
+      return settings;
+    },
+    setChats(next, nextActive) {
+      chats = Array.isArray(next) ? next : [];
+      activeId = chats.some((c) => c.id === nextActive) ? nextActive : (chats[0] ? chats[0].id : null);
+      persist(); renderChatList(); renderMessages();
+    },
+    newPrivateChat() {
+      if (running) stop();
+      const chat = { id: uid(), title: "Private chat", created: Date.now(), updated: Date.now(), messages: [], private: true };
+      chats.push(chat); activeId = chat.id;
+      renderChatList(); renderMessages(); closeDrawer(); el.input.focus();
+    },
+    addMessage(role, content) {
+      let chat = active();
+      if (!chat) { chat = { id: uid(), title: String(content).slice(0, 48), created: Date.now(), updated: Date.now(), messages: [] }; chats.push(chat); activeId = chat.id; }
+      chat.messages.push({ role, content }); chat.updated = Date.now();
+      persist(); renderChatList(); renderMessages();
+    },
+    backend,
+  };
 
   // ----------------------------------------------------------------- init
   (async function init() {
