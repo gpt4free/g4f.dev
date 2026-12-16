@@ -27,14 +27,30 @@
     window.addEventListener("scroll", onScroll, { passive: true });
 
     const menu = header.querySelector(".menu-btn");
-    const setOpen = (open) => {
-      header.classList.toggle("nav-open", open);
-      if (menu) menu.setAttribute("aria-expanded", String(open));
-    };
-    if (menu) {
-      menu.addEventListener("click", () => setOpen(!header.classList.contains("nav-open")));
-      header.querySelectorAll(".nav a").forEach((link) => link.addEventListener("click", () => setOpen(false)));
-      document.addEventListener("keydown", (event) => { if (event.key === "Escape") setOpen(false); });
+    const nav = header.querySelector(".nav");
+    if (menu && nav) {
+      const setOpen = (open) => {
+        header.classList.toggle("nav-open", open);
+        menu.setAttribute("aria-expanded", String(open));
+      };
+      menu.addEventListener("click", () => {
+        const open = !header.classList.contains("nav-open");
+        setOpen(open);
+        if (open) {
+          // The links precede the menu button in the tab order.
+          nav.scrollTop = 0;
+          nav.querySelector("a[href]")?.focus({ preventScroll: true });
+        }
+      });
+      nav.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => setOpen(false)));
+      header.addEventListener("focusout", (event) => {
+        if (event.relatedTarget && !header.contains(event.relatedTarget)) setOpen(false);
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !header.classList.contains("nav-open")) return;
+        setOpen(false);
+        if (header.contains(event.target)) menu.focus({ preventScroll: true });
+      });
     }
 
     // Mark the current page in the navigation.
