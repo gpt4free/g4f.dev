@@ -404,6 +404,7 @@ function getProxyTarget(url, pathname) {
   const passthrough = new URLSearchParams(url.searchParams);
   let target = passthrough.get("url");
   passthrough.delete("url");
+  passthrough.delete("admin_api_key");
   if (!target) {
     target = pathname.slice("/proxy".length);
     if (target.startsWith("/")) target = target.slice(1);
@@ -3392,6 +3393,30 @@ async function persistErrorToKv(env, error, context = {}) {
     errorLogFlushActive = false;
   }
 }
+
+function timingSafeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+// Admin auth for /api/errors: an admin-tier session, or ADMIN_API_KEY as
+// `Authorization: Bearer <key>` (preferred) / `?admin_api_key=<key>` for
+// tools that cannot set headers. The parameter form lands in logs/history,
+// so it is honored on this admin endpoint only and stripped before any
+// upstream forwarding (getProxyTarget / proxyToPassG4f / router).
+function isAdminApiKeyRequest(request, env) {
+  const expected = env?.ADMIN_API_KEY;
+  if (!expected) return false;
+  const auth = request.headers.get("Authorization") || "";
+  if (auth.startsWith("Bearer ") && timingSafeEqual(auth.slice(7), expected)) return true;
+  try {
+    const param = new URL(request.url).searchParams.get("admin_api_key");
+    return param !== null && timingSafeEqual(param, expected);
+  } catch {
+    return false;
+  }
+}
 // GET /api/errors — list recent tracked errors from the KV error index.
 // Admin only: rows carry user_id, user_tier and request context for every
 // caller, so they must not be readable anonymously or by other users.
@@ -3402,7 +3427,7 @@ async function persistErrorToKv(env, error, context = {}) {
 //   since  (ISO 8601)           — only rows newer than this timestamp
 // Returns newest first.
 async function handleApiErrors(request, env, user) {
-  if (!user || user.tier != "admin") {
+  if ((!user || user.tier != "admin") && !isAdminApiKeyRequest(request, env)) {
     // Auth failures here must not flood the very index being protected.
     if (currentRequestContext) currentRequestContext.skipErrorLog = true;
     return jsonResponse({
@@ -3450,7 +3475,7 @@ async function handleApiErrors(request, env, user) {
       data,
       total: entries.length,
       limit
-    });
+    }, 200, { "Cache-Control": "no-store" });
   } catch (e) {
     console.error("Failed to query error logs:", e);
     return jsonResponse({ error: "Failed to query error logs: " + e.message }, 500);
@@ -5643,7 +5668,10 @@ async function proxyToPassG4f(request, env, pathname, search, user, cacheKey, ct
     }, 403);
   }
   const headers = await buildPassProxyHeaders(request, user, pathname, env, rateCheck);
-  const targetUrl = `https://pass.g4f.space${pathname}${search || ""}`;
+  const passParams = new URLSearchParams(search || "");
+  passParams.delete("admin_api_key");
+  const passSearch = passParams.toString();
+  const targetUrl = `https://pass.g4f.space${pathname}${passSearch ? `?${passSearch}` : ""}`;
   // If this Worker itself is mounted on pass.g4f.space (for example a split
   // deployment whose core server is also pass.g4f.space), proxying here would
   // call ourselves. Cloudflare reports that as an opaque 1101/522; return a

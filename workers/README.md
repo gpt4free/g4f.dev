@@ -398,7 +398,7 @@ Both modules are bundled into the root router or can be deployed separately
 | `CAKE_KV` | KV | Issue batches, baked cakes, credits, translations, follow-ups |
 | `CHALLENGE_SECRET` | secret | AES-GCM key material for sealing challenges |
 | `CHALLENGE_JWT_SECRET` | secret | HS256 signing secret shared with the cake worker for `/cake/redeem` |
-| `ADMIN_API_KEY` | secret (optional) | Bearer token for admin endpoints |
+| `ADMIN_API_KEY` | secret (optional) | Admin endpoints: `Authorization: Bearer` (preferred) or `?admin_api_key=` |
 | `CAKE_DIFFICULTY` | var | Leading zero bits required for a proof-of-work cake |
 | `CAKE_CREDIT_CENTS` | var | Credit per accepted cake/challenge |
 | `CAKE_PER_IP_PER_DAY` | var | Daily bake limit per IP |
@@ -420,6 +420,14 @@ KV. Challenge redemption calls the cake module directly inside the router
 The dedicated hosts accept bare paths (`https://cake.g4f.space/status`,
 `https://challenge.g4f.space/translations`); the router also keeps the
 `/cake/*` and `/challenge/*` paths on `g4f.space` for compatibility.
+
+Admin endpoints (`GET /cake/credit/:ip`, `DELETE /challenge/translations`,
+`GET /challenge/translations/check`, `GET /api/errors`) accept
+`ADMIN_API_KEY` as `Authorization: Bearer <key>` — preferred — or as
+`?admin_api_key=<key>` for tools that cannot set headers. URL parameters
+land in logs and browser history, so prefer the header; the parameter is
+honored on those admin endpoints only and stripped before any upstream
+forwarding, so it never bypasses the API auth/credit gate elsewhere.
 
 `GET /cake/start` + `POST /cake/start` provide the one-time daily starter
 credit. The worker scores header count/values, TLS and HTTP metadata,
