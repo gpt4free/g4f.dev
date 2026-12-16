@@ -45,6 +45,7 @@
  *   CAKE_START_MIN_DELAY_MS — minimum delay between /cake/start issue and claim (default: 1200)
  *   CAKE_KV_BUFFER_FLUSH_MS — delay before buffered ledger writes reach KV (default: 5000)
  *   ADMIN_API_KEY        — bearer token for admin endpoints
+ *                          (?admin_api_key= also accepted; header preferred)
  *   CHALLENGE_JWT_SECRET — HMAC secret shared with challenge-worker.js; the
  *                          credit JWTs it mints are redeemed via /cake/redeem
  */
@@ -1051,9 +1052,34 @@ async function handleStatus(request, env) {
     return json(payload, 200, {}, request);
 }
 
-async function handleCreditByIP(request, env, ip) {
+
+/** Constant-time string compare for admin credentials. */
+function timingSafeEqual(a, b) {
+    if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    return diff === 0;
+}
+
+/** Admin auth: `Authorization: Bearer <ADMIN_API_KEY>` (preferred) or
+ *  `?admin_api_key=<ADMIN_API_KEY>` for tools that cannot set headers.
+ *  The parameter form lands in logs/history, so it is accepted on admin
+ *  endpoints only and stripped before any upstream forwarding. */
+function isAdminApiKeyRequest(request, env) {
+    const expected = env?.ADMIN_API_KEY;
+    if (!expected) return false;
     const auth = request.headers.get("Authorization") || "";
-    if (!env.ADMIN_API_KEY || auth !== `Bearer ${env.ADMIN_API_KEY}`) {
+    if (auth.startsWith("Bearer ") && timingSafeEqual(auth.slice(7), expected)) return true;
+    try {
+        const param = new URL(request.url).searchParams.get("admin_api_key");
+        return param !== null && timingSafeEqual(param, expected);
+    } catch {
+        return false;
+    }
+}
+
+async function handleCreditByIP(request, env, ip) {
+    if (!isAdminApiKeyRequest(request, env)) {
         return json({ error: "unauthorized" }, 401, {}, request);
     }
     const credit = await getCredit(env, ip);

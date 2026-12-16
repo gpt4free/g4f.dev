@@ -261,6 +261,28 @@ async function verifiedWorkerHop(request, env) {
   return timingSafeEqual(request.headers.get(LOOP_SIGNATURE_HEADER) || "", expected) ? hop : 0;
 }
 
+
+// `?admin_api_key=` is honored only by the admin endpoints below (cake
+// credit-by-IP, challenge translations delete/check, /api/errors). Everywhere
+// else it is stripped at the router boundary so the key can never leak to a
+// provider upstream, the auth worker, or a redirect target, and it never
+// becomes a bypass of the API auth/credit gate (the signed hop is unchanged).
+function isAdminParamPath(pathname) {
+  return pathname === "/api/errors" ||
+    /^\/(cake\/)?credit\//.test(pathname) ||
+    pathname === "/challenge/translations" ||
+    pathname === "/translations" ||
+    pathname === "/challenge/translations/check" ||
+    pathname === "/translations/check";
+}
+function stripAdminApiKeyParam(request, pathname) {
+  if (isAdminParamPath(pathname)) return request;
+  const url = new URL(request.url);
+  if (!url.searchParams.has("admin_api_key")) return request;
+  url.searchParams.delete("admin_api_key");
+  return new Request(url, request);
+}
+
 function stripWorkerHopHeaders(request) {
   if (!request.headers.has(LOOP_HEADER) && !request.headers.has(LOOP_SIGNATURE_HEADER)) {
     return request;
@@ -411,6 +433,7 @@ function withVersion(request, response, version) {
 
 export default {
   async fetch(request, env, ctx) {
+    request = stripAdminApiKeyParam(request, new URL(request.url).pathname);
     const url = new URL(request.url);
     const host = url.hostname.toLowerCase();
     const pathname = url.pathname;

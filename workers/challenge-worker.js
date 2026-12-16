@@ -37,11 +37,11 @@
  *   GET  /challenge/translations/languages  — every language in the store
  *        with its translation count, remaining and translated percent
  *   DELETE /challenge/translations[?lang=de-DE] — clear the community store
- *        (one language or all; admin only, ADMIN_API_KEY bearer)
+ *        (one language or all; admin only, ADMIN_API_KEY bearer or ?admin_api_key=)
  *   GET  /challenge/translations/check[?lang=de-DE][&remove=1] — audit the
  *        store against the snippet catalog: lists stale entries whose source
  *        text is no longer in the catalog, optionally removes them
- *        (admin only, ADMIN_API_KEY bearer)
+ *        (admin only, ADMIN_API_KEY bearer or ?admin_api_key=)
  *   GET  /challenge/followups?lang=de-DE&count=3 — community follow-up questions
  *   GET  /challenge/status
  *   GET  /challenge/health
@@ -87,6 +87,7 @@
  *                           Same-origin by default; must be fetchable from this worker.
  *   TRANSLATIONS_BATCH    — snippets per translations challenge (default: 8)
  *   ADMIN_API_KEY         — bearer token for admin endpoints
+ *                          (?admin_api_key= also accepted; header preferred)
  */
 
 /** Origins that may call with credentials: the g4f sites, the Android app
@@ -1454,12 +1455,37 @@ async function handleTranslationsLanguages(request, env) {
     );
 }
 
+
+/** Constant-time string compare for admin credentials. */
+function timingSafeEqual(a, b) {
+    if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    return diff === 0;
+}
+
+/** Admin auth: `Authorization: Bearer <ADMIN_API_KEY>` (preferred) or
+ *  `?admin_api_key=<ADMIN_API_KEY>` for tools that cannot set headers.
+ *  The parameter form lands in logs/history, so it is accepted on admin
+ *  endpoints only and stripped before any upstream forwarding. */
+function isAdminApiKeyRequest(request, env) {
+    const expected = env?.ADMIN_API_KEY;
+    if (!expected) return false;
+    const auth = request.headers.get("Authorization") || "";
+    if (auth.startsWith("Bearer ") && timingSafeEqual(auth.slice(7), expected)) return true;
+    try {
+        const param = new URL(request.url).searchParams.get("admin_api_key");
+        return param !== null && timingSafeEqual(param, expected);
+    } catch {
+        return false;
+    }
+}
+
 /** DELETE /challenge/translations[?lang=de-DE] — clear the community
  *  translation store (one language, or every language when lang is
- *  omitted). Admin only: requires the ADMIN_API_KEY bearer token. */
+ *  omitted). Admin only: ADMIN_API_KEY bearer or ?admin_api_key=. */
 async function handleTranslationsDelete(request, env) {
-    const auth = request.headers.get("Authorization") || "";
-    if (!env.ADMIN_API_KEY || auth !== `Bearer ${env.ADMIN_API_KEY}`) {
+    if (!isAdminApiKeyRequest(request, env)) {
         return json({ error: "unauthorized" }, 401, {}, request);
     }
     const url = new URL(request.url);
@@ -1492,10 +1518,9 @@ async function handleTranslationsDelete(request, env) {
  *  source text is no longer part of snippetsKeys (renamed or removed UI
  *  strings) can never be re-served by a challenge and are dead weight in
  *  every response — they are reported here, and with remove=1 deleted from
- *  the store. One language or all; admin only (ADMIN_API_KEY bearer). */
+ *  the store. One language or all; admin only (ADMIN_API_KEY bearer or ?admin_api_key=). */
 async function handleTranslationsCheck(request, env) {
-    const auth = request.headers.get("Authorization") || "";
-    if (!env.ADMIN_API_KEY || auth !== `Bearer ${env.ADMIN_API_KEY}`) {
+    if (!isAdminApiKeyRequest(request, env)) {
         return json({ error: "unauthorized" }, 401, {}, request);
     }
     const url = new URL(request.url);
