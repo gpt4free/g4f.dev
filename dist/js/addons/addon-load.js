@@ -221,24 +221,27 @@ addonsLoaded.then(async () => {
     await on_api();
 
     if (window.conversation_id) {
-        let conversation = await get_conversation(window.conversation_id);
+        const requestedId = window.conversation_id;
+        let conversation = await get_conversation(requestedId);
+        if (requestedId !== window.conversation_id) return;
         if (conversation && !conversation.share) {
             await load_conversation(conversation);
             await play_last_message();
             return;
         }
-        const response = await fetch(`${framework.backendUrl}/backend-api/v2/chat/${window.conversation_id}`, {
+        const response = await fetch(`${framework.backendUrl}/backend-api/v2/chat/${encodeURIComponent(requestedId)}`, {
             headers: {'accept': 'application/json'},
         });
+        if (requestedId !== window.conversation_id) return;
         if (!response.ok) {
             return await load_conversation(conversation);
         }
         conversation = await response.json();
-        if (conversation.id == window.conversation_id) {
+        if (conversation.id === requestedId && requestedId === window.conversation_id) {
             await save_conversation(conversation);
             await load_conversations();
+            if (requestedId === window.conversation_id) await load_conversation(conversation);
         }
-        await load_conversation(window.conversation_id);
     } else if (!window.conversation_id && !window.privateChat) {
         // Deferred startup id; a private chat (#private) keeps none.
         window.conversation_id = generateUUID();
@@ -373,6 +376,16 @@ function removeUrlParams(keys) {
     }
 }
 
+// Sidebar URLs encode IDs, including imported IDs such as "chatgpt:…".
+function conversationIdFromHash(hash) {
+    try {
+        return decodeURIComponent(hash);
+    } catch {
+        // Older URLs could contain a literal percent sign.
+        return hash;
+    }
+}
+
 async function on_load() {
     count_input();
     const locationHash = window.location.hash.substring(1);
@@ -411,7 +424,7 @@ async function on_load() {
     }
     let isNewConversation = locationHash === "" || ["new", "private"].includes(locationHash);
     if (!isNewConversation && !locationHash.startsWith("session=") && locationHash !== "menu") {
-        window.conversation_id = locationHash;
+        window.conversation_id = conversationIdFromHash(locationHash);
     }
     if (chatPrompt) {
         chatPrompt.value = document.getElementById("systemPrompt")?.value || "";
@@ -581,6 +594,7 @@ addonsLoaded.then(() => {
     load_startup_questions();
 });
 export default {
+    conversationIdFromHash,
     load_startup_questions,
     load_follow_up_questions,
     render_startup_questions,

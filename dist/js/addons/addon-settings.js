@@ -35,6 +35,10 @@ const register_settings_storage = async () => {
                 switch (element.type) {
                     case "checkbox":
                         appStorage.setItem(storageKey, element.checked);
+                        if (storageKey === "countTokens") {
+                            window.countTokensEnabled = element.checked;
+                            count_input();
+                        }
                         break;
                     case "select-one":
                         appStorage.setItem(storageKey, element.value);
@@ -225,7 +229,7 @@ function count_tokens(model, text, prompt_tokens = 0) {
 }
 
 function count_words(text) {
-    return text.trim().match(/[\w\u4E00-\u9FA5]+/gu)?.length || 0;
+    return text.match(/[\p{L}\p{N}_][\p{L}\p{M}\p{N}_]*(?:['’][\p{L}\p{M}\p{N}_]+)*/gu)?.length || 0;
 }
 
 function count_chars(text) {
@@ -311,8 +315,8 @@ let countFocus = userInput;
 const count_input = async () => {
     const countTokensEnabled = appStorage.getItem("countTokens") != "false" && count_words_and_tokens instanceof Function;
     if (countTokensEnabled && countFocus.value) {
-        if (window.matchMedia("(pointer:coarse)")) {
-            inputCount.innerText = `(${count_tokens(get_selected_model(), countFocus.value)} tokens)`;
+        if (window.matchMedia("(pointer:coarse)").matches) {
+            inputCount.innerText = `(${count_tokens(get_selected_model(), countFocus.value)} ${framework.translate("tokens", false)})`;
         } else {
             inputCount.innerText = count_words_and_tokens(countFocus.value, get_selected_model());
         }
@@ -321,16 +325,16 @@ const count_input = async () => {
     }
 };
 addonsLoaded.then(() => {
-        userInput.addEventListener("keyup", count_input);
-        chatPrompt.addEventListener("keyup", count_input);
-        chatPrompt.addEventListener("focus", function() {
-            countFocus = chatPrompt;
-            count_input();
-        });
-        chatPrompt.addEventListener("input", function() {
-            countFocus = userInput;
-            count_input();
-        });
+        window.countTokensEnabled = appStorage.getItem("countTokens") !== "false";
+        for (const field of [userInput, chatPrompt]) {
+            if (!field) continue;
+            const updateCount = () => {
+                countFocus = field;
+                count_input();
+            };
+            field.addEventListener("focus", updateCount);
+            field.addEventListener("input", updateCount);
+        }
         window.addEventListener("hashchange", async (event) => {
             if (window.iframe_container) window.iframe_container.classList.add("hidden");
             if (window.iframe) window.iframe.src = "";
@@ -358,12 +362,12 @@ addonsLoaded.then(() => {
                 return;
             }
             hide_sidebar(true);
-            if (locationHash && locationHash != "new") {
-                window.conversation_id = locationHash;
-                set_conversation(locationHash);
+            if (locationHash === "private" && window.privateChat) return;
+            if (!locationHash || locationHash === "new" || locationHash === "private") {
+                await new_conversation(locationHash === "private");
             } else {
-                window.conversation_id = generateUUID();
-                new_conversation();
+                // Back/Forward already moved the history pointer.
+                await set_conversation(conversationIdFromHash(locationHash), false);
             }
         });
 });
@@ -377,7 +381,8 @@ function open_settings() {
     } else {
         settings.classList.add("hidden");
         chat.classList.remove("hidden");
-        add_url_to_history(window.conversation_id ? `#${window.conversation_id}` : window.location.search);
+        const target = window.conversation_id ? `#${encodeURIComponent(window.conversation_id)}` : window.location.search;
+        add_url_to_history(window.privateChat ? "#private" : target);
     }
     logStorage?.classList.add("hidden");
 }

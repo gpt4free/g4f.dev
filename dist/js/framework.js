@@ -1429,19 +1429,20 @@ async function list_conversations() {
     const { store } = await withStore('readonly');
     return new Promise((resolve, reject) => {
         const conversations = [];
+        const recent = Date.now() - 24 * 60 * 60 * 1000;
         const request = store.openCursor();
 
         request.onsuccess = event => {
             const cursor = event.target.result;
             if (cursor) {
                 const conversation = cursor.value;
-                const hasUserContent = conversation.items && conversation.items.some(
-                    item => item.role == 'user' && item.content && !["Hi", "Hello", "hi", "hello", "hey", ""].includes(item.content)
-                );
-                if ((hasUserContent || conversation.added > Date.now() - 24 * 60 * 60 * 1000) && conversation.title) {
+                // A sidebar refresh or export must never delete stored history.
+                // A first attachment can arrive before a title, and a greeting
+                // or imported assistant reply can be the only message.
+                const hasMessages = Array.isArray(conversation.items) && conversation.items.length > 0;
+                const recentDraft = (conversation.title || conversation.new_title) && conversation.added > recent;
+                if (hasMessages || recentDraft) {
                     conversations.push(conversation);
-                } else {
-                    delete_conversation(conversation.id);
                 }
                 cursor.continue();
             } else {

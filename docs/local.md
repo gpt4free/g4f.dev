@@ -49,6 +49,8 @@ Upon first use, there will be a prompt asking you if you wish to download the mo
 You can also manually place supported models into `./g4f/local/models/`
   
 
+#### Supported Models
+
 **You can get a list of the current supported models by running:**
 ```python
 from g4f.local import LocalClient

@@ -177,8 +177,16 @@
 
   // Copy buttons on code blocks (site.js handles [data-copy] clicks).
   article.querySelectorAll("pre").forEach((pre) => {
-    const host = pre.closest(".highlight") || pre;
-    if (host.querySelector(".code-copy")) return;
+    // Tabbed examples already have a shared button. Keep generated buttons
+    // outside <pre> so the copy handler finds the code, never the label.
+    if (pre.closest("[data-copy-scope]")) return;
+    let host = pre.closest(".highlight");
+    if (!host) {
+      host = document.createElement("div");
+      host.className = "highlight";
+      pre.replaceWith(host);
+      host.append(pre);
+    }
     host.setAttribute("data-copy-scope", "");
     const button = document.createElement("button");
     button.type = "button";

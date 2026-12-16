@@ -140,7 +140,7 @@
 <li><a href="#introduction">Introduction</a></li>
 <li><a href="#key-features">Key Features</a></li>
 <li><a href="#getting-started">Getting Started</a></li>
-<li><a href="#initializing-the-client">Initializing the Client</a></li>
+<li><a href="#initializing-the-asyncclient">Initializing the Client</a></li>
 <li><a href="#creating-chat-completions">Creating Chat Completions</a></li>
 <li><a href="#configuration">Configuration</a></li>
 <li><a href="#explanation-of-parameters">Explanation of Parameters</a></li>
@@ -171,7 +171,7 @@
 <li><strong>Image Generation and Vision Models</strong>: Support for image-related tasks.</li>
 </ul>
 <h2>Getting Started</h2>
-<h3>Initializing the AsyncClient</h3>
+<h3 id="initializing-the-asyncclient">Initializing the AsyncClient</h3>
 <p><strong>To use the G4F <code class="notranslate">AsyncClient</code>, create a new instance:</strong></p>
 <div class="highlight highlight-source-python"><pre class="notranslate"><span class="pl-k">from</span> <span class="pl-s1">g4f</span>.<span class="pl-s1">client</span> <span class="pl-k">import</span> <span class="pl-v">AsyncClient</span>
 <span class="pl-k">from</span> <span class="pl-s1">g4f</span>.<span class="pl-v">Provider</span> <span class="pl-k">import</span> <span class="pl-v">OpenaiChat</span>, <span class="pl-v">Gemini</span>
@@ -267,7 +267,7 @@ Specifies the AI model to be used for the task. Examples include <code class="no
 <span class="pl-s1">asyncio</span>.<span class="pl-c1">run</span>(<span class="pl-en">main</span>())</pre></div>
 </details>
 <details>
-<summary>Streaming Completions</summary>
+<summary id="streaming-completions">Streaming Completions</summary>
 <p><strong>Process responses incrementally as they are generated:</strong></p>
 <div class="highlight highlight-source-python"><pre class="notranslate"><span class="pl-k">import</span> <span class="pl-s1">asyncio</span>
 <span class="pl-k">from</span> <span class="pl-s1">g4f</span>.<span class="pl-s1">client</span> <span class="pl-k">import</span> <span class="pl-v">AsyncClient</span>
@@ -293,7 +293,7 @@ Specifies the AI model to be used for the task. Examples include <code class="no
 <span class="pl-s1">asyncio</span>.<span class="pl-c1">run</span>(<span class="pl-en">main</span>())</pre></div>
 </details>
 <details>
-<summary>Using a Vision Model</summary>
+<summary id="using-a-vision-model">Using a Vision Model</summary>
 <p><strong>Analyze an image and generate a description:</strong></p>
 <div class="highlight highlight-source-python"><pre class="notranslate"><span class="pl-k">import</span> <span class="pl-s1">g4f</span>
 <span class="pl-k">import</span> <span class="pl-s1">requests</span>
@@ -325,7 +325,7 @@ Specifies the AI model to be used for the task. Examples include <code class="no
 <span class="pl-s1">asyncio</span>.<span class="pl-c1">run</span>(<span class="pl-en">main</span>())</pre></div>
 </details>
 <details>
-<summary>Transcribing Audio with Chat Completions</summary>
+<summary id="transcribing-audio-with-chat-completions">Transcribing Audio with Chat Completions</summary>
 <p>Some providers in G4F support audio inputs in chat completions, allowing you to transcribe audio files by instructing the model accordingly. This example demonstrates how to use the <code class="notranslate">AsyncClient</code> to transcribe an audio file asynchronously:</p>
 <div class="highlight highlight-source-python"><pre class="notranslate"><span class="pl-k">import</span> <span class="pl-s1">asyncio</span>
 <span class="pl-k">from</span> <span class="pl-s1">g4f</span>.<span class="pl-s1">client</span> <span class="pl-k">import</span> <span class="pl-v">AsyncClient</span>
