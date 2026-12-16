@@ -1422,7 +1422,7 @@ async function safe(request, env, ctx) {
           server = await getServerByLabel(env, label, user);
         }
         if (!server) {
-          return await proxyToPassG4f(request, env, pathname, url.search, user, cacheKey, ctx);
+          return await proxyToPassG4f(request, env, pathname, url.search, user, cacheKey, ctx, rateCheck);
         }
         return handleModels(request, env, ctx, server.id, user, server, cacheKey, userProvidedKey);
       }
@@ -1543,11 +1543,11 @@ async function safe(request, env, ctx) {
         const subPath = "/" + parts.slice(3).join("/");
         const server = await getServerByLabel(env, label, user);
         if (!server) {
-          return await proxyToPassG4f(request, env, pathname, url.search, user, cacheKey, ctx);
+          return await proxyToPassG4f(request, env, pathname, url.search, user, cacheKey, ctx, rateCheck);
         }
         return handleProxyToServer(request, env, ctx, server, subPath, cacheKey, user, pathname, userProvidedKey, rateCheck, null, serverLabel == "log");
       }
-      return await proxyToPassG4f(request, env, pathname, url.search, user, cacheKey, ctx);
+      return await proxyToPassG4f(request, env, pathname, url.search, user, cacheKey, ctx, rateCheck);
     } catch (error) {
       console.error("Custom worker error:", error);
       ctx.waitUntil(persistErrorToKv(env, error, {
@@ -2739,6 +2739,11 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
   // upstream 404 is returned to the caller.
   if (isG4FPass(targetUrl) && !targetUrl.includes("/logs")) {
     proxyHeaders["g4f-api-key"] = env.PASS_API_KEY;
+  }
+  if (isPassServerUrl(targetUrl)) {
+    if (isPassHop(request)) return passLoopResponse(request);
+    proxyHeaders[PASS_HOP_HEADER] = "1";
+    Object.assign(proxyHeaders, await passCreditHeaders(request, env, user, rateCheck));
   }
   const clientIP = getClientIP(request);
   try {
@@ -4926,7 +4931,7 @@ async function handleV1ChatCompletions(request, env, ctx, pathname, user, cacheK
     // the pass proxy's loop guard and concurrency queue. Models without a
     // colon keep the model_not_found response below.
     if (model && model.includes(":")) {
-      return await proxyToPassG4f(request, env, pathname, new URL(request.url).search, user, cacheKey, ctx);
+      return await proxyToPassG4f(request, env, pathname, new URL(request.url).search, user, cacheKey, ctx, rateCheck);
     }
     const notFoundResponse = jsonResponse({ error: { message: `No server found that supports model '${model}'`, type: "model_not_found" } }, 404);
     ctx.waitUntil(setCachedModelError(request, ctx, pathname, model, notFoundResponse, null, user?.id));
@@ -4965,7 +4970,7 @@ async function handleV1ImagesGenerations(request, env, ctx, pathname, search, us
   if (requestBody.model) requestBody.model = model;
   const prefixMatch = /^(srv_[^:]+):(.+)$/.exec(model);
   if (!prefixMatch) {
-    return await proxyToPassG4f(request, env, pathname, search, user, cacheKey, ctx);
+    return await proxyToPassG4f(request, env, pathname, search, user, cacheKey, ctx, rateCheck);
   }
   const serverId = prefixMatch[1];
   const modelName = prefixMatch[2];
@@ -5331,6 +5336,65 @@ async function setCachedModelError(request, ctx, pathname, model, response, serv
     }
   } catch (e) { }
 }
+// Set on every request this Worker sends to pass.g4f.space. The pass server
+// copies it onto its own requests to g4f.space (a provider's backup_url such
+// as g4f.space/api/groq), so when such a request would be proxied back to
+// pass.g4f.space the Worker answers 508 instead of looping until a timeout.
+var PASS_HOP_HEADER = "x-g4f-pass-hop";
+// Only the pass server itself: other *.g4f.space hosts are provider modules
+// of this Worker, which a request from the pass server may legitimately reach.
+function isPassServerUrl(url) {
+  try { return new URL(url).hostname.toLowerCase() === "pass.g4f.space"; } catch (e) { return false; }
+}
+function isPassHop(request) {
+  return Boolean(request.headers.get(PASS_HOP_HEADER));
+}
+function passLoopResponse(request) {
+  return jsonResponse({
+    error: {
+      message: "Routing loop: this request came from pass.g4f.space and would be proxied back to it. The provider needs its own API key on the server.",
+      type: "routing_loop"
+    }
+  }, 508, getCorsHeaders(request));
+}
+// Credits of the caller, for the pass server's request log (/logs):
+// - anonymous: cake credit in cents; x-credits is the balance before this
+//   request, x-credits-used what the request is charged (prompt estimate).
+// - signed-in: tier tokens; x-credits is what is left in the window,
+//   x-credits-used what the window has used so far.
+// Returns {} when nothing is known (e.g. a GET without a rate check).
+async function passCreditHeaders(request, env, user, rateCheck) {
+  const fmt = (value) => String(Math.round(Number(value) * 1e4) / 1e4);
+  if (rateCheck && rateCheck.cakeCreditCents !== undefined) {
+    return {
+      "x-credits": fmt(rateCheck.cakeCreditCents),
+      "x-credits-used": fmt(rateCheck.centsToCharge || 0),
+      "x-credits-unit": "cents"
+    };
+  }
+  if (user && rateCheck && Number.isFinite(rateCheck.maxTokens)) {
+    // checkUserRateLimits sets limitTokens only once the window has usage;
+    // before that the limit is the tier's daily one.
+    const limit = rateCheck.limitTokens
+      || (USER_TIER_LIMITS[user.tier] || USER_TIER_LIMITS.new).tokens.perDay;
+    return {
+      "x-credits": fmt(rateCheck.maxTokens),
+      "x-credits-used": fmt(Math.max(0, limit - rateCheck.maxTokens)),
+      "x-credits-unit": "tokens"
+    };
+  }
+  if (!user && request.method === "POST") {
+    // Ungated anonymous request: report the balance, nothing charged.
+    try {
+      return {
+        "x-credits": fmt(await getCakeCreditCents(env, getClientIP(request))),
+        "x-credits-used": "0",
+        "x-credits-unit": "cents"
+      };
+    } catch (e) { /* no CAKE_KV: leave the headers out */ }
+  }
+  return {};
+}
 // Headers that must not be copied from the incoming request onto the
 // pass.g4f.space subrequest:
 // - host/connection/keep-alive/transfer-encoding/... are hop-by-hop headers.
@@ -5348,14 +5412,15 @@ var PASS_PROXY_DROP_REQUEST_HEADERS = new Set([
   "transfer-encoding", "upgrade", "content-length", "accept-encoding",
   "x-real-ip", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto",
   "x-user", "x-user-id", "x-user-tier", "x-user-provider",
-  "g4f-api-key", "x-workspace-secret", "x-secret"
+  "g4f-api-key", "x-workspace-secret", "x-secret",
+  "x-credits", "x-credits-used", "x-credits-unit", PASS_HOP_HEADER
 ]);
 // Content headers are recalculated when the Worker re-streams the body.
 var PASS_PROXY_DROP_RESPONSE_HEADERS = new Set([
   "content-encoding", "content-length", "transfer-encoding",
   "connection", "keep-alive", "proxy-connection"
 ]);
-function buildPassProxyHeaders(request, user, pathname, env) {
+async function buildPassProxyHeaders(request, user, pathname, env, rateCheck = null) {
   const headers = new Headers();
   for (const [name, value] of request.headers) {
     const key = name.toLowerCase();
@@ -5378,6 +5443,10 @@ function buildPassProxyHeaders(request, user, pathname, env) {
       ? env.PASS_API_KEY.trim()
       : "";
     if (passApiKey) headers.set("g4f-api-key", passApiKey);
+  }
+  headers.set(PASS_HOP_HEADER, "1");
+  for (const [name, value] of Object.entries(await passCreditHeaders(request, env, user, rateCheck))) {
+    headers.set(name, value);
   }
   return headers;
 }
@@ -5587,7 +5656,8 @@ function handleBackendWebSocket(request, env, ctx, dispatch = (req) => custom_wo
   server.addEventListener("error", onClose);
   return new Response(null, { status: 101, webSocket: client });
 }
-async function proxyToPassG4f(request, env, pathname, search, user, cacheKey, ctx) {
+async function proxyToPassG4f(request, env, pathname, search, user, cacheKey, ctx, rateCheck = null) {
+  if (isPassHop(request)) return passLoopResponse(request);
   // block anonymous requests originating from certain cloud providers
   // (Cloudflare sets `request.cf.asOrganization` for the source ASN/org).
   const org = request.cf?.asOrganization || request.cf?.country || null;
@@ -5600,7 +5670,7 @@ async function proxyToPassG4f(request, env, pathname, search, user, cacheKey, ct
       }
     }, 403);
   }
-  const headers = buildPassProxyHeaders(request, user, pathname, env);
+  const headers = await buildPassProxyHeaders(request, user, pathname, env, rateCheck);
   const targetUrl = `https://pass.g4f.space${pathname}${search || ""}`;
   // If this Worker itself is mounted on pass.g4f.space (for example a split
   // deployment whose core server is also pass.g4f.space), proxying here would
