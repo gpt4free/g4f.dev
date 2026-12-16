@@ -687,7 +687,7 @@ try {
     const lastConnect = parseInt(localStorage.getItem('lastConnectToBackend') || '0', 10);
     const oneHour = 60 * 60 * 1000;
     if (!framework.backendUrl || (Date.now() - lastConnect) > oneHour) {
-        framework.connectToBackend().catch(e => add_error(`connectToBackend failed: ${e}`, e));
+        framework.connectToBackend().catch(e => console.warn(`Backend connection probe failed: ${e.message || e}`));
         localStorage.setItem('lastConnectToBackend', Date.now().toString());
     }
 } catch (e) {
@@ -799,7 +799,7 @@ framework.translateAll = async () => {
         const entry = await framework.loadGlobalTranslations(targetLanguage);
         community = entry.translations;
     } catch (e) {
-        add_error(`Community translation store unavailable: ${e}`, e);
+        console.warn(`Community translation store unavailable, using bundled translations: ${e.message || e}`);
         const base = targetLanguage.split(/[-_]/)[0].toLowerCase();
         community = framework.globalTranslations?.[base]?.translations;
     }
