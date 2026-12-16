@@ -1,5 +1,6 @@
-# Loads /chat/ in the Lightpanda headless browser and fails on JS errors
-# (uncaught exceptions, console.error, missing same-origin assets).
+# Loads /chat/ and /chat/rust.html in the Lightpanda headless browser
+# and fails on JS errors (uncaught exceptions, console.error, missing
+# same-origin assets).
 # The checked-out code is served locally — this tests the PR, not the
 # live site. No allowlist: every console.error fails; expected
 # no-backend failures are handled in the page code below error level.
@@ -73,6 +74,7 @@ jobs:
             sleep 0.5
           done
           curl -sf -o /dev/null http://127.0.0.1:8931/chat/
+          curl -sf -o /dev/null http://127.0.0.1:8931/chat/rust.html
 
       - name: Check /chat/ for JS errors
         env:
@@ -81,10 +83,25 @@ jobs:
           CHECK_URL: ${{ inputs.url }}
         run: node scripts/check-chat-js-errors.mjs "${CHECK_URL:-http://127.0.0.1:8931/chat/}"
 
+      # rust.html is the second chat surface; it shares dist/js but has
+      # its own markup/scripts, so /chat/ passing says nothing about it.
+      # Runs even if the /chat/ check failed, so one CI run reports both.
+      # Skipped for a manually dispatched custom URL: that input names
+      # the single page to check, not the locally served site.
+      - name: Check /chat/rust.html for JS errors
+        if: ${{ !cancelled() && inputs.url == '' }}
+        env:
+          LIGHTPANDA_BIN: ./lightpanda
+          LIGHTPANDA_DISABLE_TELEMETRY: "true"
+          DOM_DUMP: chat-rust-dom-dump.html
+        run: node scripts/check-chat-js-errors.mjs "http://127.0.0.1:8931/chat/rust.html"
+
       - name: Upload DOM dump on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: chat-dom-dump
-          path: chat-dom-dump.html
+          path: |
+            chat-dom-dump.html
+            chat-rust-dom-dump.html
           if-no-files-found: ignore

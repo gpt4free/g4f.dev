@@ -102,6 +102,7 @@ async function handlePost(request, env) {
   });
   const newResponse = new Response(response.body, response);
   newResponse.headers.set("Access-Control-Allow-Origin", "*");
+  newResponse.headers.delete("Access-Control-Allow-Credentials");
   return newResponse;
 }
 

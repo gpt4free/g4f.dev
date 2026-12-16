@@ -350,6 +350,7 @@ function handleOptions() {
 function addCorsHeaders(response) {
   const newHeaders = new Headers(response.headers);
   newHeaders.set("Access-Control-Allow-Origin", "*");
+  newHeaders.delete("Access-Control-Allow-Credentials");
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,

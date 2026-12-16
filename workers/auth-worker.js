@@ -280,8 +280,11 @@ function isAllowedCorsOrigin(origin) {
     try {
         const parsed = new URL(origin);
         const host = parsed.hostname.toLowerCase();
+        // g4f.local is the Android app's own origin; *.g4f.local are the
+        // sandbox apps. The bare host does not match the suffix check.
         const isLocal = host === "localhost" || host === "127.0.0.1"
-            || host === "0.0.0.0" || host === "::1" || host.endsWith(".g4f.local");
+            || host === "0.0.0.0" || host === "::1"
+            || host === "g4f.local" || host.endsWith(".g4f.local");
         // Plain HTTP is only acceptable on loopback/sandbox hosts.
         if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLocal)) {
             return false;

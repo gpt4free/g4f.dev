@@ -486,6 +486,7 @@ function withCors(response) {
   for (const [k, v] of Object.entries(CORS_HEADERS)) {
     r.headers.set(k, v);
   }
+  r.headers.delete("Access-Control-Allow-Credentials");
   return r;
 }
 

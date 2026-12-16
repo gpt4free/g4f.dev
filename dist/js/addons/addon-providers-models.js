@@ -612,12 +612,26 @@ async function get_quota(provider) {
     }
     const url = `${framework.backendUrl}/backend-api/v2/health/${provider}`;
     const api_key = get_api_key_by_provider(provider, true);
-    const response = await fetch(url, { method: 'GET', headers: api_key ? {"x-api-key": api_key} : {} });
+    let response;
+    try {
+        response = await fetch(url, { method: 'GET', headers: api_key ? {"x-api-key": api_key} : {} });
+    } catch (e) {
+        // Backend absent/unreachable: quota is optional UI, just warn.
+        console.warn(`Quota check failed for provider ${provider}:`, e);
+        return;
+    }
+    // Without a backend the health endpoint answers with an HTML error
+    // page; parsing that as JSON throws a misleading SyntaxError.
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("json")) {
+        console.warn(`Quota check unavailable for provider ${provider} (HTTP ${response.status})`);
+        return;
+    }
     let data;
     try {
         data = await response.json();
     } catch (e) {
-        add_error(e, true);
+        console.warn(`Quota check parse failed for provider ${provider}:`, e);
         return;
     }
     if (response.status == 401 || (data && data.error && data.error.code == 401)) {
@@ -633,7 +647,11 @@ async function get_quota(provider) {
             input.placeholder = framework.translate("Invalid API key");
         }
     }
-    return response.ok ? data.quota : undefined;
+    if (!response.ok) {
+        console.warn(`Quota check unavailable for provider ${provider} (HTTP ${response.status})`);
+        return undefined;
+    }
+    return data?.quota;
 }
 async function refreshModels(provider) {
     // PA providers expose models via the pa providers list, not the models API
@@ -685,7 +703,6 @@ async function refreshModels(provider) {
         }
     ).catch((e) => {
         console.warn("Models API failed for provider:", provider, e);
-        add_error(e, true);
     });
 }
 async function loadClientModels() {
@@ -746,7 +763,7 @@ async function loadClientModels() {
         },
         renderModels
     ).catch((err) => {
-        console.error('Model load failed:', err);
+        console.warn('Model load failed:', err);
         // Keep cached options if available, otherwise clear the dropdown.
         if (modelSelect.querySelector('option[value=""]')) {
             modelSelect.innerHTML = "";

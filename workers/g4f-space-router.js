@@ -199,6 +199,77 @@ function challengeEnv(env) {
 }
 
 const LOOP_HEADER = "x-g4f-worker-hop";
+const LOOP_SIGNATURE_HEADER = "x-g4f-worker-hop-sig";
+
+// The hop counter decides whether a request may skip the API worker (the
+// loop-breaker below), so it must never be client-controlled: a bare
+// `x-g4f-worker-hop: 3` from the internet used to bypass the API worker's
+// auth/credit gate entirely. Internal passes therefore carry an
+// HMAC-SHA256 signature over the counter, keyed by a deployment secret
+// (ROUTER_HOP_SECRET if set, otherwise an existing secret that is never
+// shared with outside parties — deliberately not PASS_API_KEY, which is
+// sent to pass servers). Unsigned or badly signed counters are ignored
+// and stripped. Without any secret configured the loop-breaker simply
+// never triggers and every request takes the normal gated path.
+function workerHopSecret(env) {
+  return env?.ROUTER_HOP_SECRET || env?.CHALLENGE_JWT_SECRET || env?.ADMIN_API_KEY || null;
+}
+
+async function workerHopSignature(env, hop) {
+  const secret = workerHopSecret(env);
+  if (!secret) return null;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(String(secret)),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(`g4f-worker-hop:v1:${hop}`)
+  );
+  return [...new Uint8Array(signature)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+// Headers for an internal pass at the given hop count. Exported for tests
+// that simulate a request which already passed through the API worker.
+export async function workerHopHeaders(env, hop) {
+  const signature = await workerHopSignature(env, hop);
+  return signature
+    ? { [LOOP_HEADER]: String(hop), [LOOP_SIGNATURE_HEADER]: signature }
+    : {};
+}
+
+function timingSafeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+// The verified internal hop count, or 0 for external/unsigned requests.
+async function verifiedWorkerHop(request, env) {
+  const raw = request.headers.get(LOOP_HEADER);
+  if (!raw || !/^\d+$/.test(raw.trim())) return 0;
+  const hop = Number.parseInt(raw, 10);
+  const expected = await workerHopSignature(env, hop);
+  if (!expected) return 0;
+  return timingSafeEqual(request.headers.get(LOOP_SIGNATURE_HEADER) || "", expected) ? hop : 0;
+}
+
+function stripWorkerHopHeaders(request) {
+  if (!request.headers.has(LOOP_HEADER) && !request.headers.has(LOOP_SIGNATURE_HEADER)) {
+    return request;
+  }
+  const headers = new Headers(request.headers);
+  headers.delete(LOOP_HEADER);
+  headers.delete(LOOP_SIGNATURE_HEADER);
+  return new Request(request, { headers });
+}
 
 // Allow up to two internal passes, then reject. A provider normally needs at
 // most one pass through the router; repeated passes mean the API worker is
@@ -241,7 +312,9 @@ function directProviderRequest(request, provider) {
   }
   url.pathname = path;
   url.hostname = `${provider.name}.g4f.space`;
-  return new Request(url, request);
+  // Terminal dispatch: never hand the signed hop to a provider module,
+  // which might forward it to an upstream that could replay it.
+  return stripWorkerHopHeaders(new Request(url, request));
 }
 
 // Give the API worker direct access to the provider modules. Spreading keeps
@@ -252,7 +325,7 @@ function apiEnv(env) {
 
 // Map a provider subdomain request onto the shared-host /api/<provider> route
 // so the API worker's normal provider handling (and limits) applies.
-function rewriteSubdomain(request, provider) {
+async function rewriteSubdomain(request, provider, hop, env) {
   const url = new URL(request.url);
   const path = url.pathname;
   if (path !== provider.prefix && !path.startsWith(provider.prefix + "/")) {
@@ -261,10 +334,15 @@ function rewriteSubdomain(request, provider) {
   // Run the request through the API worker's main-host path, not its
   // <provider>.g4f.space subdomain branch, so auth and rate limits apply.
   url.hostname = "g4f.space";
-  const hop = Number.parseInt(request.headers.get(LOOP_HEADER) || "0", 10);
   const rewritten = new Request(url, request);
   const headers = new Headers(rewritten.headers);
-  headers.set(LOOP_HEADER, String(hop + 1));
+  headers.delete(LOOP_HEADER);
+  headers.delete(LOOP_SIGNATURE_HEADER);
+  // Only the router mints hop counters, signed so a later pass through
+  // this router can tell them apart from client-supplied headers.
+  for (const [name, value] of Object.entries(await workerHopHeaders(env, hop + 1))) {
+    headers.set(name, value);
+  }
   return new Request(rewritten, { headers });
 }
 
@@ -357,7 +435,13 @@ export default {
       }
       return withVersion(request, redirectResponse(request, `https://g4f.dev${pathname}${url.search}`), version);
     }
-    const hop = Number.parseInt(request.headers.get(LOOP_HEADER) || "0", 10);
+    // Only a router-signed counter counts as an internal pass. A
+    // client-supplied hop header is stripped so downstream workers (and
+    // the API worker's forwarding) never see an unverified value.
+    const hop = await verifiedWorkerHop(request, env);
+    if (hop === 0) {
+      request = stripWorkerHopHeaders(request);
+    }
     if (hop >= 3) {
       const provider = providerForUrl(url);
       const worker = provider && (PROVIDER_WORKERS[provider.name] || (provider.name === "community" ? pollinationsWorker : null));
@@ -377,7 +461,7 @@ export default {
     }
     const provider = PROVIDERS.find((entry) => entry.hosts.has(host));
     if (provider && !MAIN_HOSTS.has(host)) {
-      return withVersion(request, await apiWorker.fetch(rewriteSubdomain(request, provider), apiEnv(env), ctx), version);
+      return withVersion(request, await apiWorker.fetch(await rewriteSubdomain(request, provider, hop, env), apiEnv(env), ctx), version);
     }
     return withVersion(request, await apiWorker.fetch(request, apiEnv(env), ctx), version);
   },

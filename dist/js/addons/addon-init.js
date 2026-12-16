@@ -1309,7 +1309,7 @@ async function initClient() {
         // Handle custom providers with custom:server_id format
         window.client = await window.createClient(provider, options);
     } catch (error) {
-        console.error('Failed to create client:', error);
+        console.warn('Failed to create client:', error);
         return;
     }
     await loadClientModels();

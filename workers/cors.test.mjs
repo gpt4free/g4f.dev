@@ -13,6 +13,9 @@ import oiVscodeWorker from "./oi-vscode-worker.js";
 import promptWorker from "./prompt-worker.js";
 import puterWorker from "./puter-worker.js";
 import qwenWorker from "./qwen-worker.js";
+import geminiWorker from "./gemini.js";
+import openrouterWorker from "./openrouter.js";
+import cfAiWorker from "./cf-ai-worker.js";
 
 globalThis.caches = {
   default: {
@@ -217,3 +220,50 @@ for (const [name, handler, url] of providerWorkers) {
   }
 }
 console.log("PASS: provider workers echo allowlisted origins, wildcard without credentials otherwise");
+
+// 9. Wildcard-CORS wrappers that copy upstream headers must drop an upstream
+// Access-Control-Allow-Credentials: "*" + credentials is rejected by
+// browsers. Representative workers (gemini/openrouter withCors, cf-ai inline
+// wrap); ollama/onyx/pollinations/swarm share the same one-line delete in
+// their addCorsHeaders/withCors boundary wrapper.
+{
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => Response.json(
+    { choices: [{ message: { role: "assistant", content: "ok" } }] },
+    {
+      headers: {
+        "Access-Control-Allow-Origin": "https://upstream.example",
+        "Access-Control-Allow-Credentials": "true"
+      }
+    }
+  );
+  try {
+    const cases = [
+      ["gemini", geminiWorker, "https://gemini.g4f.space/v1/chat/completions", {}],
+      ["openrouter", openrouterWorker, "https://openrouter.g4f.space/v1/chat/completions", {}],
+      ["cf-ai", cfAiWorker, "https://cf-ai.g4f.space/run/@cf/meta/llama-3.1-8b-instruct",
+        { CLOUDFLARE_ACCOUNT_ID: "test-account" }]
+    ];
+    for (const [name, handler, url, env] of cases) {
+      const res = await call(handler, url, {
+        method: "POST",
+        headers: {
+          Origin: "https://evil.example",
+          Authorization: "Bearer test-key",
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model: "some/model:free",
+          messages: [{ role: "user", content: "hi" }]
+        })
+      }, env);
+      assert.equal(res.status, 200, `${name} proxied response`);
+      assert.equal(res.headers.get("Access-Control-Allow-Origin"), "*", name);
+      assert.equal(res.headers.get("Access-Control-Allow-Credentials"), null,
+        `${name} must not pair * with upstream Allow-Credentials`);
+    }
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+}
+console.log("PASS: wildcard wrappers drop upstream Allow-Credentials");

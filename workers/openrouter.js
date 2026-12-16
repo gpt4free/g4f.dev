@@ -25,6 +25,7 @@ function jsonError(message, status = 502, type = "api_error") {
 function withCors(response) {
   const wrapped = new Response(response.body, response);
   wrapped.headers.set("Access-Control-Allow-Origin", "*");
+  wrapped.headers.delete("Access-Control-Allow-Credentials");
   return wrapped;
 }
 
