@@ -16,7 +16,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { normalizeText } from "./build-locales.mjs";
 
-const ROOT = join(import.meta.dirname, "..");
+// G4F_SNIPPETS_ROOT overrides the tree to check (used by the negative
+// test in check-snippets.test.mjs with a fixture tree).
+const ROOT = process.env.G4F_SNIPPETS_ROOT || join(import.meta.dirname, "..");
 const SNIPPETS_DIR = join(ROOT, "dist/js/snippets");
 const TRANSLATIONS_DIR = join(ROOT, "dist/js/translations");
 
@@ -26,9 +28,9 @@ const TRANSLATIONS_DIR = join(ROOT, "dist/js/translations");
 const ALLOWLIST = new Set([
     "GPT4Free", "Discord", "Ctrl", "Enter", "code", "&copy;", "&middot;",
     "&rsaquo;", "github", "gpt4free/g4f.dev", "discord.gg/qXA4Wf4Fsm",
-    // Redirect stubs (api_key.html, manifest.html) and the 404 page, which
-    // the locale build skips, are not localized.
-    "Redirecting to", "members area", "manifesto",
+    // Redirect stubs (api_key.html, manifest.html, rust.html) and the 404
+    // page, which the locale build skips, are not localized.
+    "Redirecting to", "members area", "manifesto", "chat",
     "Page not found · GPT4Free", "This page does not exist.",
     "The link may be outdated, or the page moved during a redesign.",
     "Go home", "loading web-llm from esm.run …",

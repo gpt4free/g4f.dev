@@ -301,6 +301,7 @@ const SNIPPET_PAGES = [
     "community",
     "playground",
     "providers",
+    "models",
     "stats",
     "language-selection",
     "adventure",
