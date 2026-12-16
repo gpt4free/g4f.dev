@@ -1,15 +1,30 @@
-# Runs the full test suite and the internal-link check on pull requests.
+# Runs the full test suite and the internal-link check on pull requests
+# and on every push to main (so a direct push or a merge is verified too,
+# not just the PR that led to it).
 # Until now `npm test` and `check:links` ran in no workflow at all: the
 # deploy workflow (static.yml) only syntax-checks JS and runs a handful of
 # smoke tests, so worker/script regressions could merge unnoticed.
+# The PR path filter covers everything the tests or the link check read:
+# chat/ and root HTML (tests read chat/index.html, chat/sr.html and
+# language-selection.html; check:links scans every HTML file), api/ and
+# etc/testing/ (imported/executed by the test suite), plus workers/,
+# scripts/ and dist/.
 name: Tests
 
 on:
+  push:
+    branches:
+      - main
   pull_request:
     paths:
       - "workers/**"
       - "scripts/**"
       - "dist/**"
+      - "chat/**"
+      - "api/**"
+      - "etc/**"
+      - "*.html"
+      - "**/*.html"
       - "package.json"
       - ".github/workflows/tests.yml"
   workflow_dispatch:
