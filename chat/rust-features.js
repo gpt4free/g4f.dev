@@ -258,6 +258,10 @@
   Object.defineProperty(window.framework, "backendUrl", { get: backendUrl, configurable: true });
   window.framework.backendSocket = backendSocket;
   window.framework.backendFetch = backendFetch;
+  if (typeof window.framework.getRoutedUrl !== "function") {
+    window.framework.getRoutedUrl = (url) =>
+      (R() && R().settings.log_routing) ? backendUrl() + "/api/" + url : url;
+  }
 
   // ------------------------------------------------------------ log capture
   const logLines = [];
@@ -314,7 +318,12 @@
     if (!el) return;
     try {
       const st = window.G4FCakeBaker && window.G4FCakeBaker.status && window.G4FCakeBaker.status();
-      if (st) el.textContent = "🎂 " + (st.credits != null ? st.credits + "¢" : st.accepted + " baked");
+      if (st) {
+        const credits = st.session && st.session.credits != null ? st.session.credits
+          : st.total && st.total.credits != null ? st.total.credits : st.credits;
+        const accepted = st.session && st.session.accepted != null ? st.session.accepted : st.accepted;
+        el.textContent = "🎂 " + (credits != null ? credits + "¢" : (accepted || 0) + " baked");
+      }
     } catch (_) {}
   }
   function initTier() {
@@ -1003,6 +1012,9 @@
     if (!box) return;
     let providers = [];
     try { providers = await R().backend.providers(R().settings); } catch (_) {}
+    if (!Array.isArray(providers) || !providers.length) {
+      try { providers = await R().fallbackProviders(); } catch (_) { providers = []; }
+    }
     const disabled = new Set(R().settings.disabled_providers || []);
     box.innerHTML = "";
     const auto = document.createElement("button");

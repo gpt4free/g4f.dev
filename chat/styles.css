@@ -434,3 +434,24 @@ body.no-animations *, body.no-animations *::before, body.no-animations *::after 
 .msg.user .user-meta { justify-content: flex-end; }
 .meta .count { font-size: 11.5px; }
 social-links { display: block; margin-top: 18px; }
+
+/* ---- rust.html breakage fixes (mobile composer / cake pill) ---- */
+/* The parity port added four toolbar buttons next to attach+mic; with
+   fixed 38px buttons + send the textarea was squeezed to a 1-char column
+   on phone widths. Give the textarea its own full-width row there. */
+#input { min-width: 0; }
+.messages { min-height: 0; }
+@media (max-width: 640px) {
+  .composer-inner { flex-wrap: wrap; gap: 4px; padding: 8px 10px; border-radius: 22px; }
+  .composer-inner #input { order: -1; flex: 1 1 100%; padding: 6px 4px; }
+  .composer-inner .send { margin-left: auto; }
+  .icon-btn.attach { width: 36px; height: 36px; }
+}
+/* Cake credits pill (injected by cake-baker.js, position:fixed): its
+   mobile top:60px assumed the index header and covered the rust topbar /
+   system-prompt bar, and its huge z-index covered the drawer. Sit it
+   below the topbar+system-prompt bar and under drawer/sheets. */
+body #g4f-cake-panel { z-index: 24; }
+@media (max-width: 900px) {
+  body #g4f-cake-panel { top: 124px; top: calc(124px + var(--safe-top)); bottom: auto; right: 10px; }
+}

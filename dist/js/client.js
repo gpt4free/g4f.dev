@@ -181,7 +181,7 @@ class Client {
     }
 
     _route(url) {
-        return window.framework?.getRoutedUrl(url) ?? url;
+        return window.framework?.getRoutedUrl?.(url) ?? url;
     }
 
     /**

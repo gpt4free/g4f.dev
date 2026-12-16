@@ -129,6 +129,10 @@
                 const { Kilo } = await loadClientModule();
                 const network = [];
                 if (isLocalhost()) network.push(Kilo);
+                // Non-localhost without a local model: no network provider
+                // is configured, so there is no client — report that
+                // instead of crashing on network[0].name.
+                if (!network.length) return null;
                 const ClientClass = network[Math.floor(Math.random() * network.length)];
                 console.info(`[G4FChallenge] no local model — using network provider: ${ClientClass.name}`);
                 return new ClientClass({ logCallback: logAiEvent });
