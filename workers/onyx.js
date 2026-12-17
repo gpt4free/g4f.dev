@@ -1,3 +1,8 @@
+import { createSharedKeyRateLimiter, hasServerKeyMarker, rateLimitExceededResponse } from "./request-guards.js";
+
+// Shared env key: cap spend per IP (own-key requests are not counted).
+const sharedKeyRateLimiter = createSharedKeyRateLimiter();
+
 /**
  * Extract fastapiusersauth from Authorization header or env
  */
@@ -9,6 +14,11 @@ function getFastapiUsersAuth(request, env) {
     if (fastapiToken) return fastapiToken.replace(/^fastapiusersauth[=:_-]?/, "");
   }
   return env.ONYX_SESSION_COOKIE;
+}
+
+function usesSharedOnyxAuth(request, env) {
+  return hasServerKeyMarker(request) ||
+    (!request.headers.has("Authorization") && Boolean(env.ONYX_SESSION_COOKIE));
 }
 
 /**
@@ -377,9 +387,15 @@ export default {
       if (path.endsWith("/models") && request.method === "GET") {
         response = await handleListModels(request, env);
       } else if (path.endsWith("/create-session") && request.method === "POST") {
-        response = await handleCreateSession(request, env);
+        const rate = sharedKeyRateLimiter.check(request, env, usesSharedOnyxAuth(request, env));
+        response = rate && !rate.allowed
+          ? rateLimitExceededResponse(rate)
+          : await handleCreateSession(request, env);
       } else if (path.endsWith("/chat/completions") && request.method === "POST") {
-        response = await handleChatCompletion(request, env, ctx);
+        const rate = sharedKeyRateLimiter.check(request, env, usesSharedOnyxAuth(request, env));
+        response = rate && !rate.allowed
+          ? rateLimitExceededResponse(rate)
+          : await handleChatCompletion(request, env, ctx);
       } else if (path === "/" || path === "/health") {
         response = new Response(JSON.stringify({
           status: "ok",

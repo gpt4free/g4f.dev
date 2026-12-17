@@ -123,20 +123,20 @@
     <!-- Drawer with conversations -->
     <aside id="drawer" class="drawer" aria-label="Conversations">
       <div class="drawer-head">
-        <div class="brand"><img class="logo" src="./g4f.svg" alt="" aria-hidden="true" /><span>Chats</span></div>
+        <div class="brand"><img class="logo" src="./g4f.svg" alt="" aria-hidden="true" /><span data-translate="true">Chats</span></div>
         <button class="icon-btn" id="new-chat" title="New chat" aria-label="New chat">
           <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
         </button>
       </div>
       <label class="search">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="chat-search" type="search" placeholder="Search chats" autocomplete="off" />
+        <input id="chat-search" type="search" placeholder="Search chats" data-translate="true" autocomplete="off" />
       </label>
       <div id="user-tier-info" class="tier-info" role="status" aria-label="User tier and usage info">
         <div class="tier-row">
           <span id="user-tier-text" class="notranslate">Guest</span>
-          <a id="sidebar-login-btn" class="tier-auth-btn" href="#login" title="Login to Members Area">Login</a>
-          <button id="sidebar-logout-btn" class="tier-auth-btn" hidden title="Logout">Logout</button>
+          <a id="sidebar-login-btn" class="tier-auth-btn" href="#login" title="Login to Members Area" data-translate="true">Login</a>
+          <button id="sidebar-logout-btn" class="tier-auth-btn" hidden title="Logout" data-translate="true">Logout</button>
         </div>
         <div class="tier-limits" id="tier-limits-row" hidden>
           <span id="max-tokens-text" title="Tokens remaining/limit">-</span>
@@ -145,18 +145,18 @@
         </div>
       </div>
       <div id="discord-upgrade-banner" class="discord-banner" hidden>
-        <strong>Unlock Free tier</strong>
-        <p id="discord-upgrade-text">Connect Discord and join the G4F support server to upgrade instantly.</p>
+        <strong data-translate="true">Unlock Free tier</strong>
+        <p id="discord-upgrade-text" data-translate="true">Connect Discord and join the G4F support server to upgrade instantly.</p>
         <div class="discord-actions">
-          <a id="discord-connect-link" href="#" rel="noopener">Connect</a>
+          <a id="discord-connect-link" href="#" rel="noopener" data-translate="true">Connect</a>
           <a id="discord-join-link" href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener noreferrer">Join</a>
-          <button id="discord-verify-btn" type="button">Verify</button>
+          <button id="discord-verify-btn" type="button" data-translate="true">Verify</button>
         </div>
       </div>
       <button class="drawer-settings" id="new-private-chat" title="Private conversation (not saved)">🕶 Private Conversation</button>
       <nav id="chat-list" class="chat-list"></nav>
       <section class="addon-panel" aria-label="Addon features and options">
-        <div class="addon-panel-head"><span>Addons</span>
+        <div class="addon-panel-head"><span data-translate="true">Addons</span>
           <button type="button" id="addon-panel-toggle" aria-controls="addon-panel" aria-expanded="true" aria-label="Hide addons">⌃</button>
         </div>
         <div id="addon-panel" class="addon-panel-items"></div>
@@ -164,7 +164,7 @@
       <div class="drawer-links small muted">
         <span>support ~ <a href="https://discord.gg/qXA4Wf4Fsm" target="_blank" rel="noopener noreferrer" class="notranslate">discord.gg/qXA4Wf4Fsm</a></span>
         <span><span id="version_text" class="notranslate">github</span> ~ <a href="https://github.com/gpt4free/g4f.dev" target="_blank" rel="noopener noreferrer" class="notranslate">gpt4free/g4f.dev</a></span>
-        <span>legal ~ <a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy</a> · <a href="/terms.html" target="_blank" rel="noopener noreferrer">Terms</a></span>
+        <span>legal ~ <a href="/privacy.html" target="_blank" rel="noopener noreferrer" data-translate="true">Privacy</a> · <a href="/terms.html" target="_blank" rel="noopener noreferrer" data-translate="true">Terms</a></span>
       </div>
       <button class="drawer-settings" id="open-settings-2">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
@@ -199,14 +199,14 @@
       <section id="messages" class="messages" aria-live="polite">
         <div id="empty" class="empty">
           <img class="hero-logo" src="./g4f.svg" alt="G4F" />
-          <h1>What can I help with?</h1>
-          <p class="muted">Free AI models through gpt4free - powered by Rust.</p>
+          <h1 data-translate="true">What can I help with?</h1>
+          <p class="muted" data-translate="true">Free AI models through gpt4free - powered by Rust.</p>
           <social-links placement="top"></social-links>
           <div class="suggestions" id="suggestions">
-            <button data-prompt="Explain Rust ownership like I'm five">Explain Rust ownership like I'm five</button>
-            <button data-prompt="Write a haiku about open source">Write a haiku about open source</button>
-            <button data-prompt="Give me 5 creative startup ideas">Give me 5 creative startup ideas</button>
-            <button data-prompt="Summarize the latest trends in AI">Summarize the latest trends in AI</button>
+            <button data-translate="true" data-prompt="Explain Rust ownership like I'm five">Explain Rust ownership like I'm five</button>
+            <button data-translate="true" data-prompt="Write a haiku about open source">Write a haiku about open source</button>
+            <button data-translate="true" data-prompt="Give me 5 creative startup ideas">Give me 5 creative startup ideas</button>
+            <button data-translate="true" data-prompt="Summarize the latest trends in AI">Summarize the latest trends in AI</button>
           </div>
         </div>
       </section>
@@ -216,22 +216,22 @@
       </button>
 
       <div id="chat-tools-menu" class="chat-tools-menu" role="menu" hidden>
-        <strong>Chat tools</strong><span class="muted small">Tools apply to your next messages.</span>
-        <button id="tool-search" type="button" role="menuitemcheckbox" aria-checked="false">🌐 Web search <small>Ground answers in fresh results</small><span class="tool-state">Off</span></button>
-        <button id="tool-coding" type="button" role="menuitemcheckbox" aria-checked="false">💻 Coding mode <small>Code-first answers, full files, tests</small><span class="tool-state">Off</span></button>
+        <strong data-translate="true">Chat tools</strong><span class="muted small" data-translate="true">Tools apply to your next messages.</span>
+        <button id="tool-search" type="button" role="menuitemcheckbox" aria-checked="false">🌐 Web search <small data-translate="true">Ground answers in fresh results</small><span class="tool-state">Off</span></button>
+        <button id="tool-coding" type="button" role="menuitemcheckbox" aria-checked="false">💻 Coding mode <small data-translate="true">Code-first answers, full files, tests</small><span class="tool-state">Off</span></button>
         <label class="tool-row">Reasoning effort
           <select id="chat-tools-reasoning-effort" aria-label="Reasoning effort">
-            <option value="">Default</option><option value="none">None</option><option value="low">Low</option>
-            <option value="medium">Medium</option><option value="high">High</option><option value="xhigh">Extra high</option>
+            <option value="" data-translate="true">Default</option><option value="none" data-translate="true">None</option><option value="low" data-translate="true">Low</option>
+            <option value="medium" data-translate="true">Medium</option><option value="high" data-translate="true">High</option><option value="xhigh" data-translate="true">Extra high</option>
           </select>
         </label>
-        <button id="chat-tools-manage" type="button" role="menuitem">🧩 MCP tools <small>Choose tools the model may call</small><span id="chat-tools-mcp-state" class="tool-state">None</span></button>
+        <button id="chat-tools-manage" type="button" role="menuitem">🧩 MCP tools <small data-translate="true">Choose tools the model may call</small><span id="chat-tools-mcp-state" class="tool-state">None</span></button>
       </div>
       <div id="media-select" class="media-select" hidden>
-        <button type="button" id="media-image">🖼 Image</button>
-        <button type="button" id="media-camera">📷 Camera</button>
-        <button type="button" id="media-audio">🎙 Record audio</button>
-        <button type="button" id="media-link">🔗 Add link</button>
+        <button type="button" id="media-image" data-translate="true">🖼 Image</button>
+        <button type="button" id="media-camera" data-translate="true">📷 Camera</button>
+        <button type="button" id="media-audio" data-translate="true">🎙 Record audio</button>
+        <button type="button" id="media-link" data-translate="true">🔗 Add link</button>
         <button type="button" id="media-close" aria-label="Close media selector">×</button>
       </div>
       <input id="camera-input" type="file" accept="image/*" capture="camera" hidden />
@@ -249,7 +249,7 @@
           <button type="button" class="icon-btn attach" id="mic" aria-label="Voice input">
             <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 11a7 7 0 0 1-14 0"/><path d="M12 18v4m-4 0h8"/></svg>
           </button>
-          <textarea id="input" rows="1" placeholder="Message G4F..." enterkeyhint="send"></textarea>
+          <textarea id="input" rows="1" placeholder="Message G4F..." data-translate="true" enterkeyhint="send"></textarea>
           <button type="submit" id="send" class="send" aria-label="Send">
             <svg class="i-send" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
             <svg class="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
@@ -265,22 +265,22 @@
   <div class="sheet" id="model-sheet" role="dialog" aria-modal="true" aria-label="Models">
     <div class="sheet-panel">
       <div class="grabber"></div>
-      <h2>Model</h2>
+      <h2 data-translate="true">Model</h2>
       <label class="search">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="model-search" type="search" placeholder="Search models" autocomplete="off" />
+        <input id="model-search" type="search" placeholder="Search models" data-translate="true" autocomplete="off" />
       </label>
       <div class="picker-actions">
-        <button type="button" class="btn ghost" id="picker-show-hidden" aria-pressed="false">Show hidden</button>
-        <button type="button" class="btn ghost" id="picker-refresh">Refresh</button>
-        <button type="button" class="btn ghost" id="picker-clear">Clear search</button>
+        <button type="button" class="btn ghost" id="picker-show-hidden" aria-pressed="false" data-translate="true">Show hidden</button>
+        <button type="button" class="btn ghost" id="picker-refresh" data-translate="true">Refresh</button>
+        <button type="button" class="btn ghost" id="picker-clear" data-translate="true">Clear search</button>
       </div>
       <div id="picker-tags" class="picker-tags"></div>
       <div class="picker-columns">
-        <div><h3>Providers</h3><div class="list" id="picker-providers"></div></div>
+        <div><h3 data-translate="true">Providers</h3><div class="list" id="picker-providers"></div></div>
         <div><h3>Models <span id="picker-count" class="muted small">0</span></h3><div class="list" id="model-list"></div></div>
       </div>
-      <p class="muted small" id="picker-detail">Select a model to see base URL &amp; quick actions</p>
+      <p class="muted small" id="picker-detail" data-translate="true">Select a model to see base URL &amp; quick actions</p>
     </div>
   </div>
 
@@ -288,14 +288,14 @@
   <div class="sheet" id="settings-sheet" role="dialog" aria-modal="true" aria-label="Settings">
     <div class="sheet-panel">
       <div class="grabber"></div>
-      <h2>Settings</h2>
+      <h2 data-translate="true">Settings</h2>
       <div class="field">
-        <label for="server-url">Server</label>
+        <label for="server-url" data-translate="true">Server</label>
         <input id="server-url" type="url" inputmode="url" placeholder="http://127.0.0.1:1337" />
         <small class="muted">Any gpt4free server: run <code>g4f api</code> locally, or use a remote instance.</small>
         <div class="detected-provider" id="detected-provider" hidden>
           <span class="small">Provider: <strong id="detected-provider-name"></strong></span>
-          <button type="button" class="btn ghost oauth-login" id="oauth-login" hidden>Sign in with G4F</button>
+          <button type="button" class="btn ghost oauth-login" id="oauth-login" hidden data-translate="true">Sign in with G4F</button>
         </div>
       </div>
       <div class="field">
@@ -303,28 +303,28 @@
         <input id="api-key" type="password" placeholder="g4f_..." />
       </div>
       <div class="field">
-        <label for="provider">Provider</label>
-        <select id="provider"><option value="">Auto (AnyProvider)</option></select>
+        <label for="provider" data-translate="true">Provider</label>
+        <select id="provider"><option value="" data-translate="true">Auto (AnyProvider)</option></select>
       </div>
       <div class="field row">
-        <label for="show-reasoning">Show reasoning</label>
+        <label for="show-reasoning" data-translate="true">Show reasoning</label>
         <input id="show-reasoning" type="checkbox" class="switch" checked />
       </div>
       <div class="field row">
-        <label for="tts">Read replies aloud</label>
+        <label for="tts" data-translate="true">Read replies aloud</label>
         <input id="tts" type="checkbox" class="switch" />
       </div>
       <div class="field">
-        <label>Theme</label>
+        <label data-translate="true">Theme</label>
         <div class="segmented" id="theme">
-          <button data-theme="system">System</button><button data-theme="dark">Dark</button><button data-theme="light">Light</button>
+          <button data-theme="system" data-translate="true">System</button><button data-theme="dark" data-translate="true">Dark</button><button data-theme="light" data-translate="true">Light</button>
         </div>
       </div>
       <nav class="settings-tabs" role="tablist" aria-label="Settings categories" id="settings-tabs"></nav>
       <div id="settings-tab-panels"></div>
       <div class="sheet-actions">
-        <button class="btn ghost" id="test-server">Test connection</button>
-        <button class="btn primary" id="save-settings">Save</button>
+        <button class="btn ghost" id="test-server" data-translate="true">Test connection</button>
+        <button class="btn primary" id="save-settings" data-translate="true">Save</button>
       </div>
       <p class="muted small" id="server-status"></p>
     </div>
@@ -332,14 +332,14 @@
 
   <div id="ai-consent-overlay" class="consent-overlay" hidden>
     <div id="ai-consent-dialog" role="dialog" aria-modal="true" aria-labelledby="ai-consent-title">
-      <h2 id="ai-consent-title">AI-Generated Content</h2>
-      <p id="ai-consent-text">AI answers can be wrong, incomplete or biased. Your messages are forwarded to third-party providers — don't share personal or confidential information. Conversations stay on your device by default; cloud sync is opt-in.</p>
-      <p><a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a> · <a href="/terms.html" target="_blank" rel="noopener noreferrer">Terms of Service</a></p>
-      <button type="button" id="ai-consent-accept" class="btn primary">I understand — Continue</button>
+      <h2 id="ai-consent-title" data-translate="true">AI-Generated Content</h2>
+      <p id="ai-consent-text" data-translate="true">AI answers can be wrong, incomplete or biased. Your messages are forwarded to third-party providers — don't share personal or confidential information. Conversations stay on your device by default; cloud sync is opt-in.</p>
+      <p><a href="/privacy.html" target="_blank" rel="noopener noreferrer" data-translate="true">Privacy Policy</a> · <a href="/terms.html" target="_blank" rel="noopener noreferrer" data-translate="true">Terms of Service</a></p>
+      <button type="button" id="ai-consent-accept" class="btn primary" data-translate="true">I understand — Continue</button>
     </div>
   </div>
   <div class="sheet" id="log-sheet" role="dialog" aria-modal="true" aria-label="Logs">
-    <div class="sheet-panel"><div class="grabber"></div><h2>Logs</h2>
+    <div class="sheet-panel"><div class="grabber"></div><h2 data-translate="true">Logs</h2>
       <pre id="log-content" class="log-content notranslate" aria-live="polite"></pre>
     </div>
   </div>
@@ -348,8 +348,8 @@
   <a id="download" hidden aria-hidden="true"></a>
   <div id="toast" class="toast" role="status"></div>
   <script src="./markdown.js?v=2026.12.12"></script>
-  <script src="./app.js?v=2026.12.16.2"></script>
-  <script src="./rust-features.js?v=2026.12.16.2"></script>
+  <script src="./app.js?v=2026.12.17"></script>
+  <script src="./rust-features.js?v=2026.12.17"></script>
   <script src="/chat/g4f-browsing.js?v=1" defer></script>
   <script src="./pwa.js?v=2026.12.10" defer></script>
 </body>

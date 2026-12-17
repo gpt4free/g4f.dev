@@ -1,4 +1,5 @@
 import { aggregateStats } from "./stats-aggregate.js";
+import { hasSessionCookie, isCsrfBlocked } from "./request-guards.js";
 
 // custom-worker.js
 var RATE_LIMITS = {
@@ -1174,6 +1175,20 @@ async function safe(request, env, ctx) {
     currentRequestContext = { request, env, ctx, pathname, skipErrorLog: false };
     if (request.method === "OPTIONS") {
       return new Response(null, { headers: getCorsHeaders(request) });
+    }
+    // CSRF: the SameSite=None session cookie identifies the user (quota,
+    // stored keys), so a cross-site state-changing request riding it must
+    // come from a first-party Origin. Requests with an Authorization or
+    // X-API-Key header are exempt: a cross-site page cannot set those
+    // without a preflight the evil origin fails (this keeps the /proxy
+    // CORS route working for third-party apps with their own key). No
+    // cookie or no Origin (API clients) is fine too.
+    if (!request.headers.has("Authorization") && !request.headers.has("X-API-Key") &&
+        hasSessionCookie(request) && isCsrfBlocked(request, isAllowedCorsOrigin)) {
+      currentRequestContext.skipErrorLog = true;
+      return jsonResponse({
+        error: { message: "Cross-site request blocked", type: "authentication_required" }
+      }, 403, getCorsHeaders(request));
     }
     if (pathname === BACKEND_WS_PATH && isWebSocketUpgrade(request)) {
       return handleBackendWebSocket(request, env, ctx);

@@ -111,6 +111,11 @@ const HASH_FIELDS = {
 
 const CUSTOM_BASE64_CHARS = "DGi0YA7BemWnQjCl4_bR3f8SKIF9tUz/xhr2oEOgPpac=61ZqwTudLkM5vHyNXsVJ";
 
+import { createSharedKeyRateLimiter, hasServerKeyMarker, rateLimitExceededResponse } from "./request-guards.js";
+
+// Shared env key: cap spend per IP (own-key requests are not counted).
+const sharedKeyRateLimiter = createSharedKeyRateLimiter();
+
 let cachedMidtoken = null;
 let cachedMidtokenUses = 0;
 
@@ -129,6 +134,10 @@ export default {
       }
 
       if (pathname.endsWith("/chat/completions")) {
+        const usesSharedKey = hasServerKeyMarker(request) ||
+          (Boolean(env.QWEN_API_KEY) && getApiKey(request, env) === env.QWEN_API_KEY);
+        const rate = sharedKeyRateLimiter.check(request, env, usesSharedKey);
+        if (rate && !rate.allowed) return rateLimitExceededResponse(rate, getCorsHeaders(request));
         return handleChatCompletions(request, env);
       }
 

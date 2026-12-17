@@ -434,6 +434,23 @@
     generate();
   }
 
+  // Parity with chat/index.html: generation errors are posted to the
+  // backend log (api("log", ...) in addon-messages.js, gated there by the
+  // #reportError checkbox) unless the Report Errors setting is off. Only
+  // the error text and provider/model go out — never message content.
+  // Fire-and-forget: a missing backend must not surface as a second error.
+  function reportError(message, provider, model) {
+    try {
+      const base = (settings.server_url || location.origin).replace(/\/+$/, "");
+      const send = (window.framework && window.framework.backendFetch) || fetch;
+      send(base + "/backend-api/v2/log", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ type: "error", message: String(message), provider: provider || settings.provider || null, model: model || settings.model || null }),
+      }).catch(() => {});
+    } catch (_) { /* reporting must never break the chat */ }
+  }
+
   function generate() {
     const chat = active();
     if (!chat) return;
@@ -481,6 +498,7 @@
 
     function finish() {
       if (!running || running.requestId !== requestId) return;
+      if (msg.error && msg.error !== "Stopped." && settings.report_error) reportError(msg.error, msg.provider, effective.model);
       if (frame) cancelAnimationFrame(frame);
       msg.streaming = false;
       if (!msg.content && !msg.error) msg.error = "No response received.";

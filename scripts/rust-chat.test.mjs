@@ -65,3 +65,45 @@ test("challenge client guards the empty network-provider list", () => {
     const challenge = read("dist/js/challenge-client.js");
     assert.match(challenge, /if \(!network\.length\) return null;/);
 });
+
+test("report_error toggle gates backend error reporting like index.html", () => {
+    const app = read("chat/app.js");
+    // Wired, not dead: generation errors post to /backend-api/v2/log
+    // (index.html's api("log", ...)) only when the setting is on, and a
+    // user-initiated stop is not an error report.
+    assert.match(app, /settings\.report_error\) reportError\(/);
+    assert.match(app, /msg\.error !== "Stopped\."/);
+    assert.match(app, /"\/backend-api\/v2\/log"/);
+    // Payload is error text + provider/model only, never message content.
+    assert.doesNotMatch(app, /reportError\([^)]*messages/);
+});
+
+test("service worker precaches the rust shell and serves it offline", () => {
+    const sw = read("chat/sw.js");
+    for (const asset of ["/chat/rust.html", "/chat/styles.css", "/chat/app.js",
+        "/chat/rust-features.js", "/chat/markdown.js", "/chat/g4f-browsing.js"]) {
+        assert.ok(sw.includes(`'${asset}'`), `precache misses ${asset}`);
+    }
+    // Offline rust navigation returns the rust shell, not the index shell.
+    assert.match(sw, /url\.pathname === '\/chat\/rust\.html'/);
+    // Precached (CORE) assets must be matchable by the static handler,
+    // and versioned /chat/ URLs must hit the unversioned precache entry.
+    assert.match(sw, /await caches\.match\(key\)/);
+    assert.match(sw, /url\.pathname\.startsWith\('\/chat\/'\)/);
+});
+
+test("rust chat carries i18n markers and a working translator", () => {
+    const rust = read("chat/rust.html");
+    const index = read("chat/index.html");
+    const count = (html) => (html.match(/data-translate="true"/g) || []).length;
+    assert.ok(count(rust) >= count(index),
+        `rust markers ${count(rust)} < index markers ${count(index)}`);
+    const features = read("chat/rust-features.js");
+    // framework.js is not loaded on rust.html; the stub must provide the
+    // translation entry points the Translate UI button calls.
+    assert.match(features, /window\.framework\.translateAll = async/);
+    assert.match(features, /window\.framework\.translateMarked =/);
+    assert.match(features, /selectedTranslationLanguage/);
+    // Picking a language must not delete the selection before reload.
+    assert.doesNotMatch(features, /deleteTranslations = \(\) => \{\s*Object\.keys\(localStorage\)\.filter\(\(k\) => \/translat\/i/);
+});

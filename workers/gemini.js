@@ -1,3 +1,5 @@
+import { createSharedKeyRateLimiter, hasServerKeyMarker, rateLimitExceededResponse } from "./request-guards.js";
+
 const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/openai";
 const MOUNT_PREFIX = "/api/gemini";
 const DEFAULT_MODEL = "models/gemini-flash-latest";
@@ -8,6 +10,10 @@ const PAID_MODEL_PATTERN = /(?:^|[-_.])(?:pro|ultra)(?:$|[-_.])/i;
 // Gemini 1.x, 2.0 and 2.5 are deprecated upstream; the API worker remaps the
 // 2.5 ids to their 3.5 successors, so they are hidden from the model list.
 const DEPRECATED_MODEL_PATTERN = /^gemini-(?:1(?:\.|-)|2\.0|2\.5)/i;
+
+
+// Shared env key: cap spend per IP (own-key requests are not counted).
+const sharedKeyRateLimiter = createSharedKeyRateLimiter();
 
 let modelCache = null;
 let modelCacheAt = 0;
@@ -186,6 +192,16 @@ export default {
         return await handleModels(apiKey);
       }
       if (request.method === "POST" && pathname === "/chat/completions") {
+        const userKey = normalizeKey(request.headers.get("Authorization")) ||
+          normalizeKey(request.headers.get("X-Api-Key")) ||
+          normalizeKey(request.headers.get("X-Goog-Api-Key")) ||
+          normalizeKey(url.searchParams.get("key")) ||
+          normalizeKey(url.searchParams.get("api_key"));
+        const usesSharedKey = hasServerKeyMarker(request) || (!userKey && Boolean(apiKey));
+        const rate = sharedKeyRateLimiter.check(request, env, usesSharedKey);
+        if (rate && !rate.allowed) {
+          return rateLimitExceededResponse(rate, { "Access-Control-Allow-Origin": "*" });
+        }
         return await handleChatCompletions(request, apiKey);
       }
       if (pathname === "/health") {

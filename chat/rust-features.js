@@ -258,6 +258,81 @@
   Object.defineProperty(window.framework, "backendUrl", { get: backendUrl, configurable: true });
   window.framework.backendSocket = backendSocket;
   window.framework.backendFetch = backendFetch;
+  // ------------------------------------------------------------ i18n
+  // framework.js (which owns translations on index.html) is not loaded
+  // here, so the Translate UI button and any selected language package
+  // were dead. Minimal parity: same localStorage keys the language
+  // selection page writes (selectedTranslationLanguage +
+  // globalTranslations), same challenge-worker endpoint as fallback, and
+  // only [data-translate="true"] subtrees are touched — user/model
+  // messages are never rewritten.
+  const TRANSLATIONS_URL = "https://g4f.space/challenge/translations";
+  const selectedLanguage = () => {
+    try { return localStorage.getItem("selectedTranslationLanguage"); } catch (_) { return null; }
+  };
+  const storedTranslations = (base) => {
+    try {
+      const store = JSON.parse(localStorage.getItem("globalTranslations") || "{}");
+      return (store[base] && store[base].translations) || null;
+    } catch (_) { return null; }
+  };
+  window.framework.translations = (() => {
+    const base = (selectedLanguage() || "").split(/[-_]/)[0].toLowerCase();
+    return (base && storedTranslations(base)) || {};
+  })();
+  window.framework.translate = (text) => {
+    const key = String(text == null ? "" : text).replace(/\s+/g, " ").trim();
+    return (key && window.framework.translations[key]) || text;
+  };
+  window.framework.translateMarked = (root) => {
+    const translations = window.framework.translations;
+    if (!translations || !Object.keys(translations).length) return 0;
+    const scope = root || document;
+    const marked = $$('[data-translate="true"]', scope);
+    if (scope.nodeType === 1 && scope.matches('[data-translate="true"]')) marked.unshift(scope);
+    for (const element of marked) {
+      if (element.closest(".notranslate")) continue;
+      for (const node of [element, ...$$("*", element)]) {
+        if (node.classList && node.classList.contains("notranslate")) continue;
+        for (const child of node.childNodes) {
+          if (child.nodeType === Node.TEXT_NODE && /[A-Za-z]/.test(child.textContent)) {
+            const translated = window.framework.translate(child.textContent);
+            if (translated !== child.textContent) {
+              const lead = /^\s/.test(child.textContent) ? " " : "";
+              const trail = /\s$/.test(child.textContent) ? " " : "";
+              child.textContent = lead + translated.trim() + trail;
+            }
+          }
+        }
+        for (const attr of ["title", "placeholder", "aria-label", "data-prompt"]) {
+          const value = node.getAttribute && node.getAttribute(attr);
+          if (value) node.setAttribute(attr, window.framework.translate(value));
+        }
+      }
+    }
+    return marked.length;
+  };
+  window.framework.translateAll = async () => {
+    const language = selectedLanguage() || navigator.language || "en";
+    const base = language.split(/[-_]/)[0].toLowerCase();
+    if (!base || base === "en") return false;
+    let translations = storedTranslations(base);
+    if (!translations || !Object.keys(translations).length) {
+      try {
+        const response = await fetch(TRANSLATIONS_URL + "?lang=" + encodeURIComponent(base));
+        if (!response.ok) return false;
+        const data = await response.json();
+        translations = data.translations || {};
+        const store = JSON.parse(localStorage.getItem("globalTranslations") || "{}");
+        store[base] = { language: base, count: data.count || Object.keys(translations).length, translations };
+        localStorage.setItem("globalTranslations", JSON.stringify(store));
+      } catch (_) { return false; }
+    }
+    if (!Object.keys(translations).length) return false;
+    window.framework.translations = translations;
+    window.framework.translateMarked(document);
+    return translations;
+  };
   if (typeof window.framework.getRoutedUrl !== "function") {
     window.framework.getRoutedUrl = (url) =>
       (R() && R().settings.log_routing) ? backendUrl() + "/api/" + url : url;
@@ -375,7 +450,7 @@
     ADDONS.forEach(([label, key]) => {
       const row = document.createElement("label");
       row.className = "addon-item";
-      row.innerHTML = "<span></span>" + (key ? '<input type="checkbox" class="switch">' : '<span class="muted small">on</span>');
+      row.innerHTML = '<span data-translate="true"></span>' + (key ? '<input type="checkbox" class="switch">' : '<span class="muted small">on</span>');
       row.querySelector("span").textContent = label;
       if (key) {
         const box = row.querySelector("input");
@@ -630,18 +705,18 @@
     if (btn) btn.click();
   }
   function field(label, controlHtml, hint) {
-    return '<div class="field"><label>' + esc(label) + "</label>" + controlHtml +
+    return '<div class="field"><label data-translate="true">' + esc(label) + "</label>" + controlHtml +
       (hint ? '<small class="muted">' + esc(hint) + "</small>" : "") + "</div>";
   }
   function toggle(key, label, hint) {
-    return '<div class="field row"><label>' + esc(label) + (hint ? ' <small class="muted">' + esc(hint) + "</small>" : "") +
+    return '<div class="field row"><label data-translate="true">' + esc(label) + (hint ? ' <small class="muted">' + esc(hint) + "</small>" : "") +
       '</label><input type="checkbox" class="switch" data-setting="' + key + '"></div>';
   }
   function buildSettings() {
     const tabs = $("#settings-tabs"), panels = $("#settings-tab-panels");
     tabs.innerHTML = TABS.map(([id, label], i) =>
       '<button type="button" class="settings-tab' + (i === 0 ? " active" : "") + '" data-tab="' + id +
-      '" role="tab" aria-selected="' + (i === 0) + '">' + label + "</button>").join("");
+      '" role="tab" aria-selected="' + (i === 0) + '" data-translate="true">' + label + "</button>").join("");
     panels.innerHTML =
       '<div class="settings-panel" data-panel="general">' +
         toggle("render_markdown", "Render Markdown") +
@@ -1183,7 +1258,13 @@
     wrap.hidden = false;
   };
   window.deleteTranslations = () => {
-    Object.keys(localStorage).filter((k) => /translat/i.test(k)).forEach((k) => localStorage.removeItem(k));
+    // Only legacy per-page caches. The selected package
+    // (selectedTranslationLanguage + globalTranslations) must survive:
+    // the language-change handler calls this right before reloading, and
+    // deleting the selection there made picking a language a no-op.
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith("translations"))
+      .forEach((k) => localStorage.removeItem(k));
   };
   function initLanguage() {
     window.addEventListener("message", (e) => {
@@ -1273,6 +1354,7 @@
     new MutationObserver(() => { enhanceMessages(); }).observe($("#messages"), { childList: true, subtree: true });
     syncConversationChrome();
     syncToolsMenu();
+    if (selectedLanguage()) window.framework.translateAll().catch(() => {});
     if (window.loadRenderLibs) window.loadRenderLibs();
   });
 })();
