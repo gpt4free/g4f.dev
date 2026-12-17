@@ -10,6 +10,11 @@
  * Wrangler config: wrangler-cf-ai.toml
  */
 
+import { createSharedKeyRateLimiter, hasServerKeyMarker, rateLimitExceededResponse } from "./request-guards.js";
+
+// Shared env key: cap spend per IP (own-key requests are not counted).
+const sharedKeyRateLimiter = createSharedKeyRateLimiter();
+
 let cachedModels = null;
 let cachedModelsTimestamp = 0;
 const MODELS_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
@@ -134,6 +139,12 @@ export default {
     }
 
     if (request.method === "POST") {
+      const usesSharedKey = hasServerKeyMarker(request) ||
+        (!request.headers.has("Authorization") && Boolean(env.CLOUDFLARE_API_TOKEN));
+      const rate = sharedKeyRateLimiter.check(request, env, usesSharedKey);
+      if (rate && !rate.allowed) {
+        return rateLimitExceededResponse(rate, { "Access-Control-Allow-Origin": "*" });
+      }
       return handlePost(request, env);
     }
 

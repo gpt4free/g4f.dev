@@ -23,6 +23,8 @@
  * - API_KEY_SALT: Salt for generating API keys
  */
 
+import { hasSessionCookie, isCsrfBlocked } from "./request-guards.js";
+
 // The origin is resolved per request by getCorsHeaders(): echoing "*" together
 // with "Access-Control-Allow-Credentials: true" makes browsers reject
 // credentialed requests from g4f.dev and other first-party pages.
@@ -724,6 +726,17 @@ var USER_TIER_LIMITS = {
         // Handle CORS preflight
         if (request.method === "OPTIONS") {
             return new Response(null, { headers: getCorsHeaders(request) });
+        }
+
+        // CSRF: the session cookie is SameSite=None, so cross-site pages can
+        // ride it on state-changing requests. When the cookie is the
+        // credential (no Authorization header, which a cross-site page
+        // cannot set), the Origin must be first-party. Bearer/API-key
+        // clients and non-browser callers without an Origin are unaffected.
+        if (!request.headers.has("Authorization") && hasSessionCookie(request) &&
+            isCsrfBlocked(request, isAllowedCorsOrigin)) {
+            return jsonResponse(
+                { error: "Cross-site request blocked" }, 403, getCorsHeaders(request));
         }
 
         // First-party members page + third-party cookie probe. These are

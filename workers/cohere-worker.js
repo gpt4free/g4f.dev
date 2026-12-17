@@ -87,6 +87,11 @@ const MODEL_ALIASES = {
     "c4ai-aya-expanse-32b": "c4ai-aya-expanse-32b"
 };
 
+import { createSharedKeyRateLimiter, hasServerKeyMarker, rateLimitExceededResponse } from "./request-guards.js";
+
+// Shared env key: cap spend per IP (own-key requests are not counted).
+const sharedKeyRateLimiter = createSharedKeyRateLimiter();
+
 // Cache for models
 let modelListCache = null;
 let modelListCacheTime = 0;
@@ -114,6 +119,10 @@ export default {
 
             // Chat completions endpoint
             if (pathname.endsWith("/chat/completions")) {
+                const usesSharedKey = hasServerKeyMarker(request) ||
+                    (Boolean(env.COHERE_API_KEY) && getApiKey(request, env) === env.COHERE_API_KEY);
+                const rate = sharedKeyRateLimiter.check(request, env, usesSharedKey);
+                if (rate && !rate.allowed) return rateLimitExceededResponse(rate, getCorsHeaders(request));
                 return handleChatCompletions(request, env, ctx);
             }
 

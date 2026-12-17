@@ -4,7 +4,7 @@
    Scope is limited to /chat/ because the worker lives in this directory.
    ========================================================================== */
 
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CORE_CACHE = `g4f-chat-core-${VERSION}`;
 const STATIC_CACHE = `g4f-chat-static-${VERSION}`;
 const OFFLINE_URL = new URL('/chat/', self.location.origin).href;
@@ -12,6 +12,15 @@ const OFFLINE_URL = new URL('/chat/', self.location.origin).href;
 // Keep this list small. Everything else is cached on first use below.
 const PRECACHE = [
   '/chat/',
+  // Rust shell: without these, /chat/rust.html offline fell back to the
+  // index shell (wrong UI) and its scripts were only runtime-cached.
+  '/chat/rust.html',
+  '/chat/styles.css',
+  '/chat/app.js',
+  '/chat/rust-features.js',
+  '/chat/markdown.js',
+  '/chat/g4f-browsing.js',
+  '/chat/g4f.svg',
   '/chat/manifest.webmanifest',
   '/chat/pwa.js',
   '/dist/css/style.css',
@@ -60,11 +69,14 @@ self.addEventListener('activate', (event) => {
 
 /**
  * Version query strings (?v=123) bust the HTTP cache but should not create
- * duplicate service-worker cache entries, so drop the query for /dist/ files.
+ * duplicate service-worker cache entries, so drop the query for /dist/ and
+ * /chat/ files — the precache list carries no query, while the pages
+ * request e.g. ./app.js?v=2026.12.16.2, and the two must hit one entry.
  */
 function cacheKey(request) {
   const url = new URL(request.url);
-  if (url.origin === self.location.origin && url.pathname.startsWith('/dist/')) {
+  if (url.origin === self.location.origin &&
+      (url.pathname.startsWith('/dist/') || url.pathname.startsWith('/chat/'))) {
     url.search = '';
   }
   return url.href;
@@ -77,7 +89,9 @@ function isCacheableStatic(request) {
 async function staleWhileRevalidate(event, request) {
   const cache = await caches.open(STATIC_CACHE);
   const key = cacheKey(request);
-  const cached = await cache.match(key);
+  // Precached shell assets live in CORE_CACHE; runtime copies land in
+  // STATIC_CACHE. Match across both or the precache is never served.
+  const cached = await caches.match(key);
 
   const network = fetch(request)
     .then(async (response) => {
@@ -103,15 +117,23 @@ async function networkFirstNavigation(request) {
   try {
     const response = await fetch(request);
     const url = new URL(request.url);
-    // Only the chat root is used as the offline fallback shell.
+    // Cache each shell under its own URL so offline navigation returns
+    // the UI the user actually opened (index vs rust), not always index.
     if (response.ok && (url.pathname === '/chat/' || url.pathname === '/chat/index.html')) {
       const cache = await caches.open(CORE_CACHE);
       await cache.put(OFFLINE_URL, response.clone());
+    } else if (response.ok && url.pathname === '/chat/rust.html') {
+      const cache = await caches.open(CORE_CACHE);
+      await cache.put(new URL('/chat/rust.html', self.location.origin).href, response.clone());
     }
     return response;
   } catch {
     const cache = await caches.open(CORE_CACHE);
-    const cached = await cache.match(OFFLINE_URL);
+    const url = new URL(request.url);
+    const shell = url.pathname === '/chat/rust.html'
+      ? new URL('/chat/rust.html', self.location.origin).href
+      : OFFLINE_URL;
+    const cached = await cache.match(shell) || await cache.match(OFFLINE_URL);
     if (cached) return cached;
     return new Response(
       '<!doctype html><meta charset="utf-8"><title>Offline</title>' +

@@ -461,6 +461,11 @@ function stripMountPrefix(pathname) {
   return pathname;
 }
 
+import { createSharedKeyRateLimiter, hasServerKeyMarker, rateLimitExceededResponse } from "./request-guards.js";
+
+// Shared env key: cap spend per IP (own-key requests are not counted).
+const sharedKeyRateLimiter = createSharedKeyRateLimiter();
+
 /**
  * Main request handler
  */
@@ -481,7 +486,15 @@ export default {
       if (path.endsWith("/models") && request.method === "GET") {
         response = await handleListModels(request, env);
       } else if (path.endsWith("/chat/completions") && request.method === "POST") {
-        response = await handleChatCompletion(request, env, ctx);
+        const authHeader = request.headers.get("Authorization") || "";
+        const hasUserKey = authHeader.startsWith("Bearer ") &&
+          authHeader.substring(7).split(/\s+/).some((t) => t && !t.startsWith("g4f_") && !t.startsWith("gfs_"));
+        const usesSharedKey = hasServerKeyMarker(request) ||
+          (!hasUserKey && Boolean(env.OLLAMA_API_KEY));
+        const rate = sharedKeyRateLimiter.check(request, env, usesSharedKey);
+        response = rate && !rate.allowed
+          ? rateLimitExceededResponse(rate)
+          : await handleChatCompletion(request, env, ctx);
       } else if (path === "/" || path === "/health") {
         response = new Response(JSON.stringify({
           status: "ok",

@@ -51,6 +51,7 @@ test("uncatalogued page string fails the check (negative test)", () => {
         "<html><body><p>Known string</p>" +
         "<p>Uncatalogued fixture string</p></body></html>");
     writeFileSync(join(root, "chat/index.html"), "<html><body></body></html>");
+    writeFileSync(join(root, "chat/rust.html"), "<html><body></body></html>");
 
     const { status, output } = runCheck(root);
     assert.notEqual(status, 0, output);

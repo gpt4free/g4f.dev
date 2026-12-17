@@ -34,6 +34,8 @@ const ALLOWLIST = new Set([
     "Page not found · GPT4Free", "This page does not exist.",
     "The link may be outdated, or the page moved during a redesign.",
     "Go home", "loading web-llm from esm.run …",
+    // chat/rust.html: model name, CLI command and API-key format placeholder.
+    "auto", "g4f api", "g4f_...",
 ]);
 const isCodeLike = (text) =>
     !/[A-Za-z]/.test(text) ||
@@ -116,6 +118,7 @@ for (const page of catalogFiles) {
 const pageFiles = [
     ...readdirSync(ROOT).filter((file) => file.endsWith(".html")),
     "chat/index.html",
+    "chat/rust.html",
 ].sort();
 for (const file of pageFiles) {
     const raw = readFileSync(join(ROOT, file), "utf8");

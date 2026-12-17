@@ -16,7 +16,12 @@
  * text-model catalog; requests fall through the candidates until one succeeds.
  */
 
+import { createSharedKeyRateLimiter, hasServerKeyMarker, rateLimitExceededResponse } from "./request-guards.js";
+
 const NIM_BASE_URL = "https://integrate.api.nvidia.com/v1";
+// Shared env key: cap spend per IP (own-key requests are not counted).
+const sharedKeyRateLimiter = createSharedKeyRateLimiter();
+
 
 // CORS methods/headers shared by every response. The origin itself is
 // resolved per request by getCorsHeaders() below.
@@ -131,6 +136,8 @@ export default {
       }
 
       if (pathname.endsWith("/chat/completions")) {
+        const rate = sharedKeyRateLimiter.check(request, env, Boolean(getApiKey(env)));
+        if (rate && !rate.allowed) return rateLimitExceededResponse(rate, getCorsHeaders(request));
         return handleChatCompletions(request, env);
       }
 

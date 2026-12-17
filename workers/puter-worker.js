@@ -5,6 +5,11 @@
  * to the Puter.js API with automatic token estimation for usage tracking.
  */
 
+import { createSharedKeyRateLimiter, hasServerKeyMarker, rateLimitExceededResponse } from "./request-guards.js";
+
+// Shared env key: cap spend per IP (own-key requests are not counted).
+const sharedKeyRateLimiter = createSharedKeyRateLimiter();
+
 const PUTER_API_ENDPOINT = "https://api.puter.com/drivers/call";
 const PUTER_USAGE_ENDPOINT = "https://api.puter.com/metering/usage";
 
@@ -586,6 +591,8 @@ async function handleRequest(request, env, ctx) {
       );
     }
     
+    const rate = sharedKeyRateLimiter.check(request, env, hasServerKeyMarker(request));
+    if (rate && !rate.allowed) return rateLimitExceededResponse(rate, getCorsHeaders(request));
     return handleChatCompletion(env, ctx, request, apiKey);
   }
   
