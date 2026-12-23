@@ -1125,6 +1125,71 @@ function getDefaultModel(s, messages = []) {
   }
   return null;
 }
+// Upstream says the requested model id does not exist (renamed or removed
+// upstream, e.g. Kilo dropping a ":free" variant). Only 404s, and 400s that
+// name the model as invalid, qualify; other client errors pass through.
+const UPSTREAM_MODEL_NOT_FOUND = /model_not_found|model[ _-]?not[ _-]?found|requested model .{0,160}? does not exist|model .{0,160}? does not exist|is not a valid model/i;
+async function isUpstreamModelNotFound(response) {
+  if (response.status !== 404 && response.status !== 400) return false;
+  try {
+    return UPSTREAM_MODEL_NOT_FOUND.test(await response.clone().text());
+  } catch (e) {
+    return false;
+  }
+}
+// Live model ids of a custom server, cached per isolate for a few minutes,
+// so a stale model id costs one /models call, not one per request.
+const LIVE_MODELS_TTL_MS = 10 * 60 * 1000;
+const liveServerModels = new Map();
+async function getLiveServerModelIds(env, server, headers, freeOnly) {
+  const key = `${server.id}|${server.base_url}|${freeOnly ? "free" : "all"}`;
+  const hit = liveServerModels.get(key);
+  if (hit && Date.now() - hit.ts < LIVE_MODELS_TTL_MS) return hit.ids;
+  let ids = [];
+  try {
+    let endpoint = `${normalizeBaseUrl(server.base_url)}/models`;
+    const mapped = URL_MAP[endpoint];
+    const response = mapped
+      ? await fetch(mapped, { headers })
+      : await fetchModelEndpoint(env, endpoint, headers);
+    if (response.ok) {
+      const data = filterFreeProviderModels(server, await response.json());
+      let models = Array.isArray(data?.data) ? data.data : [];
+      if (freeOnly) models = models.filter(isFreeKiloModel);
+      ids = filterProviderAllowedModels(server, models.map((m) => m && m.id).filter(Boolean), models);
+    }
+  } catch (e) {
+    console.error(`Failed to load live models for ${server.id}:`, e);
+  }
+  liveServerModels.set(key, { ts: Date.now(), ids });
+  return ids;
+}
+// Replacement for a model the upstream no longer serves: the closest live
+// id, else the server default among the live ids. Never the same id.
+function pickLiveModel(server, liveIds, requested, messages) {
+  if (!liveIds || liveIds.length === 0) return null;
+  const close = findAllowedModel(liveIds, requested);
+  if (close && close !== requested) return close;
+  const fallback = getDefaultModel({ ...server, default_model: null, allowed_models: liveIds }, messages || []);
+  return fallback && fallback !== requested && liveIds.includes(fallback) ? fallback : null;
+}
+// Drop a model the upstream rejected from the server's stored allowlist, so
+// the allowlist remap (and getDefaultModel) stop choosing it.
+async function pruneStaleAllowedModel(env, server, model, ownerId) {
+  if (!ownerId || !model || server.auto_update_models === false) return;
+  const owner = await getUser(env, ownerId);
+  if (!owner) return;
+  const idx = (owner.custom_servers || []).findIndex((s) => s.id === server.id);
+  if (idx === -1) return;
+  const stored = owner.custom_servers[idx];
+  if (!Array.isArray(stored.allowed_models) || !stored.allowed_models.includes(model)) return;
+  stored.allowed_models = stored.allowed_models.filter((m) => m !== model);
+  owner.updated_at = new Date().toISOString();
+  await saveUser(env, owner);
+  if (stored.is_public) {
+    await updatePublicServerIndex(env, stored, owner.id, "update");
+  }
+}
 // Find the closest match for a requested model within a server's
 // allowed_models list. Handles renamed/deprecated upstream models by
 // comparing normalized names (provider prefix stripped, separators unified).
@@ -2884,6 +2949,51 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
         "X-Url": user && user.tier == "admin" ? targetUrl : (new URL(targetUrl).pathname),
         ...getCorsHeaders(request)
       });
+    }
+    // The upstream no longer knows this model id (stale client choice or a
+    // stale stored allowlist): retry once with the closest live model.
+    if (chatUrls.includes(subPath) && typeof fetchOptions.body === "string"
+        && await isUpstreamModelNotFound(response)) {
+      let sentBody = null;
+      try {
+        sentBody = JSON.parse(fetchOptions.body);
+      } catch (e) {
+      }
+      const staleModel = sentBody && sentBody.model;
+      if (staleModel) {
+        const freeOnly = !userProvidedKey && isKiloGatewayServer(server);
+        const liveIds = await getLiveServerModelIds(env, server, proxyHeaders, freeOnly);
+        const replacement = pickLiveModel(server, liveIds, staleModel, sentBody.messages);
+        if (replacement) {
+          logs["model-remap"] = `${staleModel} -> ${replacement} (upstream ${response.status})`;
+          ctx.waitUntil(pruneStaleAllowedModel(env, server, staleModel, server.owner_id || user?.id)
+            .catch((e) => console.error("Failed to prune stale model:", e)));
+          sentBody.model = replacement;
+          requestModel = replacement;
+          request._g4fModel = replacement;
+          const retryOptions = { ...fetchOptions, body: JSON.stringify(sentBody) };
+          try {
+            const providerWorker = getProviderWorker(env, server);
+            response = providerWorker && !mappedUrl
+              ? await providerWorker.fetch(makeProviderRequest(targetUrl, retryOptions, request), env, ctx)
+              : await fetch(targetUrl, retryOptions);
+          } catch (error) {
+            return jsonResponse({
+              error: {
+                message: `Provider "${server.label || server.id}" is unreachable: ${error.message || error}`,
+                type: "upstream_unreachable",
+                provider: server.label || server.id,
+                retry_after: 10
+              }
+            }, 502, {
+              "Retry-After": "10",
+              "X-Server": server.id,
+              "X-Provider": server.label || server.id,
+              ...getCorsHeaders(request)
+            });
+          }
+        }
+      }
     }
     if (!response.ok) {
       response = await cleanUpstreamErrorResponse(response);
