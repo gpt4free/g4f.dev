@@ -182,7 +182,7 @@ const register_message_buttons = async () => {
                 let audio;
                 if (message_el.dataset.synthesize_url) {
                     el.classList.add("active");
-                    if (message_el.dataset.synthesize_url.startsWith("https://g4f.space/ai/audio/")) {
+                    if (message_el.dataset.synthesize_url.startsWith("https://g4f.space/audio/")) {
                         const response = await fetch(message_el.dataset.synthesize_url, {
                             headers: appStorage.getItem("g4f_session") ? {
                                 'Authorization': `Bearer ${appStorage.getItem("g4f_session")}`

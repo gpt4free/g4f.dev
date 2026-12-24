@@ -88,7 +88,7 @@ window.playVoicePreview = async function playVoicePreview(voice) {
     }
 
     const previewText = 'Hello, how are you?';
-    const audioUrl = `https://g4f.space/ai/audio/${encodeURIComponent(previewText)}?voice=${encodeURIComponent(voice)}`;
+    const audioUrl = `https://g4f.space/audio/${encodeURIComponent(previewText)}?voice=${encodeURIComponent(voice)}`;
     const response = await fetch(audioUrl, {
         headers: window.appStorage?.getItem('g4f_session') ? {
             'Authorization': `Bearer ${window.appStorage.getItem('g4f_session')}`

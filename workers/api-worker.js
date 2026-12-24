@@ -1466,7 +1466,7 @@ async function safe(request, env, ctx) {
         currentRequestContext.skipErrorLog = true;
         return jsonResponse({ error: "Server map error: " + pathname + error.message || "Internal server error" }, 500);
       }
-      if (pathname.startsWith("/ai/audio/")) {
+      if (pathname.startsWith("/audio/")) {
         return handleAiAudioRoute(request, pathname, cacheKey, rateCheck, user, env, ctx);
       }
       if (pathname === "/custom/api/servers") {
@@ -4306,14 +4306,14 @@ async function hashString(str) {
   const hashArray = new Uint8Array(hashBuffer);
   return Array.from(hashArray, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-// /ai/audio/{text} - text-to-speech powered by Pollinations.
+// /audio/{text} - text-to-speech powered by Pollinations.
 //
 // The route is intentionally narrow: the old generic /ai/{provider}/{prompt}
 // gateway is gone, and only audio synthesis remains. Pollinations' public
 // audio endpoint works anonymously, so callers do not need a g4f session or a
 // Pollinations key. A caller-supplied Pollinations key (pk_/sk_) is forwarded
 // so paid accounts can use their own quota.
-const AI_AUDIO_PREFIX = "/ai/audio/";
+const AI_AUDIO_PREFIX = "/audio/";
 const POLLINATIONS_AUDIO_API = "https://gen.pollinations.ai/audio/";
 const AI_AUDIO_DEFAULT_MODEL = "elevenlabs";
 const AI_AUDIO_MAX_TEXT_LENGTH = 4096;
@@ -4353,7 +4353,7 @@ async function handleAiAudioRoute(request, pathname, cacheKey, rateCheck, user, 
   if (request.method !== "GET" && request.method !== "HEAD") {
     return jsonResponse({
       error: {
-        message: "Method not allowed. Use GET /ai/audio/{text}.",
+        message: "Method not allowed. Use GET /audio/{text}.",
         type: "invalid_request_error"
       }
     }, 405, { Allow: "GET, HEAD" });
@@ -4374,7 +4374,7 @@ async function handleAiAudioRoute(request, pathname, cacheKey, rateCheck, user, 
   if (!text) {
     return jsonResponse({
       error: {
-        message: "Missing text to synthesize. Use /ai/audio/{text}.",
+        message: "Missing text to synthesize. Use /audio/{text}.",
         type: "invalid_request_error"
       }
     }, 400);
@@ -5277,9 +5277,9 @@ function generateCacheKey(request, extra = null) {
   // URLSearchParams has no enumerable own properties — Object.keys() always
   // returned [] here, so cache keys kept every query param (cache fragmentation).
   // Audio synthesis is a deterministic transformation of the text, model,
-  // voice and seed, so keep those params for /ai/audio/ requests. API keys are
+  // voice and seed, so keep those params for /audio/ requests. API keys are
   // never part of a cache key.
-  const keepSynthesisParams = url.pathname.startsWith("/ai/audio/");
+  const keepSynthesisParams = url.pathname.startsWith("/audio/");
   for (const key of [...url.searchParams.keys()]) {
     if (key === "key") {
       url.searchParams.delete(key);

@@ -1,4 +1,4 @@
-// Smoke tests for the API worker's /ai/audio/{text} route.
+// Smoke tests for the API worker's /audio/{text} route.
 //
 // Run with: node workers/ai-audio-route.test.mjs
 
@@ -65,7 +65,7 @@ async function getAudio(path, init = {}, env = cakeEnv) {
 
 // 1. Text is encoded in the path and forwarded to Pollinations with the
 // default TTS model. The caller gets permissive CORS and cache headers.
-let response = await getAudio("/ai/audio/hello%20world?voice=alloy");
+let response = await getAudio("/audio/hello%20world?voice=alloy");
 assert.equal(response.status, 200);
 assert.equal(response.headers.get("Content-Type"), "audio/mpeg");
 assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
@@ -79,12 +79,12 @@ assert.equal(
 );
 assert.equal(audioCalls[0].init.method, "GET");
 assert.deepEqual([...new Uint8Array(await response.arrayBuffer())], [1, 2, 3]);
-console.log("PASS: /ai/audio/{text} forwards GET to Pollinations");
+console.log("PASS: /audio/{text} forwards GET to Pollinations");
 
 // 2. A caller-supplied Pollinations key is forwarded so paid accounts can use
 // their own quota; g4f session tokens are not sent upstream.
 response = await getAudio(
-  "/ai/audio/hello?model=openai-audio&voice=nova",
+  "/audio/hello?model=openai-audio&voice=nova",
   { headers: { Authorization: "Bearer pk_caller-key" } }
 );
 assert.equal(response.status, 200);
@@ -95,7 +95,7 @@ assert.equal(
 
 calls = [];
 response = await getAudio(
-  "/ai/audio/hello",
+  "/audio/hello",
   { headers: { Authorization: "Bearer gfs_session-token" } }
 );
 assert.equal(response.status, 200);
@@ -107,7 +107,7 @@ console.log("PASS: caller Pollinations keys forwarded, g4f sessions are not");
 
 // 3. The worker's default AUDIO_API_KEY is used when the caller has no key.
 calls = [];
-response = await getAudio("/ai/audio/default-key", {}, {
+response = await getAudio("/audio/default-key", {}, {
   ...cakeEnv,
   AUDIO_API_KEY: "pk_default-audio-key"
 });
@@ -120,22 +120,22 @@ console.log("PASS: default AUDIO_API_KEY is applied");
 
 // 4. Empty/oversized text and unsupported methods are rejected without an
 // upstream call.
-response = await getAudio("/ai/audio/");
+response = await getAudio("/audio/");
 assert.equal(response.status, 400);
 assert.equal(calls.filter((call) => call.url.includes("gen.pollinations.ai")).length, 0);
 
-response = await getAudio("/ai/audio/" + "a".repeat(4097));
+response = await getAudio("/audio/" + "a".repeat(4097));
 assert.equal(response.status, 400);
 assert.equal(calls.filter((call) => call.url.includes("gen.pollinations.ai")).length, 0);
 
-response = await getAudio("/ai/audio/hello", { method: "POST" });
+response = await getAudio("/audio/hello", { method: "POST" });
 assert.equal(response.status, 405);
 assert.equal(calls.filter((call) => call.url.includes("gen.pollinations.ai")).length, 0);
 console.log("PASS: empty/oversized text and non-GET methods are rejected");
 
 // 5. Anonymous callers without cake credit are gated before the upstream call.
 calls = [];
-response = await getAudio("/ai/audio/hello", {}, noCreditEnv);
+response = await getAudio("/audio/hello", {}, noCreditEnv);
 assert.equal(response.status, 402);
 const gateBody = await response.json();
 assert.equal(gateBody.error.type, "insufficient_credits");

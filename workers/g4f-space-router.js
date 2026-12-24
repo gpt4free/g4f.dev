@@ -93,7 +93,8 @@ const G4F_SPACE_API_PATHS = [
   "/cake",
   "/challenge",
   "/openapi.json",
-  "/mcp"
+  "/mcp",
+  "/audio"
 ];
 const G4F_API_PATHS = [
   "/v1",
