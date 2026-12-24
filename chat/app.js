@@ -326,7 +326,13 @@
         "<summary>" + ICONS.chevron + '<span class="label">' + (thinking ? "Thinking..." : "Thought process") + "</span></summary>" +
         '<div class="body">' + md.escape(m.reasoning) + "</div></details>";
     }
-    if (m.content) html += settings.render_markdown === false ? '<div class="g4f-plain">' + md.escape(m.content) + "</div>" : '<div class="g4f-md">' + md.render(m.content) + "</div>";
+    if (m.content) {
+      const base = md.escape((settings.server_url || location.origin).replace(/\/+$/, ""));
+      html += settings.render_markdown === false ? '<div class="g4f-plain">' + md.escape(m.content) + "</div>" : '<div class="g4f-md">' + md.render(m.content)
+        .replaceAll('src="/media/', 'src="' + base + '/media/')
+        .replaceAll('src="/thumbnail/', 'src="' + base + '/thumbnail/')
+        .replaceAll('href="/media/', 'href="' + base + '/media/') + "</div>";
+    }
     else if (streaming) html += '<div class="typing"><i></i><i></i><i></i></div>';
     if (m.error) html += '<div class="error-box">' + md.escape(m.error) + "</div>";
     // Keep the reasoning panel's open state while streaming.

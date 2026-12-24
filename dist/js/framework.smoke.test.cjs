@@ -8,6 +8,8 @@ const FRAMEWORK_SOURCE = fs.readFileSync(
     path.join(__dirname, "framework.js"),
     "utf8",
 );
+const MARKDOWN_SOURCE = fs.readFileSync(path.join(__dirname, "../../chat/markdown.js"), "utf8");
+const SANITIZER_SOURCE = fs.readFileSync(path.join(__dirname, "sanitize-html.js"), "utf8");
 
 // Load framework.js in a tiny browser-like VM. The script is a classic browser
 // script, so `window` must also be the global object.
@@ -65,6 +67,21 @@ function loadFramework({languages = ["en-US"], country = null, store = {}} = {})
     vm.runInContext(FRAMEWORK_SOURCE, context, {filename: "framework.js"});
     return context;
 }
+
+test("linked HTML thumbnails resolve through the backend after sanitization", () => {
+    const context = loadFramework();
+    vm.runInContext(MARKDOWN_SOURCE, context);
+    vm.runInContext(SANITIZER_SOURCE, context);
+    context.framework.backendUrl = "https://backend.example";
+    const html = context.framework.markdown(
+        '<a href="/media/image.jpg?url=x" data-src="/media/image.jpg?url=x" data-width="1024" data-height="768"><img src="/thumbnail/image.jpg?url=x" alt="Example"></a>'
+    );
+    assert.match(html, /href="https:\/\/backend\.example\/media\/image\.jpg\?url=x"/);
+    assert.match(html, /data-src="https:\/\/backend\.example\/media\/image\.jpg\?url=x"/);
+    assert.match(html, /src="https:\/\/backend\.example\/thumbnail\/image\.jpg\?url=x"/);
+    assert.match(html, /data-width="1024"/);
+    assert.match(html, /alt="Example"/);
+});
 
 test("detectLanguage prefers a non-English browser language", async () => {
     const context = loadFramework({languages: ["fr-CA", "en"], country: "ES"});

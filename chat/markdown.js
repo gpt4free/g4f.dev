@@ -2,7 +2,50 @@
 (function () {
   "use strict";
   const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const safeUrl = (u) => (/^(https?:|mailto:|data:image\/)/i.test(u.trim()) ? u.trim() : "#");
+  const safeUrl = (u) => {
+    const url = u.trim();
+    if (/[\u0000-\u0020\u007f\\]/.test(url)) return "#";
+    if (/^(https?:|mailto:|data:image\/)/i.test(url)) return url;
+    return /^[a-z][a-z\d+.-]*:/i.test(url) || url.startsWith("//") ? "#" : url;
+  };
+
+  function decodeAttribute(value) {
+    const named = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">" };
+    return value.replace(/&(#x[\da-f]+|#\d+|amp|quot|apos|lt|gt);/gi, (match, entity) => {
+      if (entity[0] !== "#") return named[entity.toLowerCase()];
+      const code = entity[1].toLowerCase() === "x" ? parseInt(entity.slice(2), 16) : parseInt(entity.slice(1), 10);
+      return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)
+        ? String.fromCodePoint(code) : "\ufffd";
+    });
+  }
+
+  function htmlAttributes(text) {
+    const attrs = Object.create(null);
+    const re = /\s+([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/gy;
+    let m, pos = 0;
+    while ((m = re.exec(text))) {
+      const name = m[1].toLowerCase();
+      if (!(name in attrs)) attrs[name] = decodeAttribute(m[2] ?? m[3] ?? m[4] ?? "");
+      pos = re.lastIndex;
+    }
+    return /^\s*\/?\s*$/.test(text.slice(pos)) ? attrs : null;
+  }
+
+  function linkedImage(anchorText, imageText) {
+    const anchor = htmlAttributes(anchorText);
+    const image = htmlAttributes(imageText);
+    if (!anchor || !image || !anchor.href || !image.src) return null;
+    let html = '<a href="' + esc(safeUrl(anchor.href)) + '" target="_blank" rel="noopener noreferrer"';
+    if (anchor["data-src"]) html += ' data-src="' + esc(safeUrl(anchor["data-src"])) + '"';
+    for (const name of ["data-width", "data-height"]) {
+      if (/^[1-9]\d*$/.test(anchor[name] || "")) html += " " + name + '="' + anchor[name] + '"';
+    }
+    html += '><img src="' + esc(safeUrl(image.src)) + '" alt="' + esc(image.alt || "") + '"';
+    for (const name of ["width", "height"]) {
+      if (/^[1-9]\d*$/.test(image[name] || "")) html += " " + name + '="' + image[name] + '"';
+    }
+    return html + ' loading="lazy"></a>';
+  }
 
   const KEYWORDS = /\b(fn|let|mut|const|pub|impl|struct|enum|trait|use|mod|match|if|else|for|while|loop|return|async|await|def|class|import|from|function|var|new|this|self|true|false|None|null|undefined|in|of|try|catch|except|finally|with|as|type|interface|export|default|yield|break|continue|static|void|int|str|bool|public|private)\b/g;
 
@@ -29,6 +72,14 @@
   function inline(text) {
     const codes = [];
     let s = text.replace(/`([^`\n]+)`/g, (_, c) => { codes.push(c); return "\u0000" + (codes.length - 1) + "\u0000"; });
+    const images = [];
+    s = s.replace(/<a\b((?:[^>"']|"[^"]*"|'[^']*')*)>\s*<img\b((?:[^>"']|"[^"]*"|'[^']*')*)>\s*<\/a\s*>/gi,
+      (match, anchor, image) => {
+        const html = linkedImage(anchor, image);
+        if (!html) return match;
+        images.push(html);
+        return "\u0002" + (images.length - 1) + "\u0002";
+      });
     // Preserve reasoning tags injected by the chat framework.
     const htmlTags = [];
     s = s.replace(/<(\/)?(details|summary)(\s[^>]*)?>/gi, (m) => { htmlTags.push(m); return "\u0001" + (htmlTags.length - 1) + "\u0001"; });
@@ -40,7 +91,8 @@
     s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/__([^_]+)__/g, "<strong>$1</strong>");
     s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>").replace(/(^|[^\w])_([^_\n]+)_(?!\w)/g, "$1<em>$2</em>");
     s = s.replace(/~~([^~]+)~~/g, "<del>$1</del>");
-    return s.replace(/\u0000(\d+)\u0000/g, (_, i) => "<code>" + esc(codes[+i]) + "</code>");
+    return s.replace(/\u0002(\d+)\u0002/g, (_, i) => images[+i])
+      .replace(/\u0000(\d+)\u0000/g, (_, i) => "<code>" + esc(codes[+i]) + "</code>");
   }
 
   function render(src, opts) {

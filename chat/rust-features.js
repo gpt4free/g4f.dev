@@ -1183,6 +1183,7 @@
         }
       });
       $$("img", node).forEach((img) => {
+        if (img.closest("a[href]")) return;
         img.addEventListener("click", () => {
           const box = $("#media-lightbox");
           box.querySelector("img").src = img.src;
