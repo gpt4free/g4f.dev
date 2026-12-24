@@ -760,11 +760,12 @@
 #theme-manager-overlay .tm-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
 #theme-manager-overlay .tm-row label { flex: 1; font-size: 13px; }
 #theme-manager-overlay .tm-switch { position: relative; width: 42px; height: 24px; flex-shrink: 0; }
-#theme-manager-overlay .tm-switch input { opacity: 0; width: 0; height: 0; }
+#theme-manager-overlay .tm-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
 #theme-manager-overlay .tm-switch .slider { position: absolute; inset: 0; background: #555; border-radius: 24px; transition: .2s; cursor: pointer; }
 #theme-manager-overlay .tm-switch .slider::before { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
 #theme-manager-overlay .tm-switch input:checked + .slider { background: var(--accent, #8b3dff); }
 #theme-manager-overlay .tm-switch input:checked + .slider::before { transform: translateX(18px); }
+#theme-manager-overlay .tm-switch input:focus-visible + .slider { outline: 2px solid var(--accent, #8b3dff); outline-offset: 2px; }
 #theme-manager-overlay .tm-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 #theme-manager-overlay .tm-btn { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--blur-border, #333); background: rgba(255,255,255,.05); color: inherit; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 6px; }
 #theme-manager-overlay .tm-btn:hover { background: rgba(255,255,255,.12); }
@@ -1037,33 +1038,33 @@
         let optionsHtml = '<div class="tm-section-title">Options</div>';
         optionsHtml += `
             <div class="tm-row">
-                <label>Enable Dark Mode</label>
+                <label for="tm-dark">Enable Dark Mode</label>
                 <div class="tm-switch"><input type="checkbox" id="tm-dark" ${(darkMode ?? !document.body.classList.contains('white')) ? 'checked' : ''} /><span class="slider"></span></div>
             </div>
             <div class="tm-row">
-                <label>Enable Modern Design</label>
+                <label for="tm-modern">Enable Modern Design</label>
                 <div class="tm-switch"><input type="checkbox" id="tm-modern" ${(modernUI ?? true) ? 'checked' : ''} /><span class="slider"></span></div>
             </div>
             <div class="tm-row">
-                <label>Enable Liquid Mode</label>
+                <label for="tm-liquid">Enable Liquid Mode</label>
                 <div class="tm-switch"><input type="checkbox" id="tm-liquid" ${(liquidMode ?? document.body.classList.contains('liquid')) ? 'checked' : ''} /><span class="slider"></span></div>
             </div>
             <div class="tm-row">
-                <label>Disable Animations</label>
+                <label for="tm-no-anim">Disable Animations</label>
                 <div class="tm-switch"><input type="checkbox" id="tm-no-anim" ${(noAnimations ?? document.body.classList.contains('no-animations')) ? 'checked' : ''} /><span class="slider"></span></div>
             </div>
             <div class="tm-row">
-                <label>Auto Day/Night Switch</label>
+                <label for="tm-auto-dn">Auto Day/Night Switch</label>
                 <div class="tm-switch"><input type="checkbox" id="tm-auto-dn" ${autoDayNight ? 'checked' : ''} /><span class="slider"></span></div>
             </div>
             <div class="tm-row">
-                <label>Day Theme (7:00–19:00)</label>
+                <label for="tm-day-theme">Day Theme (7:00–19:00)</label>
                 <select id="tm-day-theme">
                     ${Object.entries(PRESETS).map(([k, p]) => `<option value="${k}" ${autoDayTheme === k ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
                 </select>
             </div>
             <div class="tm-row">
-                <label>Night Theme (19:00–7:00)</label>
+                <label for="tm-night-theme">Night Theme (19:00–7:00)</label>
                 <select id="tm-night-theme">
                     ${Object.entries(PRESETS).map(([k, p]) => `<option value="${k}" ${autoNightTheme === k ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
                 </select>

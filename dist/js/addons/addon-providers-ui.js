@@ -24,22 +24,18 @@
 
 
 const load_provider_option = (input, provider_name) => {
+    const disabled = !input.checked;
+    providerSelect.querySelectorAll(`option[value="${provider_name}"]:not([data-live="true"])`).forEach((el) => {
+        el.dataset.providerDisabled = String(disabled);
+        el.removeAttribute("disabled");
+    });
+    providerSelect.querySelectorAll(`option[data-parent="${provider_name}"]:not([data-live="true"])`).forEach((el) => {
+        el.dataset.providerDisabled = String(disabled);
+        el.removeAttribute("disabled");
+    });
     if (input.checked) {
-        providerSelect.querySelectorAll(`option[value="${provider_name}"]:not([data-live="true"])`).forEach(
-            (el) => el.removeAttribute("disabled")
-        );
-        providerSelect.querySelectorAll(`option[data-parent="${provider_name}"]:not([data-live="true"])`).forEach(
-            (el) => el.removeAttribute("disabled")
-        );
         settings.querySelector(`.field.box:has(label[for="${provider_name}-api_key"])`)?.classList.remove("hidden");
         settings.querySelector(`.field.box:has(label[for="${provider_name}-api_base"])`)?.classList.remove("hidden");
-    } else {
-        providerSelect.querySelectorAll(`option[value="${provider_name}"]:not([data-live="true"])`).forEach(
-            (el) => el.setAttribute("disabled", "disabled")
-        );
-        providerSelect.querySelectorAll(`option[data-parent="${provider_name}"]:not([data-live="true"])`).forEach(
-            (el) => el.setAttribute("disabled", "disabled")
-        );
     }
 };
 
@@ -120,7 +116,7 @@ async function load_providers(providers, provider_options, providersListContaine
                 option.innerHTML = `
                     <span class="label provider-name" title="${framework.escape(framework.translate("Enable") + " " + provider.label)}">${framework.translate("Enable")} ${framework.escape(provider.label)}</span>
                     <input id="Provider${name}" type="checkbox" name="Provider${name}" value="${name}" class="provider" ${(provider.active_by_default || api_key) ? 'checked="checked"' : ''}/>
-                    <label for="Provider${name}" class="toogle" title="Remove provider from dropdown"></label>
+                    <label for="Provider${name}" class="toogle" title="Exclude provider from Auto selection"></label>
                 `;
                 option.querySelector("input").addEventListener("change", (event) => load_provider_option(event.target, name));
                 providersContent.appendChild(option);
@@ -136,14 +132,12 @@ async function load_providers(providers, provider_options, providersListContaine
         liveProvidersToggle.innerHTML = `
             <span class="label provider-name" title="Enable Live Providers">Enable Live Providers</span>
             <input id="enableLiveProviders" type="checkbox" name="enableLiveProviders" value="live" class="provider-toggle" ${liveEnabled ? 'checked="checked"' : ''}/>
-            <label for="enableLiveProviders" class="toogle" title="Enable or disable all live providers in dropdown"></label>
+            <label for="enableLiveProviders" class="toogle" title="Include or exclude live providers from Auto selection"></label>
         `;
         liveProvidersToggle.querySelector("input").addEventListener("change", (event) => {
             appStorage.setItem("enableLiveProviders", event.target.checked ? "true" : "false");
             const optgroup = document.getElementById("live-providers-optgroup");
-            if (optgroup) {
-                optgroup.disabled = !event.target.checked;
-            }
+            if (optgroup) optgroup.dataset.providersDisabled = String(!event.target.checked);
         });
         providersContent.insertBefore(liveProvidersToggle, providersContent.firstChild);
 
@@ -155,14 +149,12 @@ async function load_providers(providers, provider_options, providersListContaine
         customProvidersToggle.innerHTML = `
             <span class="label provider-name" title="Enable Custom Providers">Enable Custom Providers</span>
             <input id="enableCustomProviders" type="checkbox" name="enableCustomProviders" value="custom" class="provider-toggle" ${customEnabled ? 'checked="checked"' : ''}/>
-            <label for="enableCustomProviders" class="toogle" title="Enable or disable custom providers in dropdown"></label>
+            <label for="enableCustomProviders" class="toogle" title="Include or exclude custom providers from Auto selection"></label>
         `;
         customProvidersToggle.querySelector("input").addEventListener("change", (event) => {
             appStorage.setItem("enableCustomProviders", event.target.checked ? "true" : "false");
             const optgroup = document.getElementById("custom-providers-optgroup");
-            if (optgroup) {
-                optgroup.disabled = !event.target.checked;
-            }
+            if (optgroup) optgroup.dataset.providersDisabled = String(!event.target.checked);
         });
         providersContent.insertBefore(customProvidersToggle, providersContent.firstChild.nextSibling);
     }

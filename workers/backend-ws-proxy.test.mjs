@@ -60,6 +60,7 @@ globalThis.fetch = async (input, init = {}) => {
   if (url.endsWith("/backend-api/v2/version?cache=true")) {
     return Response.json({ version: "9.9.9", latest_version: "9.9.9" });
   }
+  if (url.endsWith("/mcp")) return Response.json({ jsonrpc: "2.0", result: {} });
   if (url.includes("/backend-api/v2/providers")) {
     return new Response('[{"name":"A"},{"name":"B"}]', { headers: { "content-type": "application/json" } });
   }
@@ -100,10 +101,25 @@ assert.equal(upstream[0].headers.get("x-user"), "DE:203", "identity comes from t
 assert.equal(upstream[0].headers.get("g4f-api-key"), "pass-key");
 console.log("PASS: a request frame runs through the Worker and the pass proxy");
 
+serverEnd.sent.length = 0;
+upstream.length = 0;
+serverEnd.deliver({
+  type: "request", id: "mcp", method: "POST", path: "/mcp",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ jsonrpc: "2.0", method: "tools/list", id: 1 })
+});
+await settle();
+const mcpFrames = serverEnd.sent.filter((m) => m.id === "mcp");
+assert.equal(mcpFrames[0].type, "response");
+assert.equal(mcpFrames[0].status, 200);
+assert.equal(upstream[0].url, "https://pass.g4f.space/mcp");
+console.log("PASS: MCP requests to /mcp are served over the backend socket");
+
 serverEnd.deliver({ type: "request", id: "2", path: "/v1/chat/completions" });
 await settle();
 assert.match(serverEnd.sent.at(-1).message, /not allowed/);
-console.log("PASS: only backend-api paths are served");
+assert.match(serverEnd.sent.at(-1).message, /\/v1\/chat\/completions/);
+console.log("PASS: unrelated paths are rejected");
 
 // An anonymous conversation meets the cake-credit gate like over HTTP.
 serverEnd.sent.length = 0;

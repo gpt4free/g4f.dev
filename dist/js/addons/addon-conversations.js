@@ -531,6 +531,7 @@ const load_conversation = async (conversation, append = false) => {
                                 ?? item.usage?.pollen_cost
                                 ?? item.usage?.market_cost
                                 ?? item.usage?.estimated_cost
+                                ?? (item.usage?.neurons ? item.usage.neurons / 2000 : 0)
                         ) : ""}
                         ${add_buttons.join("")}
                     </div>

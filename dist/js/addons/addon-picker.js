@@ -707,9 +707,12 @@ const apiExport = {};
             if (stored === 'false') return true;
             if (stored === 'true') return false;
         }
-        // Also check the <option> in the provider <select> — disabled attr means disabled
+        // Disabled providers remain selectable; keep their filtering state in data attributes.
         const opt = document.querySelector(`#provider option[value="${providerName}"]`);
-        if (opt && opt.disabled) return true;
+        if (opt?.dataset.providerDisabled === 'true') return true;
+        if (opt?.parentElement?.dataset.providersDisabled === 'true') return true;
+        if (opt?.dataset.providerDisabled === 'false') return false;
+        if (opt?.disabled) return true;
         return false;
     }
 
@@ -741,7 +744,10 @@ const apiExport = {};
             const matches = opt.value === name
                 || opt.dataset.parent === name
                 || (name.startsWith('custom:') && opt.dataset.serverId === name.slice('custom:'.length));
-            if (matches) opt.disabled = !enabled;
+            if (matches) {
+                opt.dataset.providerDisabled = String(!enabled);
+                opt.removeAttribute('disabled');
+            }
         });
         provider.isDisabled = !enabled;
     }
@@ -1420,8 +1426,9 @@ const apiExport = {};
                 ${count ? `<span class="picker-provider-count">${count}</span>` : ''}
                 ${toggleHtml}
             `;
-            div.addEventListener('click', () => {
+            div.addEventListener('click', async () => {
                 state.activeProvider = p.name;
+                if (p.isDisabled) await loadModelsForProvider(p);
                 renderProviders();
                 renderTags();
                 renderModels();

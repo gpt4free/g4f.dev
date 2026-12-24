@@ -979,7 +979,8 @@ var BLOCKED_SERVERS = [
   "srv_msu3va4tcf8317f9af58",
   "srv_msu3uqocba60c49063e6",
   "srv_msu3u2sxf3261a9b89de",
-  "srv_msu3pvc1a17693921b0e"
+  "srv_msu3pvc1a17693921b0e",
+  "srv_mrtd0gge48cb809ab7eb"
 ];
 var HIDDEN_SERVERS = [];
 // organizations (from Cloudflare `asOrganization`) that should be blocked
@@ -2863,9 +2864,9 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
       // Server keys on Gemini get at most "high": xhigh costs far more and
       // Gemini models without that tier reject it. A caller's own key keeps
       // what it asked for.
-      if (!userProvidedKey && testBody.reasoning_effort === "xhigh" && isGeminiServer(server, targetUrl)) {
+      if (!userProvidedKey && ["xhigh", "max"].includes(testBody.reasoning_effort) && isGeminiServer(server, targetUrl)) {
         testBody.reasoning_effort = "high";
-        logs["reasoning-effort"] = "xhigh -> high";
+        logs["reasoning-effort"] = `${testBody.reasoning_effort} -> high`;
       }
       if (isPromptCacheUnsupportedProvider(server, targetUrl)) {
         delete testBody.prompt_cache_key;
@@ -5753,7 +5754,8 @@ function handleBackendWebSocket(request, env, ctx, dispatch = (req) => custom_wo
     }
     if (state.active.size >= BACKEND_WS_MAX_PARALLEL) return send({ type: "error", id, retry: true, message: "too many parallel requests" });
     const path = String(message.path || "");
-    if (!path.startsWith("/backend-api/") || path.split("?")[0] === BACKEND_WS_PATH) {
+    const routePath = path.split("?")[0];
+    if ((!path.startsWith("/backend-api/") && routePath !== "/mcp") || routePath === BACKEND_WS_PATH) {
       return send({ type: "error", id, message: `path not allowed on the backend socket: ${path}` });
     }
     state.served++;

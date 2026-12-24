@@ -88,9 +88,7 @@ async function on_api() {
         optgroup.id = "live-providers-optgroup";
         optgroup.label = framework.translate('Live Providers');
         const liveProvidersEnabled = appStorage.getItem("enableLiveProviders") !== "false";
-        if (!liveProvidersEnabled) {
-            optgroup.disabled = true;
-        }
+        optgroup.dataset.providersDisabled = String(!liveProvidersEnabled);
         providerSelect.appendChild(optgroup);
 
         // Add Custom Providers optgroup
@@ -98,9 +96,7 @@ async function on_api() {
         customOptgroup.id = "custom-providers-optgroup";
         customOptgroup.label = framework.translate('Custom Providers');
         const customProvidersEnabled = appStorage.getItem("enableCustomProviders") !== "false";
-        if (!customProvidersEnabled) {
-            customOptgroup.disabled = true;
-        }
+        customOptgroup.dataset.providersDisabled = String(!customProvidersEnabled);
         providerSelect.appendChild(customOptgroup);
         async function loadCustomProvidersSelect() {
             try {

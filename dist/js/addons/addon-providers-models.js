@@ -495,7 +495,7 @@ function selectSavedProvider() {
     if (!providerSelect) return;
     const savedProvider = appStorage.getItem("provider");
     if (savedProvider) {
-        const usable = Array.from(providerSelect.options).filter((opt) => !opt.disabled && opt.dataset.pending !== "true");
+        const usable = Array.from(providerSelect.options).filter((opt) => opt.dataset.pending !== "true");
         const lower = savedProvider.toLowerCase();
         // ?provider= is matched case-insensitively ("openrouter" → "OpenRouter").
         const option = usable.find((opt) => opt.value === savedProvider)
