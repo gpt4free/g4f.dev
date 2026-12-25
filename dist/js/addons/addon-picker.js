@@ -1412,7 +1412,7 @@ const apiExport = {};
             const count = p.models.length;
             const markerHtml = p.marker ? `<span class="picker-provider-marker">${p.marker}</span>` : '';
             const dimBadge = (p.isHidden || p.isDisabled)
-                ? `<span class="picker-provider-dim-badge" title="${p.isHidden ? 'Hidden' : 'Disabled'}">${p.isHidden ? '⚫' : '⛔'}</span>`
+                ? `<span class="picker-provider-dim-badge" title="${p.isHidden ? 'Hidden' : 'Disabled — still selectable'}">${p.isHidden ? '⚫ hidden' : '⛔ disabled'}</span>`
                 : '';
             const toggleTitle = p.isDisabled ? 'Enable provider' : 'Disable provider';
             const toggleHtml = p.name === '__all__'
@@ -1432,6 +1432,17 @@ const apiExport = {};
                 renderProviders();
                 renderTags();
                 renderModels();
+                // Disabled providers are selectable: load their models on
+                // demand (skipped during initial load) so the click shows
+                // models instead of an empty list.
+                if (p.isDisabled && p.models.length === 0) {
+                    await loadModelsForProvider(p);
+                    if (state.activeProvider === p.name) {
+                        renderProviders();
+                        renderTags();
+                        renderModels();
+                    }
+                }
             });
             div.querySelector('.picker-provider-toggle')?.addEventListener('click', (event) => {
                 event.stopPropagation();

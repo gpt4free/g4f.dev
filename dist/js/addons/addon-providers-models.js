@@ -495,6 +495,8 @@ function selectSavedProvider() {
     if (!providerSelect) return;
     const savedProvider = appStorage.getItem("provider");
     if (savedProvider) {
+        // Disabled providers remain selectable, so a saved disabled
+        // provider is restored instead of falling back to auto.
         const usable = Array.from(providerSelect.options).filter((opt) => opt.dataset.pending !== "true");
         const lower = savedProvider.toLowerCase();
         // ?provider= is matched case-insensitively ("openrouter" → "OpenRouter").
