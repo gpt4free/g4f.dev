@@ -20,6 +20,34 @@ test("keeps unsafe URL schemes blocked", () => {
         '<p><a href="#" target="_blank" rel="noopener noreferrer"><img alt="alt" src="#" loading="lazy"></a></p>');
 });
 
+test("code block copy works for nested button clicks and reports clipboard errors", async () => {
+    let onClick;
+    let copied;
+    let reset;
+    const label = { textContent: "Copy" };
+    const code = { textContent: "const x = 1;\n  x++;" };
+    const button = {
+        lastChild: label,
+        closest: () => ({ querySelector: () => code }),
+    };
+    const context = {
+        document: { addEventListener: (type, handler) => { if (type === "click") onClick = handler; } },
+        navigator: { clipboard: { writeText: async (value) => { copied = value; } } },
+        console: { error() {} },
+        setTimeout: (callback) => { reset = callback; },
+    };
+    vm.runInNewContext(readFileSync(join(ROOT, "chat/code-blocks.js"), "utf8"), context);
+    const event = { target: { closest: () => button } };
+    await onClick(event);
+    assert.equal(copied, code.textContent);
+    assert.equal(label.textContent, "Copied");
+    reset();
+    assert.equal(label.textContent, "Copy");
+    context.navigator.clipboard.writeText = async () => { throw new Error("denied"); };
+    await onClick(event);
+    assert.equal(label.textContent, "Copy failed");
+});
+
 test("renders linked thumbnail HTML with media metadata", () => {
     const input = '<a href="/media/example.jpg?url=https%3A//example.test/a%3Fx%3D1%26y%3D2" data-src="/media/example.jpg?url=a&amp;b=c" data-width="1024" data-height="768" data-source=""><img src="/thumbnail/example.jpg?url=a&amp;b=c" alt="Calendar &amp; time" width="" height=""></a>';
     assert.equal(window.G4FMarkdown.render(input),

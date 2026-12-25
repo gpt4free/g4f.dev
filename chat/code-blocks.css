@@ -1,0 +1,8 @@
+.g4f-code { margin: 0 0 .9em; border: 1px solid var(--border, #343746); border-radius: 14px; overflow: hidden; background: #0f1220; color: #e8eaf2; }
+.g4f-code-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px 6px 14px; font-size: 12px; color: #9aa0b5; background: rgba(255,255,255,.04); }
+.g4f-code-head button { cursor: pointer; border: 0; background: none; color: #9aa0b5; padding: 4px 8px; border-radius: 8px; font-size: 12px; display: flex; gap: 6px; align-items: center; }
+.g4f-code-head button:hover { background: rgba(255,255,255,.08); color: #fff; }
+.g4f-code-head svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.g4f-code pre, .message .content_inner .g4f-code pre { margin: 0; padding: 12px 14px; overflow-x: auto; font-size: 13px; line-height: 1.55; background: transparent; border: 0; border-radius: 0; white-space: pre; }
+.message .content_inner .g4f-code pre code { display: block; padding: 0; overflow: visible; font-size: inherit; line-height: inherit; color: inherit; }
+.g4f-tok-k { color: #c792ea; } .g4f-tok-s { color: #c3e88d; } .g4f-tok-c { color: #6b7394; font-style: italic; } .g4f-tok-n { color: #f78c6c; }

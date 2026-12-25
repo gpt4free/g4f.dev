@@ -387,8 +387,6 @@
   el.messages.addEventListener("click", (e) => {
     const copyCode = e.target.closest(".g4f-copy-code");
     if (copyCode) {
-      const code = copyCode.closest(".g4f-code").querySelector("code").innerText;
-      navigator.clipboard.writeText(code).then(() => { copyCode.lastChild.textContent = "Copied"; setTimeout(() => (copyCode.lastChild.textContent = "Copy"), 1400); });
       vibrate(8);
       return;
     }

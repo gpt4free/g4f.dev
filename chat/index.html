@@ -47,6 +47,7 @@
     <link rel="preload" as="image" href="/dist/img/signal.svg" media="(min-height: 601px)" fetchpriority="high" />
     <link rel="stylesheet" href="/dist/css/style.css?v=2026.12.15" />
     <link rel="stylesheet" href="/dist/css/chat-modern.css?v=2026.12.15" />
+    <link rel="stylesheet" href="./code-blocks.css?v=2026.12.25" />
     <link rel="stylesheet" href="/dist/css/brand-icons.css?v=2026.12.09" />
     <link rel="stylesheet" href="/dist/css/social-links.css?v=2026.12.09" media="print" onload="this.media='all'" />
     <script src="/dist/js/social-links.js?v=2026.12.09" defer></script>
@@ -84,28 +85,29 @@
       // (~116 KiB) are only needed once a message is rendered. Load them
       // together with the addons on first interaction (v2.js awaits this)
       // instead of competing with the first paint.
-      let renderLibsPromise;
-      window.loadRenderLibs = function () {
-        if (!renderLibsPromise) {
-          const load = (src) => new Promise((resolve) => {
-            const script = document.createElement("script");
-            script.src = src;
-            script.async = false;
-            script.onload = resolve;
-            script.onerror = resolve;
-            document.head.appendChild(script);
-          });
-          renderLibsPromise = Promise.all([
-            load("/dist/js/sanitize-html.js"),
-            // async=false preserves execution order while downloading in parallel.
-            load("/dist/js/highlight.min.js"),
-            load("/dist/js/highlightjs-copy.min.js"),
-          ]);
-        }
-        return renderLibsPromise;
-      };
+    //   let renderLibsPromise;
+    //   window.loadRenderLibs = function () {
+    //     if (!renderLibsPromise) {
+    //       const load = (src) => new Promise((resolve) => {
+    //         const script = document.createElement("script");
+    //         script.src = src;
+    //         script.async = false;
+    //         script.onload = resolve;
+    //         script.onerror = resolve;
+    //         document.head.appendChild(script);
+    //       });
+    //       renderLibsPromise = Promise.all([
+    //         load("/dist/js/sanitize-html.js"),
+    //         // async=false preserves execution order while downloading in parallel.
+    //         load("/dist/js/highlight.min.js"),
+    //         load("/dist/js/highlightjs-copy.min.js"),
+    //       ]);
+    //     }
+    //     return renderLibsPromise;
+    //   };
     </script>
     <script src="./markdown.js?v=2026.12.24.2" defer></script>
+    <script src="./code-blocks.js?v=2026.12.25" defer></script>
     <script src="/dist/js/v2.js?v=2026.12.24.1" type="module" defer></script>
     <!-- Load the select menu explicitly as well as through v2.js so the
          provider/model controls upgrade even while an older cached v2.js

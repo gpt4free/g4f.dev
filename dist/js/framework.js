@@ -857,12 +857,13 @@ framework.delete = async (bucketId) => {
 }
 const sanitizedConfig = () => {
     return {
-        allowedTags: window?.sanitizeHtml?.defaults.allowedTags.concat(['img', 'iframe', 'audio', 'video', 'details', 'summary', 'div']),
+        allowedTags: window?.sanitizeHtml?.defaults.allowedTags.concat(['img', 'iframe', 'audio', 'video', 'details', 'summary', 'div', 'button']),
         allowedAttributes: {
             a: [ 'href', 'title', 'target', 'rel', 'data-width', 'data-height', 'data-src' ],
             i: [ 'class' ],
             span: [ 'class', 'style' ],
             code: [ 'class' ],
+            button: [ 'class', 'type' ],
             img: [ 'src', 'alt', 'width', 'height' ],
             iframe: [ 'src', 'type', 'frameborder', 'allow', 'height', 'width' ],
             audio: [ 'src', 'controls' ],
@@ -940,6 +941,7 @@ const renderMarkdown = (content) => {
         .replaceAll('src="/media/', `src="${framework.backendUrl}/media/`)
         .replaceAll('src="/thumbnail/', `src="${framework.backendUrl}/thumbnail/`)
         .replaceAll('href="/media/', `href="${framework.backendUrl}/media/`)
+        .replaceAll('data-src="/media/', `data-src="${framework.backendUrl}/media/`)
     } catch (e) {
         add_error(`Markdown render failed: ${e}`, e);
         return escapeHtml(content);

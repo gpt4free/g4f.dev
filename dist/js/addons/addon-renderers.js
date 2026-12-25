@@ -131,7 +131,7 @@ const highlight = (container) => {
             }
         }
         container.querySelectorAll('code:not(.hljs)').forEach((el) => {
-            if (el.className != "hljs") {
+            if (el.className != "hljs" && !el.closest(".g4f-code")) {
                 hljs.highlightElement(el);
             }
         });

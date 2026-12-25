@@ -4,7 +4,7 @@
    Scope is limited to /chat/ because the worker lives in this directory.
    ========================================================================== */
 
-const VERSION = 'v8';
+const VERSION = 'v9';
 const CORE_CACHE = `g4f-chat-core-${VERSION}`;
 const STATIC_CACHE = `g4f-chat-static-${VERSION}`;
 const OFFLINE_URL = new URL('/chat/', self.location.origin).href;
@@ -16,6 +16,8 @@ const PRECACHE = [
   // index shell (wrong UI) and its scripts were only runtime-cached.
   '/chat/rust.html',
   '/chat/styles.css',
+  '/chat/code-blocks.css',
+  '/chat/code-blocks.js',
   '/chat/app.js',
   '/chat/rust-features.js',
   '/chat/markdown.js',

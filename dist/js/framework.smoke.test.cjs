@@ -83,6 +83,16 @@ test("linked HTML thumbnails resolve through the backend after sanitization", ()
     assert.match(html, /alt="Example"/);
 });
 
+test("sanitization preserves highlighted code blocks and their copy buttons", () => {
+    const context = loadFramework();
+    vm.runInContext(MARKDOWN_SOURCE, context);
+    vm.runInContext(SANITIZER_SOURCE, context);
+    const html = context.framework.markdown("```js\nconst answer = 42;\n```");
+    assert.match(html, /<button type="button" class="g4f-copy-code">Copy<\/button>/);
+    assert.match(html, /<span class="g4f-tok-k">const<\/span>/);
+    assert.match(html, /<span class="g4f-tok-n">42<\/span>/);
+});
+
 test("detectLanguage prefers a non-English browser language", async () => {
     const context = loadFramework({languages: ["fr-CA", "en"], country: "ES"});
     assert.deepEqual(

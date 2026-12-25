@@ -208,14 +208,6 @@ code { font-family: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, monos
 .g4f-md table { border-collapse: collapse; margin: 0 0 .8em; display: block; overflow-x: auto; }
 .g4f-md th, .g4f-md td { border: 1px solid var(--border); padding: 6px 10px; vertical-align: top; }
 .g4f-md td code, .g4f-md th code { white-space: nowrap; }
-.g4f-code { margin: 0 0 .9em; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: #0f1220; color: #e8eaf2; }
-.g4f-code-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px 6px 14px; font-size: 12px; color: #9aa0b5; background: rgba(255,255,255,.04); }
-.g4f-code-head button { color: #9aa0b5; padding: 4px 8px; border-radius: 8px; font-size: 12px; display: flex; gap: 6px; align-items: center; }
-.g4f-code-head button:hover { background: rgba(255,255,255,.08); color: #fff; }
-.g4f-code-head svg { width: 14px; height: 14px; }
-.g4f-code pre { margin: 0; padding: 12px 14px; overflow-x: auto; font-size: 13px; line-height: 1.55; }
-.g4f-tok-k { color: #c792ea; } .g4f-tok-s { color: #c3e88d; } .g4f-tok-c { color: #6b7394; font-style: italic; } .g4f-tok-n { color: #f78c6c; }
-
 /* Composer */
 .composer { padding: 6px 12px calc(10px + var(--safe-bottom)); }
 .composer-inner {
