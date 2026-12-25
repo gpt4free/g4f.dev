@@ -2,7 +2,8 @@
  * Addon: Hover Select Menus
  *
  * Replaces the native provider/model <select> dropdowns with custom
- * menus that open on hover, include a search filter, group options by
+ * menus that open on hover (mouse) or tap (touch), include a search
+ * filter, group options by
  * <optgroup>, and display the current selection as text.  The native
  * <select> stays in the DOM as source of truth.
  *
@@ -99,7 +100,10 @@
 .${CLS}-row:hover, .${CLS}-row.active{ background:var(--button-hover, rgba(255,255,255,.06)) }
 .${CLS}-row.selected{ color:var(--accent, #ff5a1f) }
 .${CLS}-row.selected::after{ content:"✓"; flex:0 0 auto; font-size:11px }
-.${CLS}-row.disabled{ opacity:.4; cursor:default }
+.${CLS}-row.disabled{ opacity:.45 }
+.${CLS}-row.disabled:not(.clickable){ cursor:default }
+.${CLS}-row.disabled.clickable{ cursor:pointer }
+.${CLS}-row-badge{ flex:0 0 auto; font-size:10px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; padding:1px 6px; border:1px solid currentColor; border-radius:999px }
 .${CLS}-row-text{ flex:1 1 auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .${CLS}-row-text:hover{ flex:1 1 auto; }
 .${CLS}-empty{
@@ -124,6 +128,12 @@
   pointer-events:none;
 }
 .${CLS}-tip[hidden]{ display:none !important }
+@media (pointer:coarse){
+  .${CLS}-btn{ touch-action:manipulation; -webkit-tap-highlight-color:transparent }
+  .${CLS}-row{ padding:11px 10px; touch-action:manipulation; -webkit-tap-highlight-color:transparent }
+  .${CLS}-search input{ font-size:16px }
+  .${CLS}-list{ max-height:min(320px, 50dvh) }
+}
 `;
 
     function t(s) { try { return window.framework?.translate?.(s) || s; } catch { return s; } }
@@ -276,17 +286,31 @@
             row.type = 'button';
             row.className = `${CLS}-row`;
             row.dataset.idx = String(opt.index);
-            if (opt.disabled) row.classList.add('disabled');
-            else if (opt.selected) row.classList.add('selected');
+            // Disabled providers stay visible (greyed + badge) and remain
+            // clickable/selectable; disabled model rows (info entries)
+            // stay inert.
+            const groupDisabled = opt.parentElement?.tagName === 'OPTGROUP' && opt.parentElement.disabled;
+            const isDisabled = opt.disabled || groupDisabled;
+            const clickable = kind === 'provider';
+            if (isDisabled) row.classList.add('disabled');
+            if (isDisabled && clickable) row.classList.add('clickable');
+            if (opt.selected) row.classList.add('selected');
+            if (isDisabled) row.setAttribute('aria-disabled', 'true');
             const name = label(opt);
             const txt = document.createElement('span');
             txt.className = `${CLS}-row-text`;
             txt.textContent = name;
             row.appendChild(txt);
+            if (isDisabled && clickable) {
+                const badge = document.createElement('span');
+                badge.className = `${CLS}-row-badge`;
+                badge.textContent = t('disabled');
+                row.appendChild(badge);
+            }
             return row;
         }
 
-        function rows() { return [...list.querySelectorAll(`.${CLS}-row:not(.disabled)`)]; }
+        function rows() { return [...list.querySelectorAll(`.${CLS}-row:not(.disabled), .${CLS}-row.clickable`)]; }
 
         function highlight(idx) {
             const all = rows();
@@ -364,9 +388,11 @@
         function cancelClose() { clearTimeout(timer); }
 
         function pick(row) {
-            if (!row || row.classList.contains('disabled')) return;
+            if (!row || (row.classList.contains('disabled') && !row.classList.contains('clickable'))) return;
             const opt = select.options[+row.dataset.idx];
-            if (!opt || opt.disabled) return;
+            if (!opt) return;
+            const groupDisabled = opt.parentElement?.tagName === 'OPTGROUP' && opt.parentElement.disabled;
+            if ((opt.disabled || groupDisabled) && kind !== 'provider') return;
             select.selectedIndex = opt.index;
             select.dispatchEvent(new Event('input', { bubbles: true }));
             select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -385,8 +411,14 @@
             if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
             delayClose();
         });
-        panel.addEventListener('pointerenter', cancelClose);
-        panel.addEventListener('pointerleave', delayClose);
+        panel.addEventListener('pointerenter', e => {
+            if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+            cancelClose();
+        });
+        panel.addEventListener('pointerleave', e => {
+            if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+            delayClose();
+        });
 
         // Click toggle
         btn.addEventListener('click', e => { e.preventDefault(); isOpen ? close() : open({ focus: true }); });
@@ -410,6 +442,7 @@
 
         // List interaction
         list.addEventListener('pointerover', e => {
+            if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
             const row = e.target.closest(`.${CLS}-row`);
             if (row === tipRow) return;
             tipRow = row;
@@ -421,7 +454,7 @@
             } else {
                 hideTip();
             }
-            if (row.classList.contains('disabled')) return;
+            if (row.classList.contains('disabled') && !row.classList.contains('clickable')) return;
             const all = rows(), i = all.indexOf(row);
             if (i !== activeIdx) highlight(i);
         });
@@ -443,6 +476,8 @@
         // Close on window blur
         function onBlur() { close(); }
 
+        function onResize() { if (isOpen) pos(); }
+        window.addEventListener('resize', onResize);
         document.addEventListener('pointerdown', onDown, true);
         document.addEventListener('scroll', onScroll, true);
         document.addEventListener('keydown', onKey, true);
@@ -466,7 +501,7 @@
 
         // Auto-open if pointer already hovering when addon loads
         requestAnimationFrame(() => {
-            try { if (G.ready && btn.matches(':hover')) open(); } catch {}
+            try { if (G.ready && !window.matchMedia('(pointer:coarse)').matches && btn.matches(':hover')) open(); } catch {}
         });
 
         const inst = {
@@ -479,6 +514,7 @@
                 document.removeEventListener('keydown', onKey, true);
                 document.removeEventListener('focusin', onFocusIn, true);
                 window.removeEventListener('blur', onBlur);
+                window.removeEventListener('resize', onResize);
                 panel.remove();
                 if (wrap.parentNode) wrap.parentNode.insertBefore(select, wrap);
                 wrap.remove();
@@ -493,14 +529,11 @@
 
     // ── Init / Teardown ──────────────────────────────────────────────
     function init() {
-        function isTouchDevice() {
-            return (
-                navigator.maxTouchPoints > 0 ||
-                window.matchMedia('(pointer: coarse)').matches ||
-                'ontouchstart' in window
-            );
-        }
-        if (isTouchDevice()) return;
+        // Touch included: the native <select> cannot pick disabled
+        // providers, so the custom menu (greyed + badge, still
+        // clickable) must run there too. Hover handlers are gated to
+        // mouse/pen; on touch the trigger click toggles the panel and
+        // an outside tap closes it.
         if (G.ready) return;
         G.ready = true;
         injectCSS();
@@ -525,7 +558,7 @@
         id: 'builtin:select-menu',
         name: 'Hover Select Menus',
         version: '2.0.0',
-        description: 'Provider and model menus that open on hover with search filter and selected-value display.',
+        description: 'Provider and model menus that open on hover or tap with search filter and selected-value display.',
         author: 'g4f',
         builtin: true,
         permissions: ['dom:read', 'dom:write'],
