@@ -11,13 +11,15 @@
       send custom HTTP headers. Keep it in sync with the resources the chat
       actually loads:
         - cdn.jsdelivr.net / esm.run / js.puter.com: CDN scripts and ESM imports
+        - Diffusers.js (@huggingface/diffusers, pinned) loads from
+          cdn.jsdelivr.net; model weights via connect-src https: (HF Hub)
         - www.youtube.com: YouTube IFrame API and embeds
         - connect-src https:/wss: arbitrary OpenAI-compatible provider APIs
         - 'unsafe-inline' / 'unsafe-eval': inline bootstrap scripts and the
           addon loader (new Function); removing them breaks the app
       frame-ancestors/report-uri are omitted because browsers ignore them in
       meta-delivered policies.
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://g4f.dev https://cdn.jsdelivr.net https://esm.run https://js.puter.com https://www.youtube.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://g4f.dev https: http://localhost:* http://127.0.0.1:*; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' https: wss: blob: https://g4f.dev data: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; media-src 'self' data: blob: https: http://localhost:* http://127.0.0.1:*; frame-src 'self' data: blob: https://g4f.dev https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self' blob: https://g4f.dev; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://g4f.dev https://cdn.jsdelivr.net https://esm.run https://js.puter.com https://www.youtube.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://g4f.dev https: http://localhost:* http://127.0.0.1:*; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' https: wss: blob: https://g4f.dev data: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; media-src 'self' data: blob: https: http://localhost:* http://127.0.0.1:*; frame-src 'self' data: blob: https://g4f.dev https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self' blob: https://g4f.dev https://cdn.jsdelivr.net; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
     -->
     <title>Chat · GPT4Free</title>
     <meta name="description" content="A free AI chat with many models and providers in one place: switch models, attach files and images, use voice, and keep conversations on your device." />

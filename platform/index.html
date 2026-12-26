@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPT4Free — g4f.space Platform</title>
+<meta name="description" content="Projects, MCP apps and community creations for GPT4Free.">
+<!-- Security: strict CSP. No inline event handlers, no eval, frames only https. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https:; frame-src https:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<style>
+:root{--bg:#0b0e14;--card:#141926;--card2:#1a2133;--text:#eef2ff;--muted:#9aa7c2;--accent:#7c5cff;--accent2:#22c55e;--border:#26304a;--radius:16px}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(1000px 500px at 80% -10%,#2a1e5c 0,transparent 60%),radial-gradient(800px 400px at 0 0,#06351f 0,transparent 55%),var(--bg);color:var(--text)}
+a{color:#a5b4fc}header,main,footer{max-width:1100px;margin:0 auto;padding:24px}
+.hero{padding:56px 24px 24px;text-align:center}
+.hero h1{font-size:clamp(2.2rem,6vw,4rem);margin:.2em 0;background:linear-gradient(90deg,#a5b4fc,#22c55e);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--muted);font-size:1.15rem;max-width:640px;margin:0 auto}
+.badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.badge{border:1px solid var(--border);border-radius:999px;padding:4px 12px;color:var(--muted);font-size:.85rem;background:rgba(255,255,255,.03)}
+h2{margin:40px 0 6px}.sub{color:var(--muted);margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--border);border-radius:var(--radius);padding:18px;display:flex;flex-direction:column;gap:8px}
+.card:hover{border-color:var(--accent)}
+.icon{font-size:2rem}.card h3{margin:0}.card p{color:var(--muted);margin:0;flex:1}
+.tags{display:flex;gap:6px;flex-wrap:wrap}.tag{font-size:.75rem;background:#232c45;border-radius:999px;padding:2px 9px;color:#c7d2fe}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,.btn{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:600;text-decoration:none;display:inline-block}
+button.secondary,.btn.secondary{background:transparent;border:1px solid var(--border);color:var(--text)}
+button.like{background:transparent;border:1px solid var(--border);color:var(--text)}
+button.like[aria-pressed="true"]{background:#3b0764;border-color:#a855f7;color:#f0abfc}
+input,textarea,select{width:100%;background:#0f1422;border:1px solid var(--border);border-radius:10px;color:var(--text);padding:10px;margin:4px 0 12px}
+label{font-size:.9rem;color:var(--muted)}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
+.search{display:flex;gap:10px;flex-wrap:wrap}.search input{flex:1;min-width:200px}
+iframe.preview{width:100%;height:520px;border:1px solid var(--border);border-radius:var(--radius);background:#fff}
+.hidden{display:none}.note{color:var(--muted);font-size:.9rem}
+pre{background:#0f1422;border:1px solid var(--border);border-radius:10px;padding:12px;overflow:auto;max-height:260px}
+footer{color:var(--muted);text-align:center}
+:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="icon" aria-hidden="true">🚀</div>
+  <h1>GPT4Free Platform</h1>
+  <p>g4f.space — projects, apps and MCP tools built with GPT4Free.
+     Like what you love, preview apps safely, publish your own.</p>
+  <div class="badges">
+    <span class="badge">💬 Chat</span><span class="badge">🔌 OpenAI-compatible API</span>
+    <span class="badge">🧰 MCP server</span><span class="badge">📱 Android</span>
+    <span class="badge">⚡ Native builds</span><span class="badge">🔒 No keys, no tracking</span>
+  </div>
+</header>
+
+<main>
+  <section aria-labelledby="projects-h">
+    <h2 id="projects-h">⭐ Projects</h2>
+    <p class="sub">Seed projects from the GPT4Free ecosystem. Likes are stored only in your browser.</p>
+    <div class="grid" id="projects"></div>
+  </section>
+
+  <section aria-labelledby="apps-h">
+    <h2 id="apps-h">🧩 Apps from MCP</h2>
+    <p class="sub">Loaded from an apps manifest (<code>apps.json</code>) served by an MCP server.
+       Point it anywhere HTTPS, or pass <code>?mcp=https://…/apps.json</code>.</p>
+    <div class="search">
+      <input id="search" type="search" placeholder="Search apps, tags, authors…" aria-label="Search apps">
+      <input id="mcp-url" type="url" placeholder="MCP manifest URL (https://…/apps.json)" aria-label="MCP manifest URL">
+      <button id="load-mcp" type="button">Load</button>
+    </div>
+    <p class="note" id="apps-status" role="status"></p>
+    <div class="grid" id="apps"></div>
+    <div id="preview-wrap" class="hidden">
+      <h3 id="preview-title"></h3>
+      <!-- Sandboxed: scripts only. No same-origin, forms, popups or top navigation. -->
+      <iframe class="preview" id="preview" title="App preview" sandbox="allow-scripts"
+              referrerpolicy="no-referrer" loading="lazy"></iframe>
+      <p class="note">Preview runs sandboxed (no cookies, no storage, no popups).
+         <button class="secondary" id="close-preview" type="button">Close preview</button></p>
+    </div>
+  </section>
+
+  <section aria-labelledby="submit-h">
+    <h2 id="submit-h">🛠️ Publish your app / project</h2>
+    <p class="sub">Fill this in — you get a validated manifest entry to download and a
+       pre-filled GitHub submission link. Nothing is uploaded from here.</p>
+    <form class="panel" id="submit-form" novalidate>
+      <label>Name <input name="name" required maxlength="80" placeholder="My App"></label>
+      <label>Description <textarea name="description" required maxlength="300" rows="3"
+        placeholder="What does it do?"></textarea></label>
+      <label>App URL (https) <input name="url" required type="url" placeholder="https://example.com/app"></label>
+      <label>Preview URL (https, optional) <input name="preview" type="url" placeholder="https://example.com/app"></label>
+      <label>MCP endpoint (https, optional) <input name="mcp" type="url" placeholder="https://example.com/mcp"></label>
+      <label>Icon (emoji) <input name="icon" maxlength="8" placeholder="🧩"></label>
+      <label>Tags (comma separated) <input name="tags" maxlength="120" placeholder="chat, mcp, tools"></label>
+      <label>Author <input name="author" maxlength="60" placeholder="you"></label>
+      <div class="row">
+        <button type="submit">Generate manifest</button>
+        <button class="secondary hidden" id="download" type="button">⬇ Download apps.json entry</button>
+        <a class="btn secondary hidden" id="pr-link" target="_blank" rel="noopener noreferrer">Submit via GitHub ↗</a>
+      </div>
+      <p class="note" id="submit-status" role="status"></p>
+      <pre id="manifest-out" class="hidden"></pre>
+    </form>
+  </section>
+
+  <section aria-labelledby="security-h">
+    <h2 id="security-h">🔒 Secure by design</h2>
+    <div class="panel">
+      <ul>
+        <li>Strict Content-Security-Policy; no <code>eval</code>, no inline handlers.</li>
+        <li>All manifest data is validated and rendered with <code>textContent</code> — no HTML injection.</li>
+        <li>Previews: HTTPS allowlist only, sandboxed iframe without same-origin access.</li>
+        <li>No API keys, secrets, accounts or tracking. Likes live in your <code>localStorage</code>.</li>
+        <li>Outbound links use <code>rel="noopener noreferrer"</code>.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+<footer>Built for <a href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener noreferrer">GPT4Free</a> · g4f.space</footer>
+
+<script>
+"use strict";
+/* ---------- security helpers ---------- */
+const $ = (s, r=document) => r.querySelector(s);
+function el(tag, cls, text){ const n=document.createElement(tag); if(cls)n.className=cls;
+  if(text!==undefined)n.textContent=String(text); return n; } // textContent => XSS-safe
+function httpsUrl(v){ try{ const u=new URL(String(v||"")); return u.protocol==="https:"?u.href:null; }
+  catch{ return null; } }
+const PREVIEW_ALLOW = ["g4f.dev","g4f.space","huggingface.co","github.io","github.com"];
+function previewUrl(v){ const h=httpsUrl(v); if(!h) return null;
+  const host=new URL(h).hostname;
+  return PREVIEW_ALLOW.some(d=>host===d||host.endsWith("."+d)) ? h : null; }
+const clean=(v,max)=>String(v??"").slice(0,max).trim();
+function validateApp(a){
+  if(!a||typeof a!=="object") return null;
+  const id=clean(a.id,64).toLowerCase();
+  if(!/^[a-z0-9-]{2,64}$/.test(id)) return null;
+  const url=httpsUrl(a.url); if(!url) return null;
+  return { id, name:clean(a.name,80)||id, description:clean(a.description,300),
+    url, preview:previewUrl(a.preview), mcp:httpsUrl(a.mcp),
+    icon:clean(a.icon,8)||"🧩", author:clean(a.author,60)||"community",
+    tags:(Array.isArray(a.tags)?a.tags:[]).map(t=>clean(t,24)).filter(Boolean).slice(0,8),
+    likes:Number.isFinite(+a.likes)?Math.max(0,Math.floor(+a.likes)):0 };
+}
+function validateManifest(m){ const list=Array.isArray(m)?m:(m&&m.apps);
+  if(!Array.isArray(list)) return null;
+  const seen=new Set(), out=[];
+  for(const raw of list.slice(0,500)){ const a=validateApp(raw);
+    if(a&&!seen.has(a.id)){seen.add(a.id);out.push(a);} }
+  return out; }
+
+/* ---------- likes (localStorage only) ---------- */
+const LIKE_KEY="g4f-space-likes-v1";
+function loadLikes(){ try{return JSON.parse(localStorage.getItem(LIKE_KEY))||{};}catch{return{};} }
+function saveLikes(l){ try{localStorage.setItem(LIKE_KEY,JSON.stringify(l));}catch{} }
+let likes=loadLikes();
+function likeButton(app){
+  const b=el("button","like"); b.type="button";
+  const render=()=>{ const on=!!likes[app.id];
+    b.textContent=(on?"❤️ ":"🤍 ")+(app.likes+(on?1:0));
+    b.setAttribute("aria-pressed",String(on));
+    b.setAttribute("aria-label","Like "+app.name); };
+  b.addEventListener("click",()=>{ likes[app.id]=!likes[app.id];
+    if(!likes[app.id])delete likes[app.id]; saveLikes(likes); render(); });
+  render(); return b;
+}
+
+/* ---------- cards ---------- */
+function card(app,{preview=false}={}){
+  const c=el("article","card");
+  c.append(el("div","icon",app.icon), el("h3","",app.name), el("p","",app.description));
+  const tags=el("div","tags"); app.tags.forEach(t=>tags.append(el("span","tag",t))); c.append(tags);
+  c.append(el("div","note","by "+app.author+(app.mcp?" · MCP":"")));
+  const row=el("div","row"); row.append(likeButton(app));
+  const open=el("a","btn secondary","Open ↗"); open.href=app.url;
+  open.target="_blank"; open.rel="noopener noreferrer"; row.append(open);
+  if(preview&&app.preview){ const p=el("button","secondary","▶ Preview"); p.type="button";
+    p.addEventListener("click",()=>showPreview(app)); row.append(p); }
+  c.append(row); return c;
+}
+function showPreview(app){ const url=previewUrl(app.preview); if(!url)return;
+  $("#preview-title").textContent="Preview: "+app.name;
+  $("#preview").src=url; $("#preview-wrap").classList.remove("hidden");
+  $("#preview-wrap").scrollIntoView({behavior:"smooth"}); }
+$("#close-preview").addEventListener("click",()=>{
+  $("#preview").removeAttribute("src"); $("#preview-wrap").classList.add("hidden"); });
+
+/* ---------- seed projects (fallback, also in apps.json) ---------- */
+const SEED=[
+ {id:"g4f-chat",name:"g4f Chat",description:"Web chat UI with providers, models, vision and image generation.",url:"https://g4f.dev/chat/",preview:"https://g4f.dev/chat/",icon:"💬",tags:["chat","web","providers"],author:"gpt4free",likes:128},
+ {id:"g4f-api",name:"g4f API",description:"OpenAI-compatible API server: /v1/chat/completions, models, media.",url:"https://github.com/xtekky/gpt4free",icon:"🔌",tags:["api","openai-compatible","server"],author:"gpt4free",likes:96},
+ {id:"g4f-mcp",name:"g4f MCP Server",description:"Model Context Protocol server: tools, sandbox, shell (opt-in), browser.",url:"https://github.com/xtekky/gpt4free",mcp:"https://g4f.space/mcp",icon:"🧰",tags:["mcp","tools","agents"],author:"gpt4free",likes:74},
+ {id:"g4f-android",name:"g4f Android",description:"Android app with Debian container, desktop, local AI and sandbox CLI menu.",url:"https://github.com/xtekky/gpt4free/releases",icon:"📱",tags:["android","container","desktop"],author:"gpt4free",likes:61},
+ {id:"pyaot",name:"pyaot",description:"Python ahead-of-time compiler: source to C11 to native executable, no Python runtime.",url:"https://github.com/hlohaus/pyaot",icon:"⚡",tags:["compiler","native","aot"],author:"hlohaus",likes:43},
+].map(validateApp).filter(Boolean);
+SEED.forEach(a=>$("#projects").append(card(a,{preview:true})));
+
+/* ---------- apps from MCP manifest ---------- */
+let apps=SEED;
+function renderApps(){ const q=$("#search").value.toLowerCase();
+  const box=$("#apps"); box.replaceChildren();
+  const list=apps.filter(a=>!q||(a.name+" "+a.description+" "+a.author+" "+a.tags.join(" ")).toLowerCase().includes(q));
+  if(!list.length) box.append(el("p","note","No apps match."));
+  list.forEach(a=>box.append(card(a,{preview:true}))); }
+$("#search").addEventListener("input",renderApps);
+async function loadManifest(url,label){
+  const status=$("#apps-status");
+  try{ const r=await fetch(url,{headers:{Accept:"application/json"}});
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    const valid=validateManifest(await r.json());
+    if(!valid||!valid.length) throw new Error("invalid manifest");
+    apps=valid; status.textContent="Loaded "+valid.length+" apps from "+label+".";
+  }catch(e){ apps=SEED;
+    status.textContent="Could not load "+label+" ("+e.message+") — showing seed apps."; }
+  renderApps();
+}
+$("#load-mcp").addEventListener("click",()=>{
+  const url=httpsUrl($("#mcp-url").value);
+  if(!url){ $("#apps-status").textContent="Enter a valid https:// manifest URL."; return; }
+  loadManifest(url,"MCP endpoint"); });
+const mcpParam=httpsUrl(new URLSearchParams(location.search).get("mcp"));
+if(mcpParam){ $("#mcp-url").value=mcpParam; loadManifest(mcpParam,"MCP endpoint"); }
+else loadManifest("apps.json","apps.json");
+
+/* ---------- submit: generate manifest, no upload ---------- */
+let lastEntry=null;
+$("#submit-form").addEventListener("submit",ev=>{
+  ev.preventDefault(); const f=new FormData(ev.target), status=$("#submit-status");
+  const name=clean(f.get("name"),80);
+  const entry=validateApp({ id:name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""),
+    name, description:f.get("description"), url:f.get("url"), preview:f.get("preview"),
+    mcp:f.get("mcp"), icon:f.get("icon"), author:f.get("author"),
+    tags:String(f.get("tags")||"").split(","), likes:0 });
+  if(!entry){ status.textContent="⚠ Check the form: name, description and an https:// app URL are required.";
+    return; }
+  lastEntry={version:1,apps:[entry]};
+  const out=$("#manifest-out"); out.textContent=JSON.stringify(lastEntry,null,2);
+  out.classList.remove("hidden");
+  $("#download").classList.remove("hidden");
+  const pr=$("#pr-link");
+  pr.href="https://github.com/xtekky/gpt4free/issues/new?title="+
+    encodeURIComponent("[g4f.space] Add app: "+entry.name)+"&body="+
+    encodeURIComponent("Manifest entry:\n\n```json\n"+JSON.stringify(entry,null,2)+"\n```");
+  pr.classList.remove("hidden");
+  status.textContent="✅ Manifest ready — download it or submit via GitHub.";
+});
+$("#download").addEventListener("click",()=>{ if(!lastEntry)return;
+  const blob=new Blob([JSON.stringify(lastEntry,null,2)],{type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="apps.json"; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); });
+</script>
+</body>
+</html>

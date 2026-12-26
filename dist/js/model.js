@@ -27,7 +27,7 @@ function getModelLabel(model) {
     }
     label = cleanModelLabel(label);
     if (model.default) {
-        label += ` (${window?.framework?.translate ? framework.translate("default") : "default"})`;
+        label += ` (${globalThis.window?.framework?.translate ? framework.translate("default") : "default"})`;
     }
     if (model.cost_label) {
         label += ` (${model.cost_label})`;
