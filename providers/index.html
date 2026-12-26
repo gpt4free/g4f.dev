@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Providers - GPT4Free | Browse 100+ Free AI Models</title>
+<meta name="description" content="Browse all AI providers supported by GPT4Free. Find free AI chat, image generation, and text models from OpenAI, Anthropic, Google, Meta, and more.">
+<meta name="keywords" content="AI providers, GPT4Free, free AI, OpenAI, Anthropic, Google AI, Meta AI, text generation, image generation, AI chat, free AI models">
+<meta name="author" content="GPT4Free Team">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AI Providers - GPT4Free">
+<meta property="og:description" content="Browse all AI providers supported by GPT4Free. Free access to 100+ AI models.">
+<meta property="og:url" content="https://g4f.dev/providers/">
+<meta property="og:site_name" content="GPT4Free">
+<meta property="og:image" content="https://g4f.dev/dist/img/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AI Providers - GPT4Free">
+<meta name="twitter:description" content="Browse all AI providers supported by GPT4Free. Free access to 100+ AI models.">
+<meta name="twitter:image" content="https://g4f.dev/dist/img/og-image.png">
+<link rel="canonical" href="https://g4f.dev/providers/">
+<link rel="icon" href="/dist/img/g4f.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/dist/css/all.min.css">
+<link rel="stylesheet" href="/dist/css/theme.css">
+<link rel="stylesheet" href="/dist/css/app.css">
+<script src="/dist/js/framework.js"></script>
+<script src="/dist/js/site.js" defer></script>
+<style>
+/* Providers grid + detail, matching g4f.space/providers (pass.g4f.space).
+   Colours come from dist/css/theme.css (g4f.dev accent) via variables. */
+.providers-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1.5rem}
+.provider-card{padding:1.75rem;cursor:pointer;position:relative;overflow:hidden}
+.provider-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(to right,transparent,var(--accent-light),transparent);opacity:0;transition:opacity .3s ease}
+.provider-card:hover::before{opacity:1}
+.provider-name{font-size:1.25rem;font-weight:700;margin-bottom:.75rem;color:var(--text-primary)}
+.provider-url{color:var(--accent-light);font-size:.9rem;margin-bottom:.6rem;word-break:break-all}
+.provider-details{font-size:.85rem;line-height:1.6;color:var(--text-secondary)}
+.provider-details strong{color:var(--accent-light)}
+.provider-actions{display:flex;gap:.6rem;margin-top:1.25rem;padding-top:1.25rem;border-top:1px solid var(--border-card)}
+.no-providers{text-align:center;padding:4rem;color:var(--warning)}
+.detail-header h1{font-size:2.6rem;font-weight:900;letter-spacing:-1px;margin:0 0 .35rem;background:linear-gradient(135deg,var(--text-primary) 0%,var(--text-secondary) 50%,var(--accent-light) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.detail-subtitle{color:var(--text-muted);margin:0 0 1.75rem;font-size:.95rem}
+.nav-prev-next{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:2rem;flex-wrap:wrap}
+.nav-prev-next-bottom{margin-top:2rem}
+.nav-btn{padding:.6rem 1.2rem;border-radius:var(--radius-sm);text-decoration:none;font-weight:600;font-size:.9rem;transition:all .2s ease;border:1px solid var(--border-card);background:var(--bg-card);color:var(--text-primary)}
+.nav-btn:hover{background:var(--bg-card-hover);border-color:var(--accent-light);box-shadow:0 6px 20px var(--accent-glow)}
+.nav-prev{color:var(--accent-light)}
+.nav-next{color:var(--accent-light)}
+.nav-back{color:var(--text-secondary)}
+.detail-grid{display:grid;gap:1.5rem;margin-bottom:1.5rem}
+.detail-card{padding:1.75rem}
+.detail-card h2{font-size:1.1rem;font-weight:800;margin:0 0 1rem;color:var(--accent-light)}
+.attr-table{width:100%;border-collapse:collapse;font-size:.9rem}
+.attr-table th{text-align:left;padding:.6rem .75rem;color:var(--text-muted);font-weight:600;border-bottom:1px solid var(--border-card);white-space:nowrap}
+.attr-table td{padding:.6rem .75rem;border-bottom:1px solid rgba(255,255,255,.05);color:var(--text-primary);word-break:break-all}
+.attr-table a{color:var(--accent-light);text-decoration:none}
+.attr-table a:hover{text-decoration:underline}
+.screenshot-section{text-align:center}
+.screenshot-caption{font-size:.8rem;color:var(--text-muted);margin-top:.5rem}
+.provider-logo{border-radius:16px;object-fit:cover;background:rgba(255,255,255,.06);border:1px solid var(--border-card);max-width:100%}
+.model-list,.param-list{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.5rem}
+.model-list li,.param-list li{background:rgba(255,90,31,.12);border:1px solid rgba(255,115,64,.35);color:var(--accent-light);padding:.3rem .7rem;border-radius:6px;font-size:.85rem;font-family:ui-monospace,monospace}
+.detail-models{margin-bottom:1.5rem}
+</style>
+</head>
+<body class="translate">
+<header class="site-header is-solid"><div class="wrap">
+<a class="brand" href="/"><img src="/dist/img/g4f.svg" alt="" width="24" height="24"><span>GPT4Free</span></a>
+<nav class="nav" id="site-nav" aria-label="Main"><a href="/chat/">Chat</a><a href="/providers/" aria-current="page">Providers</a><a href="/models.html">Models</a><a href="/platform/">Platform</a><a href="/docs/">Docs</a><a href="/apps/">Apps</a><a href="/community.html">Community</a></nav>
+<div class="header-actions"><a class="btn btn-primary btn-sm" href="/chat/">Open chat</a></div></div></header>
+<main class="main-container" id="content">
+<div class="page-header"><h1>Available Providers</h1><p>Browse the list of AI providers supported by G4F</p></div>
+<div class="no-providers" id="state">Loading providers...</div>
+</main>
+<footer class="footer"><p>&copy; 2026 G4F Framework. All Rights Reserved. | <a href="https://github.com/xtekky/gpt4free" target="_blank" rel="noopener noreferrer">GitHub Repository</a></p></footer>
+<script>
+(() => {
+  // Live data: the same backend that renders g4f.space/providers.
+  // /providers lists the working providers (AnyProvider excluded there);
+  // /models maps provider name -> model ids.
+  const API = "https://g4f.space/backend-api/v2";
+  const FALLBACK = "https://raw.githubusercontent.com/xtekky/gpt4free/main/g4f/providers.json";
+  // Provider website (provider.url). The backend API only exposes login_url,
+  // which differs for most providers, so keep the urls from the providers
+  // page itself; unknown providers fall back to login_url.
+  const URLS = {"AgentTools": "https://g4f.dev", "Airforce": "https://api.airforce", "Antigravity": "https://antigravity.google", "Arena": "https://arena.ai", "BingCreateImages": "https://www.bing.com/images/create", "BlackForestLabs_Flux1Dev": "https://black-forest-labs-flux-1-dev.hf.space", "BlackForestLabs_Flux1KontextDev": "https://black-forest-labs-flux-1-kontext-dev.hf.space", "BlackboxPro": "https://www.blackbox.ai", "BraveSearch": "https://search.brave.com/ask", "CachedSearch": "https://g4f.dev", "Cerebras": "https://chat.cerebras.ai", "ChatGPT": "https://chatgpt.com", "Claude": "https://claude.ai", "ClaudePlan": "https://claude.ai", "Cloudflare": "https://playground.ai.cloudflare.com", "CohereForAI_C4AI_Command": "https://coherelabs-c4ai-command.hf.space", "Copilot": "https://copilot.com", "DeepInfra": "https://deepinfra.com", "DeepSeek": "https://chat.deepseek.com", "DuckDuckGo": "https://duck.ai", "ElevenLabs": "https://elevenlabs.io", "G4FSpace": "https://g4f.dev", "GLM": "https://chat.z.ai", "Gemini": "https://gemini.google.com", "GeminiCLI": "https://cloud.google.com/code-assist", "GeminiPro": "https://ai.google.dev", "GithubCopilot": "https://github.com/copilot", "GoogleAiMode": "https://google.com", "GoogleSearch": "https://google.com", "Grok": "https://grok.com", "Groq": "https://console.groq.com/playground", "HailuoAI": "https://www.hailuo.ai", "HuggingChat": "https://huggingface.co/chat", "HuggingFace": "https://huggingface.co", "HuggingFaceMedia": "https://huggingface.co", "HuggingSpace": "https://huggingface.co/spaces", "KiloCode": "https://kilo.ai", "LlamaCpp": "https://github.com/ggml-org/llama.cpp", "MetaAI": "https://www.meta.ai", "MetaAIAccount": "https://www.meta.ai", "Nvidia": "https://build.nvidia.com", "OVHcloud": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/", "Ollama": "https://ollama.com", "OmniRoute": "http://localhost:20128", "OpenAIFM": "https://www.openai.fm", "OpenCodeFree": "https://opencode.ai", "OpenRouterFree": "https://openrouter.ai", "OpenaiAccount": "https://chatgpt.com", "OperaAria": "https://play.google.com/store/apps/details?id=com.opera.browser", "Perplexity": "https://www.perplexity.ai", "Pi": "https://pi.ai/talk", "PiFreeflow": "http://127.0.0.1:28180", "Pollinations": "https://pollinations.ai", "PollinationsAudio": "https://pollinations.ai", "PollinationsImage": "https://pollinations.ai", "Qwen": "https://chat.qwen.ai", "RelayRouter": "https://relayrouter.org", "StabilityAI_SD35Large": "https://stabilityai-stable-diffusion-3-5-large.hf.space", "TeachAnything": "https://www.teach-anything.com", "WhiteRabbitNeo": "https://www.whiterabbitneo.com", "You": "https://you.com", "YouTube": "https://youtube.com", "Yqcloud": "https://chat9.yqcloud.top"};
+  const content = document.getElementById("content");
+  const el = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  };
+  const urlOf = (p) => URLS[p.name] || p.login_url || "";
+  const detailHref = (p) => "/providers/?provider=" + encodeURIComponent(p.name);
+  const modelsOf = (models, p) =>
+    (models[p.name] || []).filter((m) => typeof m === "string" && m !== "");
+
+  function detailRow(label, value) {
+    const row = el("div", "provider-details");
+    row.append(el("strong", "", label + ":"), document.createTextNode(" " + value));
+    return row;
+  }
+
+  function card(p, models) {
+    const url = urlOf(p);
+    const node = el("div", "provider-card");
+    node.addEventListener("click", (event) => {
+      if (!event.target.closest("a")) location.href = detailHref(p);
+    });
+    node.append(el("div", "provider-name notranslate", p.name));
+    if (url) node.append(el("div", "provider-url notranslate", url));
+    const list = modelsOf(models, p);
+    if (list.length) {
+      const row = el("div", "provider-details");
+      const shown = list.slice(0, 5).join(", ") +
+        (list.length > 5 ? " (+" + (list.length - 5) + " more)" : "");
+      row.append(el("strong", "", "Models:"),
+        document.createTextNode(" "), el("span", "notranslate", shown));
+      node.append(row);
+    } else {
+      const row = el("div", "provider-details");
+      row.append(el("em", "", "No specific models"));
+      node.append(row);
+    }
+    if (p.auth) node.append(detailRow("Auth", "Required"));
+    node.append(detailRow("Status", "Working"));
+    const actions = el("div", "provider-actions");
+    const details = el("a", "btn btn-primary", "Details");
+    details.href = detailHref(p);
+    actions.append(details);
+    if (/^https?:\/\//.test(url)) {
+      const website = el("a", "btn btn-secondary", "Website");
+      website.href = url;
+      website.target = "_blank";
+      website.rel = "noopener noreferrer";
+      actions.append(website);
+    }
+    node.append(actions);
+    return node;
+  }
+
+  function renderList(providers, models) {
+    const header = el("div", "page-header");
+    header.append(el("h1", "", "Available Providers"),
+      el("p", "", "Browse the list of AI providers supported by G4F"));
+    const grid = el("div", "providers-list");
+    grid.append(...providers.map((p) => card(p, models)));
+    content.replaceChildren(header, grid);
+  }
+
+  function navRow(providers, index) {
+    const prev = providers[(index - 1 + providers.length) % providers.length];
+    const next = providers[(index + 1) % providers.length];
+    const row = el("div", "nav-prev-next");
+    const prevLink = el("a", "nav-btn nav-prev", "\u2190 " + prev.name);
+    prevLink.href = detailHref(prev);
+    const back = el("a", "nav-btn nav-back", "All Providers");
+    back.href = "/providers/";
+    const nextLink = el("a", "nav-btn nav-next", next.name + " \u2192");
+    nextLink.href = detailHref(next);
+    row.append(prevLink, back, nextLink);
+    return row;
+  }
+
+  function renderDetail(providers, models, index) {
+    const p = providers[index];
+    const url = urlOf(p);
+    const list = modelsOf(models, p);
+    document.title = p.name + " - AI Providers - GPT4Free";
+    const header = el("div", "detail-header");
+    header.append(el("h1", "notranslate", p.name),
+      el("p", "detail-subtitle",
+        "Provider #" + (index + 1) + " of " + providers.length));
+
+    const attrs = el("section", "detail-card");
+    attrs.append(el("h2", "", "Attributes"));
+    const table = el("table", "attr-table");
+    const addRow = (label, valueNode) => {
+      const tr = el("tr");
+      const td = el("td");
+      td.append(valueNode);
+      tr.append(el("th", "", label), td);
+      table.append(tr);
+    };
+    if (/^https?:\/\//.test(url)) {
+      const link = el("a", "notranslate", url);
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      addRow("URL", link);
+    } else {
+      addRow("URL", document.createTextNode("N/A"));
+    }
+    addRow("Working", document.createTextNode("\u2705 Yes"));
+    addRow("Needs Auth",
+      document.createTextNode(p.auth ? "\uD83D\uDD12 Yes" : "\uD83D\uDD13 No"));
+    const chat = el("a", "", "Open in chat");
+    chat.href = "/chat/?provider=" + encodeURIComponent(p.name);
+    addRow("Chat", chat);
+    attrs.append(table);
+
+    const shot = el("section", "detail-card screenshot-section");
+    shot.append(el("h2", "", "Logo / Screenshot"));
+    const img = el("img", "provider-logo");
+    img.alt = p.name + " logo";
+    img.loading = "lazy";
+    img.src = "https://g4f.space/logo/" + encodeURIComponent(p.name);
+    img.addEventListener("error", () => img.remove());
+    shot.append(img);
+    if (/^https?:\/\//.test(url)) {
+      const caption = el("p", "screenshot-caption", "Load screenshot from ");
+      const link = el("a", "notranslate", url);
+      link.href = "https://g4f.space/screenshot?url=" + encodeURIComponent(url);
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      caption.append(link);
+      shot.append(caption);
+    }
+
+    const grid = el("div", "detail-grid");
+    grid.append(attrs, shot);
+
+    const modelsCard = el("section", "detail-card detail-models");
+    modelsCard.append(el("h2", "", "Models (" + list.length + ")"));
+    if (list.length) {
+      const ul = el("ul", "model-list notranslate");
+      ul.append(...list.map((m) => el("li", "", m)));
+      modelsCard.append(ul);
+    } else {
+      modelsCard.append(el("p", "", "No specific models listed"));
+    }
+
+    const bottom = navRow(providers, index);
+    bottom.classList.add("nav-prev-next-bottom");
+    content.replaceChildren(header, navRow(providers, index), grid, modelsCard, bottom);
+  }
+
+  async function load() {
+    let providers = null;
+    let models = {};
+    try {
+      const [providersRes, modelsRes] = await Promise.all([
+        fetch(API + "/providers"),
+        fetch(API + "/models").catch(() => null),
+      ]);
+      if (!providersRes.ok) throw new Error(providersRes.status);
+      providers = await providersRes.json();
+      if (modelsRes && modelsRes.ok) models = await modelsRes.json();
+    } catch (error) {
+      try {
+        const res = await fetch(FALLBACK);
+        if (!res.ok) throw new Error(res.status);
+        providers = await res.json();
+      } catch (fallbackError) {
+        document.getElementById("state").textContent =
+          "Could not load providers.";
+        return;
+      }
+    }
+    providers = providers.filter((p) => p && p.name && p.name !== "AnyProvider");
+    const wanted = new URLSearchParams(location.search).get("provider") ||
+      decodeURIComponent(location.pathname.replace(/^\/providers\/?/, "").replace(/\/$/, ""));
+    const index = providers.findIndex((p) => p.name === wanted);
+    if (index >= 0) renderDetail(providers, models, index);
+    else renderList(providers, models);
+  }
+  load();
+})();
+</script>
+</body>
+</html>

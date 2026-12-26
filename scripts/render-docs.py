@@ -28,7 +28,7 @@ DOCS = ROOT / "docs"
 TEMPLATE = DOCS / "template.html"
 MANIFEST = DOCS / ".g4f-docs-manifest.json"
 # Hand-written hub pages, not rendered from Markdown.
-HUBS = {"index.html", "providers/index.html", "review/index.html", "template.html"}
+HUBS = {"index.html", "review/index.html", "template.html"}
 
 MAIN_RE = re.compile(r"<main\b[^>]*>([\s\S]*?)</main>", re.I)
 ARTICLE_RE = re.compile(r'<article class="prose docs-article" id="docs-article">\n([\s\S]*?)\n    </article>')
