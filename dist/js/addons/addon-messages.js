@@ -423,11 +423,7 @@ async function add_message_chunk(message, message_id, provider, finish_message=n
             reasoning_storage[message_id].text += message.token;
         }
         if (message.status || message.token || message.label) {
-            const reasoning_body = content_map.inner;
-            reasoning_body.innerHTML = render_reasoning(reasoning_storage[message_id]);
-            if (autoScrollEnabled) {
-                chatBody.scrollTop = chatBody.scrollHeight;
-            }
+            show_reasoning(content_map, reasoning_storage[message_id]);
         }
     } else if (message.type == "parameters") {
         if (!parameters_storage[provider]) {
@@ -491,6 +487,48 @@ function add_sources(data, message_id) {
     if (blockquote.innerHTML) {
         message_storage[message_id] += blockquote.outerHTML;
         content_storage[message_id].inner.innerHTML += blockquote.outerHTML;
+    }
+}
+
+// Streams a message (or its reasoning) into an element, see
+// addon-stream-render.js.
+function create_message_stream(element) {
+    return createStreamRenderer(element, {
+        render: renderer,
+        enhance: highlight,
+        plain: () => appStorage.getItem("renderMarkdown") == "false",
+        afterRender: () => {
+            if (autoScrollEnabled) {
+                chatBody.scrollTop = chatBody.scrollHeight;
+            }
+        },
+    });
+}
+
+// Shows the reasoning while it is streamed. This runs for every token, so only
+// what changed is updated.
+function show_reasoning(content_map, reasoning) {
+    let view = content_map.reasoning;
+    if (!view || view.body.parentNode !== content_map.inner) {
+        content_map.inner.innerHTML = render_reasoning({ ...reasoning, text: "" });
+        const text = document.createElement("div");
+        text.className = "reasoning_text";
+        view = content_map.reasoning = {
+            body: content_map.inner.querySelector(".reasoning_body"),
+            text,
+            stream: create_message_stream(text),
+        };
+        view.title = view.body.querySelector(".reasoning_title");
+    }
+    const title = reasoning_title(reasoning);
+    if (view.html !== title) {
+        view.title.innerHTML = view.html = title;
+    }
+    if (reasoning.text) {
+        if (!view.text.isConnected) {
+            view.body.appendChild(view.text);
+        }
+        view.stream.push(reasoning.text);
     }
 }
 
@@ -596,6 +634,8 @@ export default {
     load_provider_parameters,
     add_message_chunk,
     add_sources,
+    create_message_stream,
+    show_reasoning,
     renderer,
     is_stopped,
     requestWakeLock,

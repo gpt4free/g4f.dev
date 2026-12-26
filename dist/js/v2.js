@@ -1,7 +1,7 @@
-const v = "2026.12.24.1";
+const v = "2026.12.26.1";
 // "framework" is loaded as a classic script (dist/js/framework.js) by the
 // pages themselves — it no longer ships as an addon chunk.
-const addons = [["core", "globals", "worker", "load"], ["init", "chat-tools"], ["cache"], ["photoswipe", "host", "manager"], ["api-worker", "voice-preview", "baked-credits", "highlight", "renderers", "mobile-experience", "ask", "messages", "ask-gpt", "conversations", "settings", "providers-ui", "providers-models", "select-menu", "mobile", "theme-manager", "picker", "chat-transfer"]];
+const addons = [["core", "globals", "worker", "load"], ["init", "chat-tools"], ["cache"], ["photoswipe", "host", "manager"], ["api-worker", "voice-preview", "baked-credits", "highlight", "renderers", "stream-render", "mobile-experience", "ask", "messages", "ask-gpt", "conversations", "settings", "providers-ui", "providers-models", "select-menu", "mobile", "theme-manager", "picker", "chat-transfer"]];
 
 window.domReady = new Promise((resolve) => {
     if (document.readyState === "loading") {

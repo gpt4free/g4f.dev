@@ -336,18 +336,14 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
             content: media.length > 0 ? media : message || ""
         }];
     }
-    let lastValue = "";
+    const stream = create_message_stream(content_map.inner);
     requestAnimationFrame(function update() {
         if (!(message_id in message_storage)) {
+            stream.stop();
             return;
-        } else if (message_storage[message_id] != lastValue) {
-            content_storage[message_id].inner.innerHTML = renderer(message_storage[message_id]);
-            highlight(content_storage[message_id].inner);
-            lastValue = message_storage[message_id];
-            // Auto-scroll if enabled
-            if (autoScrollEnabled) {
-                chatBody.scrollTop = chatBody.scrollHeight;
-            }
+        }
+        if (message_storage[message_id]) {
+            stream.push(message_storage[message_id]);
         }
         requestAnimationFrame(update);
     });
