@@ -2,6 +2,16 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "redirects": [
     {
+      "source": "/docs/providers",
+      "destination": "/providers/",
+      "permanent": true
+    },
+    {
+      "source": "/docs/providers/:path*",
+      "destination": "/providers/",
+      "permanent": true
+    },
+    {
       "source": "/challenge",
       "destination": "https://g4f.space/challenge",
       "permanent": true
@@ -24,23 +34,47 @@
   ],
   "rewrites": [
     {
+      "source": "/providers/:name",
+      "destination": "/providers/?provider=:name"
+    },
+    {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": "polli.g4f.dev" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "polli.g4f.dev"
+        }
+      ],
       "destination": "/api/pollinations?path=/:path*"
     },
     {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": "open.g4f.dev" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "open.g4f.dev"
+        }
+      ],
       "destination": "/api/openrouter?path=/:path*"
     },
     {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": "nvidea.g4f.dev" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "nvidea.g4f.dev"
+        }
+      ],
       "destination": "/api/nvidia?path=/:path*"
     },
     {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": "nvidia.g4f.dev" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "nvidia.g4f.dev"
+        }
+      ],
       "destination": "/api/nvidia?path=/:path*"
     },
     {

@@ -30,15 +30,15 @@
 
 ### Individual clients available for:
 
-See the full [Providers Documentation](/docs/providers/) for detailed usage guides.
+See the full [Providers Documentation](/providers/) for detailed usage guides.
 
-- [Pollinations AI](providers/pollinations.md)
-- [Puter AI](providers/puter.md)
-- [HuggingFace](providers/huggingface.md)
-- [Ollama](providers/ollama.md)
-- [Gemini](providers/gemini.md)
-- [OpenAI Chat](providers/openai.md)
-- [Perplexity](providers/perplexity.md)
+- [Pollinations AI](/providers/?provider=Pollinations)
+- [Puter AI](/providers/?provider=Puter)
+- [HuggingFace](/providers/?provider=HuggingFace)
+- [Ollama](/providers/?provider=Ollama)
+- [Gemini](/providers/?provider=Gemini)
+- [OpenAI Chat](/providers/?provider=OpenaiChat)
+- [Perplexity](/providers/?provider=Perplexity)
 
 ### How to choose a base URL
 - If you want a local or self-hosted instance, you can use:
