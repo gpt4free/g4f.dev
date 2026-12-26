@@ -72,6 +72,18 @@ bucket_name = "g4f-members"
 binding = "USAGE_DB"
 database_id = "d48cfe96-5452-4995-aa2d-58c0ec60045f"
 
+# Public live chat room (g4f.dev/chat/ panel, wss://g4f.space/live-chat/ws).
+# SQLite-backed Durable Object: one global "public" room, ephemeral bounded
+# history. Deploying this config runs the migration below; the static site
+# alone cannot enable the room.
+[[durable_objects.bindings]]
+name = "LIVE_CHAT_ROOM"
+class_name = "LiveChatRoom"
+
+[[migrations]]
+tag = "live-chat-v1"
+new_sqlite_classes = ["LiveChatRoom"]
+
 [vars]
 API_KEY_SALT = ""  # Set via: npx wrangler secret put API_KEY_SALT
 # Max accepted request body in bytes for API-worker routes (10 MiB by default).
