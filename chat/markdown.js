@@ -69,6 +69,62 @@
     }
   }
 
+  const REASONING_TAG = /<(\/)?(details|summary)(\s[^>]*)?>/gi;
+
+  const LIST_ITEM = /^(\s*)([-*+]|\d{1,9}[.)])(\s+)(.*)$/;
+  const FENCE = /^\s*(`{3,}|~{3,})\s*([\w+#.-]*)[^`]*$/;
+  const closesFence = (line, marker) => {
+    const text = line.trim();
+    return text.length >= marker.length && text === marker[0].repeat(text.length);
+  };
+  const indentOf = (line) => line.match(/^\s*/)[0].replace(/\t/g, "    ").length;
+
+  // A list from lines[start] on. Items may contain nested lists, code and
+  // paragraphs, and blank lines between items do not end the list.
+  function list(lines, start, opts) {
+    const first = lines[start].match(LIST_ITEM);
+    const ordered = /\d/.test(first[2]);
+    const indent = indentOf(lines[start]);
+    const items = [];
+    let i = start;
+    const isSibling = (line) => {
+      const m = line.match(LIST_ITEM);
+      return !!m && /\d/.test(m[2]) === ordered && indentOf(line) < indent + 2;
+    };
+    const nextText = (at) => { while (at < lines.length && !lines[at].trim()) at++; return at; };
+    while (i < lines.length && isSibling(lines[i])) {
+      const m = lines[i].match(LIST_ITEM);
+      const width = Math.min(indentOf(lines[i]) + m[2].length + m[3].length, indent + 6);
+      const body = [m[4]];
+      let fence = (m[4].match(FENCE) || [])[1];
+      i++;
+      while (i < lines.length) {
+        const line = lines[i];
+        if (fence) {
+          if (closesFence(line, fence)) fence = null;
+        } else if (!line.trim()) {
+          const next = nextText(i);
+          if (next === lines.length || indentOf(lines[next]) < indent + 2) break;
+        } else if (indentOf(line) < indent + 2) {
+          break;
+        } else {
+          fence = (line.match(FENCE) || [])[1];
+        }
+        body.push(line.replace(/\t/g, "    ").replace(new RegExp("^ {0," + width + "}"), ""));
+        i++;
+      }
+      // The text up to the first nested block belongs to the item itself.
+      let text = 0;
+      while (text < body.length && body[text].trim() && !FENCE.test(body[text]) && (text === 0 || !/^\s*(>|#{1,6}\s|\|)/.test(body[text])) && (text === 0 || !LIST_ITEM.test(body[text]))) text++;
+      items.push("<li>" + inline(body.slice(0, text).map((l) => l.trim()).join("\n")).replace(/\n/g, "<br>") + render(body.slice(text).join("\n"), opts) + "</li>");
+      const next = nextText(i);
+      if (next < lines.length && isSibling(lines[next])) i = next;
+    }
+    const number = parseInt(first[2], 10);
+    const tag = ordered ? "ol" : "ul";
+    return { next: i, html: "<" + tag + (ordered && number !== 1 ? ' start="' + number + '"' : "") + ">" + items.join("") + "</" + tag + ">" };
+  }
+
   function inline(text) {
     const codes = [];
     let s = text.replace(/`([^`\n]+)`/g, (_, c) => { codes.push(c); return "\u0000" + (codes.length - 1) + "\u0000"; });
@@ -82,7 +138,7 @@
       });
     // Preserve reasoning tags injected by the chat framework.
     const htmlTags = [];
-    s = s.replace(/<(\/)?(details|summary)(\s[^>]*)?>/gi, (m) => { htmlTags.push(m); return "\u0001" + (htmlTags.length - 1) + "\u0001"; });
+    s = s.replace(REASONING_TAG, (m) => { htmlTags.push(m); return "\u0001" + (htmlTags.length - 1) + "\u0001"; });
     s = esc(s);
     s = s.replace(/\u0001(\d+)\u0001/g, (_, i) => htmlTags[+i]);
     s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, url) => '<img alt="' + alt + '" src="' + esc(safeUrl(url.replace(/&amp;/g, "&"))) + '" loading="lazy">');
@@ -96,31 +152,34 @@
   }
 
   function render(src, opts) {
-    const allowHtml = !!(opts && opts.html);
     const lines = String(src || "").replace(/\r\n?/g, "\n").split("\n");
     const html = [];
     let i = 0;
     const COPY = '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
     while (i < lines.length) {
       const line = lines[i];
-      const fence = line.match(/^\s*(```|~~~)\s*([\w+#.-]*)/);
+      const fence = line.match(FENCE);
       if (fence) {
         const lang = fence[2] || "text";
         const body = [];
         i++;
-        while (i < lines.length && !lines[i].trim().startsWith(fence[1])) body.push(lines[i++]);
+        while (i < lines.length && !closesFence(lines[i], fence[1])) body.push(lines[i++]);
         i++; // closing fence (or end of a still-streaming block)
         html.push('<div class="g4f-code"><div class="g4f-code-head"><span>' + esc(lang) + '</span><button type="button" class="g4f-copy-code">' + COPY + "Copy</button></div><pre><code>" + highlight(body.join("\n"), lang) + "</code></pre></div>");
         continue;
       }
       if (/^\s*$/.test(line)) { i++; continue; }
+      // Lines made of <details>/<summary> tags are blocks of their own.
+      if (/^\s*(<\/?(details|summary)(\s[^>]*)?>.*)$/i.test(line) && line.replace(/<summary>.*?<\/summary>/gi, "").replace(REASONING_TAG, "").trim() === "") {
+        html.push(inline(line.trim())); i++; continue;
+      }
       const h = line.match(/^(#{1,6})\s+(.*)$/);
       if (h) { html.push("<h" + h[1].length + ">" + inline(h[2]) + "</h" + h[1].length + ">"); i++; continue; }
       if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { html.push("<hr>"); i++; continue; }
       if (/^\s*>/.test(line)) {
         const q = [];
         while (i < lines.length && /^\s*>/.test(lines[i])) q.push(lines[i++].replace(/^\s*>\s?/, ""));
-        html.push("<blockquote>" + render(q.join("\n")) + "</blockquote>");
+        html.push("<blockquote>" + render(q.join("\n"), opts) + "</blockquote>");
         continue;
       }
       if (/^\s*\|.*\|\s*$/.test(line) && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1])) {
@@ -133,18 +192,10 @@
           rows.map((r) => "<tr>" + r.map((c) => "<td>" + inline(c) + "</td>").join("") + "</tr>").join("") + "</tbody></table>");
         continue;
       }
-      const li = line.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
-      if (li) {
-        const ordered = /\d/.test(li[2]);
-        const items = [];
-        while (i < lines.length) {
-          const m = lines[i].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
-          if (m && /\d/.test(m[2]) === ordered) { items.push(m[3]); i++; }
-          else if (items.length && /^\s{2,}\S/.test(lines[i])) { items[items.length - 1] += "\n" + lines[i].trim(); i++; }
-          else break;
-        }
-        const tag = ordered ? "ol" : "ul";
-        html.push("<" + tag + ">" + items.map((t) => "<li>" + inline(t).replace(/\n/g, "<br>") + "</li>").join("") + "</" + tag + ">");
+      if (LIST_ITEM.test(line)) {
+        const result = list(lines, i, opts);
+        html.push(result.html);
+        i = result.next;
         continue;
       }
       const para = [];
