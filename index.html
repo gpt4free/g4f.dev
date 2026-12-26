@@ -233,7 +233,7 @@ body { --ui-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
 client = Client()
 response = client.chat.completions.create(
-    model=<span class="tok-s">"gpt-4o-mini"</span>,
+    model=<span class="tok-s">"auto"</span>,
     messages=[{<span class="tok-s">"role"</span>: <span class="tok-s">"user"</span>, <span class="tok-s">"content"</span>: <span class="tok-s">"Explain recursion in one sentence."</span>}],
 )
 <span class="tok-f">print</span>(response.choices[<span class="tok-n">0</span>].message.content)</code></pre></div>
@@ -257,7 +257,7 @@ response = client.chat.completions.create(
 <span class="tok-c"># Any OpenAI SDK works: point it at a GPT4Free endpoint.</span>
 client = OpenAI(base_url=<span class="tok-s">"https://g4f.space/api/pollinations"</span>, api_key=<span class="tok-s">"none"</span>)
 reply = client.chat.completions.create(
-    model=<span class="tok-s">"openai"</span>,
+    model=<span class="tok-s">"auto"</span>,
     messages=[{<span class="tok-s">"role"</span>: <span class="tok-s">"user"</span>, <span class="tok-s">"content"</span>: <span class="tok-s">"Hello"</span>}],
 )</code></pre></div>
     </div>

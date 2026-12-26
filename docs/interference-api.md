@@ -75,7 +75,7 @@ curl -X POST "http://localhost:1337/v1/chat/completions" \
                "content": "Hello"
              }
            ],
-           "model": "gpt-4o-mini"
+           "model": "auto"
          }'
 ```
 
@@ -119,7 +119,7 @@ client = OpenAI(
 
 # Create a chat completion request
 response = client.chat.completions.create(
-    model="gpt-4o-mini",  # Specify the model to use
+    model="auto",  # Specify the model to use
     messages=[{"role": "user", "content": "Write a poem about a tree"}],  # Define the input message
     stream=True,  # Enable streaming for real-time responses
 )
@@ -152,7 +152,7 @@ import requests
 url = "http://localhost:1337/v1/chat/completions"
 
 body = {
-    "model": "gpt-4o-mini",
+    "model": "auto",
     "stream": False,
     "messages": [
         {"role": "assistant", "content": "What can you do?"}

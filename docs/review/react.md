@@ -142,7 +142,7 @@ export const useAIChat = (client) => {
   const [streamingContent, setStreamingContent] = useState('');
   const abortControllerRef = useRef(null);
 
-  const sendMessage = useCallback(async (userMessage, model = 'gpt-4.1', options = {}) => {
+  const sendMessage = useCallback(async (userMessage, model = 'auto', options = {}) => {
     if (!client) {
       throw new Error('AI client not initialized');
     }
@@ -235,7 +235,7 @@ import { useAIChat } from '../hooks/useAIChat';
 
 const AIChat = ({ client }) => {
   const [input, setInput] = useState('');
-  const [model, setModel] = useState('gpt-4.1');
+  const [model, setModel] = useState('auto');
   const [availableModels, setAvailableModels] = useState([]);
   const messagesEndRef = useRef(null);
   

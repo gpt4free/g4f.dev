@@ -159,7 +159,7 @@
 
 client = Client()
 response = client.chat.completions.create(
-    model=<span class="tok-s">"gpt-4o-mini"</span>,
+    model=<span class="tok-s">"auto"</span>,
     messages=[{<span class="tok-s">"role"</span>: <span class="tok-s">"user"</span>, <span class="tok-s">"content"</span>: <span class="tok-s">"Hello"</span>}],
     web_search=<span class="tok-k">False</span>,
 )
@@ -177,7 +177,7 @@ response = client.images.generate(
 
 <span class="tok-k">const</span> client = <span class="tok-k">new</span> <span class="tok-f">Client</span>();
 <span class="tok-k">const</span> result = <span class="tok-k">await</span> client.chat.completions.<span class="tok-f">create</span>({
-  model: <span class="tok-s">"gpt-4.1"</span>,
+  model: <span class="tok-s">"auto"</span>,
   messages: [{ role: <span class="tok-s">"user"</span>, content: <span class="tok-s">"Hello"</span> }],
 });
 console.<span class="tok-f">log</span>(result.choices[<span class="tok-n">0</span>].message.content);</code></pre></div>

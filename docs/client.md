@@ -64,7 +64,7 @@ client = Client(
 **Here’s an improved example of creating chat completions:**
 ```python
 response = client.chat.completions.create(
-    model="gpt-4o-mini",
+    model="auto",
     messages=[
         {
             "role": "user",
@@ -99,7 +99,7 @@ client = Client(
 ## Explanation of Parameters
 **When using the G4F to create chat completions or perform related tasks, you can configure the following parameters:**
 - **`model`**:  
-  Specifies the AI model to be used for the task. Examples include `"gpt-4o"` for GPT-4 Optimized or `"gpt-4o-mini"` for a lightweight version. The choice of model determines the quality and speed of the response. Always ensure the selected model is supported by the provider.
+  Specifies the AI model to be used for the task. Use `"auto"` to let G4F pick a working model. The choice of model determines the quality and speed of the response. Always ensure the selected model is supported by the provider.
 
 - **`messages`**:  
   **A list of dictionaries representing the conversation context. Each dictionary contains two keys:**
@@ -131,7 +131,7 @@ from g4f.client import Client
 client = Client()
 
 response = client.chat.completions.create(
-    model="gpt-4o-mini",
+    model="auto",
     messages=[
         {
             "role": "user",
@@ -302,7 +302,7 @@ class Conversation:
         
         # Get response from AI
         response = self.client.chat.completions.create(
-            model="gpt-4o-mini",
+            model="auto",
             messages=self.history,
             web_search=False
         )
