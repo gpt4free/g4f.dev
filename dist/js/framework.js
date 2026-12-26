@@ -1023,7 +1023,8 @@ async function getHeaders(){
     return {..._0x2658, ...(localStorage.getItem("g4f_session") ? {'authorization': `Bearer ${localStorage.getItem("g4f_session")}`} : {})};
 }
 async function includeAdsense() {
-    if (window.location.pathname.startsWith("/chat/")) {
+    const pathname = window.location.pathname;
+    if (pathname.includes("/chat/") || pathname.includes("/playground/") || pathname.includes("/providers/")) {
         return;
     }
     const script = document.createElement("script");
