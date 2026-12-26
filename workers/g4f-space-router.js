@@ -47,6 +47,11 @@ import openrouterWorker from "./openrouter.js";
 import geminiWorker from "./gemini.js";
 import cakeWorker from "./cake-worker.js";
 import challengeWorker from "./challenge-worker.js";
+import { handleLiveChatRequest, LiveChatRoom } from "./live-chat.js";
+
+// Durable Object class must be exported from the entry point (wrangler.toml
+// binds LIVE_CHAT_ROOM to it).
+export { LiveChatRoom };
 
 // crypto.randomUUID() is not allowed during module evaluation in Workers, so
 // generate the per-isolate version lazily inside the fetch handler.
@@ -94,7 +99,8 @@ const G4F_SPACE_API_PATHS = [
   "/challenge",
   "/openapi.json",
   "/mcp",
-  "/audio"
+  "/audio",
+  "/live-chat"
 ];
 const G4F_API_PATHS = [
   "/v1",
@@ -374,7 +380,7 @@ function versionResponse(env, version) {
     worker: "g4f.space-router",
     version,
     providerWorkers: Object.keys(env.PROVIDER_WORKERS || PROVIDER_WORKERS),
-    workers: ["api", "auth", "puter", "pollinations", "ollama", "openrouter", "gemini", "cake", "challenge"],
+    workers: ["api", "auth", "puter", "pollinations", "ollama", "openrouter", "gemini", "cake", "challenge", "live-chat"],
     hosts: ["g4f.space", "www.g4f.space", "api.g4f.space", "auth.g4f.space", "puter.g4f.space", "pollinations.g4f.space", "community.g4f.space", "ollama.g4f.space", "openrouter.g4f.space", "gemini.g4f.space", "cake.g4f.space", "challenge.g4f.space"]
   }, {
     headers: { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" }
@@ -473,6 +479,9 @@ export default {
         return withVersion(request, await worker.fetch(directProviderRequest(request, provider), apiEnv(env), ctx), version);
       }
       return loopResponse();
+    }
+    if (pathname === "/live-chat/ws") {
+      return withVersion(request, await handleLiveChatRequest(request, env), version);
     }
     if (isCakeRequest(url)) {
       return withVersion(request, await cakeWorker.fetch(request, env, ctx), version);
