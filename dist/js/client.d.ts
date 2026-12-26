@@ -458,6 +458,20 @@ export declare function withCorsProxy(
   proxy?: string | false | null
 ): string;
 
+export interface DiffusersOptions extends ClientOptions {
+  progressCallback?: ProgressCallback;
+}
+
+/** Local text-to-image on WebGPU via Diffusers.js (allowlisted models). */
+export declare class Diffusers extends Client {
+  constructor(options?: DiffusersOptions);
+  progressCallback: ProgressCallback | null;
+  MODELS: Record<string, { repo: string; label: string; steps?: number }>;
+  static hasWebGPU(): Promise<boolean>;
+  reset(): Promise<void>;
+}
+
+
 /** Read the x-ratelimit and x-user-tier response headers and dispatch a
  *  "userTierUpdate" CustomEvent on window with the remaining quota. */
 export declare function captureUserTierHeaders(
@@ -478,6 +492,7 @@ declare const client: {
   WebGPU: typeof WebGPU;
   Bonsai: typeof Bonsai;
   Bonsai2: typeof Bonsai2;
+  Diffusers: typeof Diffusers;
   ChromeAI: typeof ChromeAI;
   LLM7: typeof LLM7;
   Kilo: typeof Kilo;

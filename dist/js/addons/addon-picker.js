@@ -977,6 +977,12 @@ const apiExport = {};
         'bonsai2': [
             { id: '27b', label: 'Bonsai 2 27B (WebGPU)', type: 'chat', default: true },
         ],
+        'diffusers': [
+            { id: 'bonsai-image', label: 'Bonsai Image (WebGPU) · 3.9 GB', type: 'image', default: true },
+            { id: 'dreamlite', label: 'DreamLite (WebGPU) · 3.6 GB', type: 'image' },
+            { id: 'qwen-image-2.1-turbo', label: 'Qwen-Image 2.1 Turbo (WebGPU) · 9.3 GB', type: 'image' },
+            { id: 'flux-3-klein', label: 'FLUX.3 Klein (WebGPU) · 13.1 GB', type: 'image' },
+        ],
         'chromeai': [
             { id: 'gemini-nano', label: 'Gemini Nano (Chrome built-in)', type: 'chat', default: true },
         ],

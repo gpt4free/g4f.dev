@@ -1549,6 +1549,181 @@ class Bonsai2 extends Client {
 }
 
 /**
+ * Local text-to-image on WebGPU via Diffusers.js
+ * (@huggingface/diffusers, pinned preview from jsDelivr). Prompts and
+ * images never leave the device; the first run downloads the model
+ * weights (several GB) from the Hugging Face Hub and caches them.
+ * Only the allowlisted checkpoints below can be loaded — no arbitrary
+ * repo ids, no gated models, no token.
+ */
+class Diffusers extends Client {
+    constructor(options = {}) {
+        super({
+            ...options,
+            baseUrl: options.baseUrl || "webgpu://diffusers",
+            quotaEndpoint: null,
+        });
+        this.id = options.id || "diffusers";
+        this.defaultModel = options.defaultModel || "bonsai-image";
+        this.logCallback = options.logCallback || console.log;
+        this.progressCallback = options.progressCallback || null;
+        // Friendly key -> { repo, label, steps, size } (allowlist).
+        this.MODELS = {
+            "bonsai-image": { repo: "prism-ml/bonsai-image-ternary-4B-mlx-2bit", label: "Bonsai Image (WebGPU) · 3.9 GB", steps: 4 },
+            "dreamlite": { repo: "carlofkl/DreamLite-mobile", label: "DreamLite (WebGPU) · 3.6 GB" },
+            "qwen-image-2.1-turbo": { repo: "unsloth/Qwen-Image-2.1-Turbo-GGUF", label: "Qwen-Image 2.1 Turbo (WebGPU) · 9.3 GB", steps: 8 },
+            "flux-3-klein": { repo: "unsloth/flux-3-image-klein-GGUF", label: "FLUX.3 Klein (WebGPU) · 13.1 GB" },
+        };
+        this._pipe = null;
+        this._currentKey = null;
+        this._diffusers = null;
+        this._queue = Promise.resolve();
+    }
+
+    /** WebGPU with a usable adapter. The provider stays listed without
+     *  one (no isSupported filter) so generate() can explain the
+     *  fallback instead of the provider silently disappearing. */
+    static async hasWebGPU() {
+        if (typeof navigator === "undefined" || !navigator.gpu) return false;
+        try {
+            return !!(await navigator.gpu.requestAdapter());
+        } catch {
+            return false;
+        }
+    }
+
+    _resolveModel(model) {
+        const key = model || this.defaultModel;
+        if (this.MODELS[key]) return key;
+        const byRepo = Object.keys(this.MODELS).find((k) => this.MODELS[k].repo === key);
+        if (byRepo) return byRepo;
+        throw new Error(`Unknown Diffusers model: ${key}. Available: ${Object.keys(this.MODELS).join(", ")}`);
+    }
+
+    /** Lazy-load the pinned Diffusers.js preview from jsDelivr (CSP
+     *  script-src already allows cdn.jsdelivr.net). */
+    async _loadDiffusers() {
+        if (this._diffusers) return this._diffusers;
+        this._diffusers = await import(
+            /* webpackIgnore: true */
+            "https://cdn.jsdelivr.net/npm/@huggingface/diffusers@0.0.1-preview.1"
+        );
+        return this._diffusers;
+    }
+
+    async _getPipe(modelKey) {
+        if (this._pipe && this._currentKey === modelKey) return this._pipe;
+        if (!(await Diffusers.hasWebGPU())) {
+            throw new Error("WebGPU is not available in this browser, so local image generation cannot run. Use Chrome/Edge with WebGPU enabled, or pick a cloud image provider.");
+        }
+        const { DiffusionPipeline } = await this._loadDiffusers();
+        const repo = this.MODELS[modelKey].repo;
+        if (typeof DiffusionPipeline.checkAvailability === "function") {
+            const { ok, reason } = await DiffusionPipeline.checkAvailability(repo);
+            if (!ok) throw new Error(`This device cannot run ${modelKey} locally: ${reason || "WebGPU check failed"}. Pick a smaller model or a cloud image provider.`);
+        }
+        if (this._pipe) {
+            await this._pipe.dispose?.().catch(() => {});
+            this._pipe = null;
+        }
+        this.logCallback?.({ status: "loading", data: `Loading ${modelKey} (first run downloads the model)…` });
+        this._pipe = await DiffusionPipeline.from_pretrained(repo);
+        this._currentKey = modelKey;
+        this.logCallback?.({ status: "ready" });
+        return this._pipe;
+    }
+
+    get images() {
+        return {
+            generate: (params = {}) => {
+                // One generation at a time per pipeline.
+                const run = () => this._generate(params);
+                const result = this._queue.then(run, run);
+                this._queue = result.catch(() => {});
+                return result;
+            },
+            edit: async () => {
+                throw new Error("Diffusers (local WebGPU) does not support image editing yet. Use a cloud provider for edits.");
+            },
+        };
+    }
+
+    async _generate(params = {}) {
+        const prompt = String(params.prompt || "").trim();
+        if (!prompt) throw new Error("Diffusers image generation needs a prompt.");
+        const modelKey = this._resolveModel(params.model);
+        const pipe = await this._getPipe(modelKey);
+        const { Generator } = await this._loadDiffusers();
+        const size = (v, fallback) => {
+            const n = Math.round((Number(v) || fallback) / 64) * 64;
+            return Math.min(1024, Math.max(256, n));
+        };
+        this.logCallback?.({ request: { model: modelKey, prompt }, type: "image" });
+        const { images } = await pipe({
+            prompt,
+            width: size(params.width, 1024),
+            height: size(params.height, 1024),
+            ...(this.MODELS[modelKey].steps ? { num_inference_steps: this.MODELS[modelKey].steps } : {}),
+            ...(params.seed !== undefined && Generator ? { generator: new Generator().manual_seed(params.seed) } : {}),
+        });
+        if (!images?.length) throw new Error("Diffusers returned no image.");
+        const data = [];
+        for (const image of images) {
+            const blob = await image.toBlob();
+            const bytes = new Uint8Array(await blob.arrayBuffer());
+            let binary = "";
+            for (let i = 0; i < bytes.length; i += 0x8000) {
+                binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+            }
+            data.push({ b64_json: btoa(binary), revised_prompt: prompt });
+        }
+        const response = { data, model: modelKey, provider: "Diffusers.js (local WebGPU)" };
+        this.logCallback?.({ response: { model: modelKey, provider: response.provider }, type: "image" });
+        return response;
+    }
+
+    /** Chat entry point: last user message is the image prompt, the
+     *  reply is the generated image as markdown (data URL). */
+    get chat() {
+        return {
+            completions: {
+                create: async (params = {}) => {
+                    const messages = params.messages || [];
+                    const last = [...messages].reverse().find((m) => m.role === "user");
+                    const prompt = typeof last?.content === "string"
+                        ? last.content
+                        : (last?.content || []).filter((c) => c.type === "text").map((c) => c.text).join(" ");
+                    const response = await this.images.generate({ model: params.model, prompt, seed: params.seed });
+                    const content = response.data
+                        .map((img) => `![${prompt.replaceAll("]", " ")}](data:image/png;base64,${img.b64_json})`)
+                        .join("\n\n");
+                    return {
+                        choices: [{ message: { role: "assistant", content }, finish_reason: "stop" }],
+                        model: response.model,
+                        provider: response.provider,
+                    };
+                },
+            },
+        };
+    }
+
+    get models() {
+        return {
+            list: async () => Object.entries(this.MODELS).map(([key, model]) =>
+                convertModel({ id: key, label: model.label, type: "image", default: key === this.defaultModel })
+            ),
+        };
+    }
+
+    /** Free GPU memory. */
+    async reset() {
+        await this._pipe?.dispose?.().catch(() => {});
+        this._pipe = null;
+        this._currentKey = null;
+    }
+}
+
+/**
  * Chrome built-in AI provider (Gemini Nano) using the Prompt API.
  * Runs entirely locally in Chrome: https://developer.chrome.com/docs/ai/prompt-api
  */
@@ -1813,6 +1988,7 @@ export {
     WebGPU,
     Bonsai,
     Bonsai2,
+    Diffusers,
     ChromeAI,
     LLM7,
     Kilo,
@@ -1830,6 +2006,7 @@ export default {
     WebGPU,
     Bonsai,
     Bonsai2,
+    Diffusers,
     ChromeAI,
     LLM7,
     Kilo,
@@ -1849,6 +2026,7 @@ if (typeof window !== "undefined") {
         WebGPU,
         Bonsai,
         Bonsai2,
+        Diffusers,
         ChromeAI,
         LLM7,
         Kilo,

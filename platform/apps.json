@@ -1,0 +1,93 @@
+{
+  "apps": [
+    {
+      "author": "gpt4free",
+      "description": "Web chat UI with providers, models, vision and image generation.",
+      "icon": "💬",
+      "id": "g4f-chat",
+      "likes": 128,
+      "name": "g4f Chat",
+      "preview": "https://g4f.dev/chat/",
+      "tags": [
+        "chat",
+        "web",
+        "providers"
+      ],
+      "url": "https://g4f.dev/chat/"
+    },
+    {
+      "author": "gpt4free",
+      "description": "Local text-to-image on your GPU via Diffusers.js (Bonsai Image, DreamLite, Qwen-Image, FLUX). No server, no key.",
+      "icon": "🎨",
+      "id": "g4f-webgpu-image",
+      "likes": 0,
+      "name": "WebGPU Image",
+      "preview": "https://g4f.dev/chat/",
+      "tags": [
+        "webgpu",
+        "image",
+        "diffusers",
+        "local"
+      ],
+      "url": "https://g4f.dev/chat/"
+    },
+    {
+      "author": "gpt4free",
+      "description": "OpenAI-compatible API server: /v1/chat/completions, models, media.",
+      "icon": "🔌",
+      "id": "g4f-api",
+      "likes": 96,
+      "name": "g4f API",
+      "tags": [
+        "api",
+        "openai-compatible",
+        "server"
+      ],
+      "url": "https://github.com/xtekky/gpt4free"
+    },
+    {
+      "author": "gpt4free",
+      "description": "Model Context Protocol server: tools, sandbox, shell (opt-in), browser.",
+      "icon": "🧰",
+      "id": "g4f-mcp",
+      "likes": 74,
+      "mcp": "https://g4f.space/mcp",
+      "name": "g4f MCP Server",
+      "tags": [
+        "mcp",
+        "tools",
+        "agents"
+      ],
+      "url": "https://github.com/xtekky/gpt4free"
+    },
+    {
+      "author": "gpt4free",
+      "description": "Android app with Debian container, desktop, local AI and sandbox CLI menu.",
+      "icon": "📱",
+      "id": "g4f-android",
+      "likes": 61,
+      "name": "g4f Android",
+      "tags": [
+        "android",
+        "container",
+        "desktop"
+      ],
+      "url": "https://github.com/xtekky/gpt4free/releases"
+    },
+    {
+      "author": "hlohaus",
+      "description": "Python ahead-of-time compiler: source to C11 to native executable, no Python runtime. Proven on gpt4free.",
+      "icon": "⚡",
+      "id": "pyaot",
+      "likes": 43,
+      "name": "pyaot",
+      "tags": [
+        "compiler",
+        "native",
+        "aot"
+      ],
+      "url": "https://github.com/hlohaus/pyaot"
+    }
+  ],
+  "version": 1
+}
