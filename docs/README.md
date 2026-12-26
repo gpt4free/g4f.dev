@@ -39,7 +39,7 @@ from g4f.client import Client
 
 client = Client()
 response = client.chat.completions.create(
-    model="gpt-4.1",  # Try "gpt-4o", "deepseek-v3", etc.
+    model="auto",  # Try "gpt-4o", "deepseek-v3", etc.
     messages=[{"role": "user", "content": "Hello"}],
     web_search=False
 )
@@ -85,7 +85,7 @@ For text generation:
 
     const client = new Client();
     const result = await client.chat.completions.create({
-        model: 'gpt-4.1',  // Or "gpt-4o", "deepseek-v3"
+        model: 'auto',  // Or "gpt-4o", "deepseek-v3"
         messages: [{ role: 'user', content: 'Explain quantum computing' }]
     });
     console.log(result.choices[0].message.content);

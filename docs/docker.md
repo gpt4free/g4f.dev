@@ -84,7 +84,7 @@ import requests
 
 url = "http://localhost:1337/v1/chat/completions"
 body = {
-    "model": "gpt-4o-mini", 
+    "model": "auto", 
     "stream": False,
     "messages": [
         {"role": "assistant", "content": "What can you do?"}

@@ -180,7 +180,7 @@
 <h2>Creating Chat Completions</h2>
 <p><strong>Here’s an improved example of creating chat completions:</strong></p>
 <div class="highlight highlight-source-python"><pre class="notranslate"><span class="pl-s1">response</span> <span class="pl-c1">=</span> <span class="pl-s1">client</span>.<span class="pl-c1">chat</span>.<span class="pl-c1">completions</span>.<span class="pl-c1">create</span>(
-    <span class="pl-s1">model</span><span class="pl-c1">=</span><span class="pl-s">"gpt-4o-mini"</span>,
+    <span class="pl-s1">model</span><span class="pl-c1">=</span><span class="pl-s">"auto"</span>,
     <span class="pl-s1">messages</span><span class="pl-c1">=</span>[
         {
             <span class="pl-s">"role"</span>: <span class="pl-s">"user"</span>,
@@ -211,7 +211,7 @@
 <ul>
 <li>
 <p><strong><code class="notranslate">model</code></strong>:<br>
-Specifies the AI model to be used for the task. Examples include <code class="notranslate">"gpt-4o"</code> for GPT-4 Optimized or <code class="notranslate">"gpt-4o-mini"</code> for a lightweight version. The choice of model determines the quality and speed of the response. Always ensure the selected model is supported by the provider.</p>
+Specifies the AI model to be used for the task. Use <code class="notranslate">"auto"</code> to let G4F pick a working model. The choice of model determines the quality and speed of the response. Always ensure the selected model is supported by the provider.</p>
 </li>
 <li>
 <p><strong><code class="notranslate">messages</code></strong>:<br>
@@ -242,7 +242,7 @@ Boolean flag indicating whether to enable internet-based search capabilities. Th
 <span class="pl-s1">client</span> <span class="pl-c1">=</span> <span class="pl-en">Client</span>()
 
 <span class="pl-s1">response</span> <span class="pl-c1">=</span> <span class="pl-s1">client</span>.<span class="pl-c1">chat</span>.<span class="pl-c1">completions</span>.<span class="pl-c1">create</span>(
-    <span class="pl-s1">model</span><span class="pl-c1">=</span><span class="pl-s">"gpt-4o-mini"</span>,
+    <span class="pl-s1">model</span><span class="pl-c1">=</span><span class="pl-s">"auto"</span>,
     <span class="pl-s1">messages</span><span class="pl-c1">=</span>[
         {
             <span class="pl-s">"role"</span>: <span class="pl-s">"user"</span>,
@@ -393,7 +393,7 @@ Boolean flag indicating whether to enable internet-based search capabilities. Th
         
         <span class="pl-c"># Get response from AI</span>
         <span class="pl-s1">response</span> <span class="pl-c1">=</span> <span class="pl-s1">self</span>.<span class="pl-c1">client</span>.<span class="pl-c1">chat</span>.<span class="pl-c1">completions</span>.<span class="pl-c1">create</span>(
-            <span class="pl-s1">model</span><span class="pl-c1">=</span><span class="pl-s">"gpt-4o-mini"</span>,
+            <span class="pl-s1">model</span><span class="pl-c1">=</span><span class="pl-s">"auto"</span>,
             <span class="pl-s1">messages</span><span class="pl-c1">=</span><span class="pl-s1">self</span>.<span class="pl-c1">history</span>,
             <span class="pl-s1">web_search</span><span class="pl-c1">=</span><span class="pl-c1">False</span>
         )
