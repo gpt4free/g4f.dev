@@ -81,18 +81,40 @@ test("optional heavy scripts are deferred until they are needed", () => {
 });
 
 test("a brand-new chat does not ask the backend for its conversation id", () => {
-    // On startup, on_load defers the random conversation id. The initial
+    // new_conversation leaves the id empty until it is used. The initial
     // /backend-api/v2/chat/<id> lookup is therefore skipped for a new chat,
     // since the backend cannot know a freshly generated id and would 404.
     assert.match(addonLoad, /await new_conversation\(locationHash === "private"\);/);
+    assert.match(addonLoad, /new_conversation\(locationHash === "private"\)/);
     const source = addonInit.match(
         /const new_conversation = async \(is_private = false\) => \{[\s\S]*?\n\};/
     )?.[0];
     assert.ok(source, "new_conversation source found");
+    assert.doesNotMatch(source, /generateUUID/);
+    // The previous chat's id must go, or the next message lands in that chat.
+    assert.match(source, /window\.conversation_id = null;/);
+    const conversations = readFileSync(new URL("../dist/js/addons/addon-conversations.js", import.meta.url), "utf8");
     assert.match(
-        source,
-        /window\.conversation_id = null;/); assert.doesNotMatch(source, /generateUUID/); assert.match(source, /window\.conversation_id = null/
+        conversations,
+        /if \(!conversation_id && !window\.privateChat\) \{\s*conversation_id = window\.conversation_id = generateUUID\(\);/
     );
+});
+
+test("a private chat works without a conversation id and is not stored", async () => {
+    const { runInNewContext } = await import("node:vm");
+    const framework = read("dist/js/framework.js");
+    const source = ["get", "save"].map((name) =>
+        framework.match(new RegExp(`async function ${name}_conversation\\([\\s\\S]*?\\n}\\n`))[0]).join("");
+    const window = { privateChat: true, privateConversation: null };
+    const { get, save } = runInNewContext(`${source}; ({ get: get_conversation, save: save_conversation })`, {
+        window, withStore() { throw new Error("a private chat must not reach the database"); }, add_error(m) { throw new Error(m); }
+    });
+    const conversation = { id: null, items: [] };
+    assert.equal(await save(conversation), true);
+    assert.equal(await get(null), conversation);
+    window.privateChat = false;
+    assert.equal(await get(null), null);
+    assert.equal(await save(conversation), false);
 });
 
 test("the initial chat markup uses SVG brand icons, not the Font Awesome brands font", () => {

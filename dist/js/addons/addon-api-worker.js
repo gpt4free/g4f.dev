@@ -146,13 +146,13 @@ function fetchFn(url, fetchOptions) {
     // Forward aborts from the provided signal to the worker.
     const signal = fetchOptions?.signal;
     if (signal) {
+        // The worker ignores an abort for a request it has not seen yet.
         if (signal.aborted) {
-            apiWorker.postMessage({ type: "abort", id: workerId });
-        } else {
-            signal.addEventListener("abort", () => {
-                apiWorker.postMessage({ type: "abort", id: workerId });
-            });
+            return Promise.reject(new DOMException("The user aborted a request.", "AbortError"));
         }
+        signal.addEventListener("abort", () => {
+            apiWorker?.postMessage({ type: "abort", id: workerId });
+        }, { once: true });
     }
     return workerFetch(workerId, url, fetchOptions);
 };

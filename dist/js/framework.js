@@ -1482,11 +1482,12 @@ function withStore(mode) {
 
 // Get one conversation by id
 async function get_conversation(id) {
-    if (!id) {
-        return null;
-    }
+    // A private chat lives in memory only and has no id.
     if (window.privateChat) {
         return window.privateConversation;
+    }
+    if (!id) {
+        return null;
     }
     try {
         const { store } = await withStore('readonly');
@@ -1506,12 +1507,12 @@ async function get_conversation(id) {
 
 // Save conversation (insert or update)
 async function save_conversation(conv) {
-    if (!conv || !conv.id) {
-        return false;
-    }
-    if (window.privateChat) {
+    if (conv && window.privateChat) {
         window.privateConversation = conv;
         return true;
+    }
+    if (!conv || !conv.id) {
+        return false;
     }
     try {
         const { store, done } = await withStore('readwrite');

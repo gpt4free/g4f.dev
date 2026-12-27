@@ -70,6 +70,15 @@ async function api(ressource, args=null, files=null, message_id=null, finish_mes
         });
     } else if (ressource == "conversation") {
         let body = JSON.stringify(args);
+        // The Stop button aborts this signal: backendFetch then tells the
+        // backend to cancel the request (or closes the HTTP connection).
+        const signal = controller_storage[message_id]?.signal;
+        // Keep what arrived, but run no half-received tool calls.
+        const finish_stopped = async () => {
+            delete tool_calls_storage[message_id];
+            delete continue_storage[message_id];
+            await finish_message();
+        };
         // Over the backend WebSocket the login/secret headers went once, in
         // its hello; only plain HTTP needs them (and a fresh x-secret) per call.
         const overSocket = !!(await framework.backendSocket?.connect());
@@ -94,11 +103,18 @@ async function api(ressource, args=null, files=null, message_id=null, finish_mes
         }
         // Run the fetch in a Web Worker so it keeps streaming
         // even when the tab is backgrounded / the user switches apps.
-        response = await backendFetch(url, {
-            method: 'POST',
-            headers: headers,
-            body: body,
-        }, fetchFn);
+        try {
+            response = await backendFetch(url, {
+                method: 'POST',
+                headers: headers,
+                body: body,
+                signal,
+            }, fetchFn);
+        } catch (e) {
+            if (!signal?.aborted) throw e;
+            await finish_stopped();
+            return;
+        }
         // On Ratelimit
         if (response.status != 200) {
             let message = null;
@@ -126,8 +142,12 @@ async function api(ressource, args=null, files=null, message_id=null, finish_mes
             return {ok: false, status: response.status, message};
         } else {
             try {
-                await read_response(response, message_id, args.provider || null, finish_message);
+                await read_response(response, message_id, args.provider || null, finish_message, signal);
             } catch (e) {
+                if (signal?.aborted) {
+                    await finish_stopped();
+                    return;
+                }
                 console.error(e);
                 if (continue_storage[message_id]) {
                     delete continue_storage[message_id];
@@ -168,7 +188,7 @@ async function api(ressource, args=null, files=null, message_id=null, finish_mes
     return await response.json();
 }
 
-async function read_response(response, message_id, provider, finish_message) {
+async function read_response(response, message_id, provider, finish_message, signal = null) {
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = "";
     let currentEvent = null;
@@ -185,6 +205,8 @@ async function read_response(response, message_id, provider, finish_message) {
         buffer = lines.pop();
 
         for (const line of lines) {
+            // Chunks that were already on their way when the user stopped.
+            signal?.throwIfAborted();
             if (line.startsWith("event: ")) {
                 currentEvent = line.substring(7).trim();
             } else if (line.startsWith("data: ")) {

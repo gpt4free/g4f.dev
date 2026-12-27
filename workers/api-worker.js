@@ -5675,6 +5675,11 @@ function handleBackendWebSocket(request, env, ctx, dispatch = (req) => custom_wo
     if (!collect) state.active.set(id, controller);
     try {
       const response = await dispatch(buildRequest(method, path, { ...(state.hello || {}), ...headers }, body, controller.signal));
+      if (controller.signal.aborted) {
+        // Cancelled before the answer: the listener below would miss it.
+        await response.body?.cancel().catch(() => {});
+        return;
+      }
       const responseHeaders = {};
       for (const [key, value] of response.headers) responseHeaders[key.toLowerCase()] = value;
       if (collect) return { status: response.status, text: await response.text() };
@@ -5812,7 +5817,10 @@ async function proxyToPassG4f(request, env, pathname, search, user, cacheKey, ct
   } catch (e) { /* request.url is always absolute in Workers */ }
   const fetchOptions = {
     method: request.method,
-    headers
+    headers,
+    // Stop the backend when the client disconnects or cancels a request on
+    // the backend socket, also while it has not answered yet.
+    ...(request.signal ? { signal: request.signal } : {})
   };
   if (request.method !== "GET" && request.method !== "HEAD") {
     fetchOptions.body = request.clone().body;
@@ -5822,6 +5830,7 @@ async function proxyToPassG4f(request, env, pathname, search, user, cacheKey, ct
   try {
     response = await fetch(targetUrl, fetchOptions);
   } catch (error) {
+    if (request.signal?.aborted) return new Response(null, { status: 499 });
     console.error("Pass proxy fetch error:", targetUrl, error);
     return jsonResponse({
       error: {

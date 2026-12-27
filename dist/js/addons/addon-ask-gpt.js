@@ -173,7 +173,8 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
             // Create final message content
             final_message = message_storage[message_id]
                                 + (error_storage[message_id] ? " [error]" : "")
-                                + (stop_generating.classList.contains('stop_generating-hidden') ? " [aborted]" : "")
+                                + (stop_generating.classList.contains('stop_generating-hidden')
+                                    && !message_storage[message_id]?.endsWith(" [aborted]") ? " [aborted]" : "")
             if (reasoning_storage[message_id] && !reasoning_storage[message_id].status) {
                 reasoning_storage[message_id].status = "";
             }
