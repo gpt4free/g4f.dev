@@ -39,6 +39,16 @@
     ".lc-msgs{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:6px}",
     ".lc-msg{word-break:break-word}",
     ".lc-msg .lc-nick{font-weight:700;color:#86efac;margin-right:6px}",
+    ".lc-msg.lc-bot .lc-nick{color:#93c5fd}",
+    ".lc-badge{font-size:10px;font-weight:700;letter-spacing:.04em;background:#1d4ed8;",
+    "color:#fff;border-radius:4px;padding:1px 5px;margin-right:6px;vertical-align:1px}",
+    ".lc-msg .lc-report{background:none;border:0;color:#9ca3af;cursor:pointer;",
+    "font-size:11px;padding:0 2px;margin-left:4px;opacity:.55}",
+    ".lc-msg .lc-report:hover{opacity:1;color:#fca5a5}",
+    ".lc-nickrow{flex-wrap:wrap}",
+    ".lc-nickrow select{padding:9px 6px;border-radius:9px;border:1px solid rgba(255,255,255,.25);",
+    "background:#1f2937;color:#e5e7eb;font:inherit}",
+    ".lc-persona{flex-basis:100%}",
     ".lc-msg .lc-time{font-size:11px;opacity:.55;margin-left:6px}",
     ".lc-sys{font-size:12px;opacity:.7;text-align:center}",
     ".lc-form{display:flex;gap:6px;padding:10px;border-top:1px solid rgba(255,255,255,.14)}",
@@ -90,10 +100,35 @@
   nickInput.maxLength = 24;
   nickInput.autocomplete = "nickname";
   try { nickInput.value = localStorage.getItem(NICK_KEY) || ""; } catch (e) { /* private mode */ }
+  var roleSelect = document.createElement("select");
+  roleSelect.setAttribute("aria-label", "Join as");
+  [["user", "Human"], ["bot", "Bot"]].forEach(function (pair) {
+    var opt = document.createElement("option");
+    opt.value = pair[0];
+    opt.textContent = pair[1];
+    roleSelect.appendChild(opt);
+  });
+  var personaInput = document.createElement("input");
+  personaInput.className = "lc-persona";
+  personaInput.placeholder = "Bot persona (optional, shown to the room)";
+  personaInput.maxLength = 120;
+  personaInput.autocomplete = "off";
+  personaInput.style.display = "none";
+  roleSelect.addEventListener("change", function () {
+    personaInput.style.display = roleSelect.value === "bot" ? "" : "none";
+  });
   var joinBtn = document.createElement("button");
   joinBtn.type = "submit";
   joinBtn.textContent = "Join";
-  nickRow.append(nickInput, joinBtn);
+  nickRow.append(nickInput, roleSelect, joinBtn, personaInput);
+
+  function joinFrame(nick) {
+    var frame = { type: "join", nick: nick, role: roleSelect.value };
+    if (roleSelect.value === "bot" && personaInput.value.trim()) {
+      frame.persona = personaInput.value.trim();
+    }
+    return JSON.stringify(frame);
+  }
 
   var form = document.createElement("form");
   form.className = "lc-form";
@@ -132,10 +167,18 @@
 
   function render(message) {
     var el = document.createElement("div");
-    el.className = "lc-msg";
+    el.className = "lc-msg" + (message.role === "bot" ? " lc-bot" : "");
+    if (message.id != null) el.dataset.id = String(message.id);
     var nick = document.createElement("span");
     nick.className = "lc-nick";
     nick.textContent = String(message.nick || "?");
+    if (message.role === "bot") {
+      var badge = document.createElement("span");
+      badge.className = "lc-badge";
+      badge.textContent = "BOT";
+      badge.title = "Self-declared bot, not verified";
+      el.appendChild(badge);
+    }
     var text = document.createElement("span");
     text.textContent = String(message.text || "");
     var time = document.createElement("span");
@@ -144,13 +187,40 @@
       time.textContent = new Date(message.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     }
     el.append(nick, text, time);
+    if (message.id != null) {
+      var report = document.createElement("button");
+      report.type = "button";
+      report.className = "lc-report";
+      report.textContent = "report";
+      report.title = "Report this message";
+      report.addEventListener("click", function () {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "report", id: message.id }));
+          report.disabled = true;
+          report.textContent = "reported";
+        }
+      });
+      el.appendChild(report);
+    }
     msgs.appendChild(el);
     trim();
     msgs.scrollTop = msgs.scrollHeight;
   }
 
-  function setPresence(count) {
-    presence.textContent = count == null ? "offline" : count + " online";
+  function setPresence(count, bots) {
+    if (count == null) {
+      presence.textContent = "offline";
+    } else {
+      presence.textContent = count + " online" +
+        (bots && bots.length ? " · " + bots.length + (bots.length === 1 ? " bot" : " bots") : "");
+      if (bots && bots.length) {
+        presence.title = bots.map(function (b) {
+          return b.nick + (b.persona ? " — " + b.persona : "");
+        }).join("\n");
+      } else {
+        presence.title = "";
+      }
+    }
     toggle.classList.toggle("lc-online", count != null);
   }
 
@@ -160,7 +230,7 @@
     ws.addEventListener("open", function () {
       reconnectDelay = 1000;
       var nick = nickInput.value.trim();
-      if (nick) ws.send(JSON.stringify({ type: "join", nick: nick }));
+      if (nick) ws.send(joinFrame(nick));
       pingTimer = setInterval(function () {
         if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" }));
       }, 30000);
@@ -174,13 +244,23 @@
         form.style.display = "flex";
         msgs.textContent = "";
         (frame.messages || []).forEach(render);
-        setPresence(frame.presence);
-        system("Joined the public room. Be kind — nicknames are not verified.");
+        setPresence(frame.presence, frame.bots);
+        system("Joined the public room. Be kind — nicknames and bot roles are not verified.");
         input.focus();
       } else if (frame.type === "msg") {
         render(frame);
+      } else if (frame.type === "join" || frame.type === "leave") {
+        system(String(frame.nick || "?") + (frame.role === "bot" ? " (bot" +
+          (frame.persona ? ": " + frame.persona : "") + ")" : "") +
+          (frame.type === "join" ? " joined" : " left"));
+      } else if (frame.type === "moderated") {
+        var gone = msgs.querySelector('[data-id="' + frame.id + '"]');
+        if (gone) gone.remove();
+        system("A message was removed by reports.");
+      } else if (frame.type === "reported") {
+        system("Thanks — report recorded.");
       } else if (frame.type === "presence") {
-        setPresence(frame.count);
+        setPresence(frame.count, frame.bots);
       } else if (frame.type === "error") {
         system(String(frame.message || "error"));
         if (!joined) nickRow.style.display = "flex";
@@ -227,7 +307,7 @@
     if (!nick) { nickInput.focus(); return; }
     try { localStorage.setItem(NICK_KEY, nick); } catch (e) { /* private mode */ }
     if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: "join", nick: nick }));
+      ws.send(joinFrame(nick));
     } else {
       connect();
     }
