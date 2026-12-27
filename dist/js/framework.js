@@ -1421,6 +1421,9 @@ function withStore(mode) {
 // Get one conversation by id
 async function get_conversation(id) {
     if (!id) {
+        return null;
+    }
+    if (window.privateChat) {
         return window.privateConversation;
     }
     try {
@@ -1441,7 +1444,10 @@ async function get_conversation(id) {
 
 // Save conversation (insert or update)
 async function save_conversation(conv) {
-    if (!conv.id) {
+    if (!conv || !conv.id) {
+        return false;
+    }
+    if (window.privateChat) {
         window.privateConversation = conv;
         return true;
     }
@@ -1495,6 +1501,9 @@ async function list_conversations() {
 }
 
 const delete_conversation = async (id) => {
+    if (!id) {
+        return false;
+    }
     try {
         const { store, done } = await withStore('readwrite');
         store.delete(id);

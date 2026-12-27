@@ -291,7 +291,7 @@ const set_conversation = async (conversation_id, pushHistory = true) => {
     window.suggestions = null;
     await clear_conversation();
     const conversation = await get_conversation(conversation_id);
-    if (window.conversation_id !== conversation_id) return;
+    if (conversation.id !== conversation_id) return;
     await load_conversation(conversation);
     play_last_message();
     load_conversations();
@@ -658,10 +658,6 @@ async function get_messages(conversation_id) {
 }
 
 async function add_conversation(conversation_id) {
-    // Generate the id first, before anything is stored: a chat started
-    // before the deferred startup id was assigned used to be kept only in
-    // memory (like a private chat) and was lost on reload. Only an explicit
-    // private chat stays without an id.
     if (!conversation_id && !window.privateChat) {
         conversation_id = window.conversation_id = generateUUID();
     }

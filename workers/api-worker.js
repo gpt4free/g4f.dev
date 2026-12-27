@@ -267,9 +267,6 @@ function validateChatCompletionBody(body) {
       param: "messages"
     };
   }
-  if ("model" in body && (typeof body.model !== "string" || !body.model.trim())) {
-    return { message: "`model` must be a non-empty string when provided.", param: "model" };
-  }
   if ("stream" in body && body.stream !== null && typeof body.stream !== "boolean") {
     return { message: "`stream` must be a boolean.", param: "stream" };
   }
