@@ -28,12 +28,16 @@ function render_reasoning(reasoning, final = false) {
         ${renderer(reasoning.text)}
     </div>` : "";
     return `<div class="reasoning_body">
-        <div class="reasoning_title">
-        <strong>${reasoning.label ? reasoning.label : framework.translate('Reasoning') + ' <i class="brain">🧠</i>'}: </strong>
-        ${typeof reasoning.status === 'string' ? framework.escape(reasoning.status) : '<i class="fas fa-spinner fa-spin"></i>'}
-        </div>
+        <div class="reasoning_title">${reasoning_title(reasoning)}</div>
         ${inner_text}
     </div>`;
+}
+
+function reasoning_title(reasoning) {
+    return `
+        <strong>${reasoning.label ? reasoning.label : framework.translate('Reasoning') + ' <i class="brain">🧠</i>'}: </strong>
+        ${typeof reasoning.status === 'string' ? framework.escape(reasoning.status) : '<i class="fas fa-spinner fa-spin"></i>'}
+        `;
 }
 
 function render_reasoning_text(reasoning) {
@@ -138,7 +142,7 @@ const highlight = (container) => {
     }
     // MathJax is loaded on demand by chat/index.html; only request it when a
     // rendered message actually contains math.
-    if (/\$|\\\(|\\\[/.test(container.textContent || "")) {
+    if (/\$[^$]+\$|\$\$|\\\(|\\\[/.test(container.textContent || "")) {
         const mathJaxReady = typeof window.loadMathJax === "function"
             ? window.loadMathJax()
             : Promise.resolve();
@@ -413,6 +417,7 @@ function closeErrorPopup() {
 
 export default {
     render_reasoning,
+    reasoning_title,
     render_reasoning_text,
     filter_message,
     filter_message_content,

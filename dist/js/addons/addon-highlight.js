@@ -47,7 +47,7 @@ const highlight = (container) => {
     }
     // MathJax is loaded on demand by chat/index.html; only request it when a
     // rendered message actually contains math.
-    if (/\$|\\\(|\\\[/.test(container.textContent || "")) {
+    if (/\$[^$]+\$|\$\$|\\\(|\\\[/.test(container.textContent || "")) {
         const mathJaxReady = typeof window.loadMathJax === "function"
             ? window.loadMathJax()
             : Promise.resolve();

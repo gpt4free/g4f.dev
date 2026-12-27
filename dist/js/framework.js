@@ -918,17 +918,18 @@ const renderMarkdown = (content) => {
     }
     let rendered = content;
     try {
-        if (rendered.includes('</think>')) {
-            rendered = markdown.render(
-                rendered.replaceAll('<think>', `<details><summary>${framework.translate('Reasoning')}</summary>`)
-                .replaceAll('</think>', '\n</details>\n')
-            )
-        }
-        if (rendered.includes('</thought>')) {
-            rendered = markdown.render(
-                rendered.replaceAll('<thought>', `<details><summary>${framework.translate('Reasoning')}</summary>`)
-                .replaceAll('</thought>', '\n</details>\n')
-            )
+        // Reasoning tags become a collapsible block. This has to happen before
+        // the one and only rendering: rendering HTML again as Markdown escapes
+        // it or breaks code at blank lines.
+        const summary = `<summary>${framework.translate('Reasoning')}</summary>`;
+        for (const tag of ["think", "thought"]) {
+            if (rendered.includes(`</${tag}>`)) {
+                rendered = rendered.replaceAll(`<${tag}>`, `\n<details>${summary}\n\n`)
+                    .replaceAll(`</${tag}>`, "\n\n</details>\n\n");
+            } else if (rendered.trimStart().startsWith(`<${tag}>`)) {
+                // Still thinking: show the thoughts while they are streamed.
+                rendered = rendered.replace(`<${tag}>`, `\n<details open>${summary}\n\n`) + "\n\n</details>\n";
+            }
         }
         rendered = markdown.render(rendered)
         .replace(/<table(\s[^>]*)?>/g, '<div class="markdown-table-scroll"><table$1>')
