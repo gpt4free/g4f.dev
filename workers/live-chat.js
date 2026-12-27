@@ -11,12 +11,19 @@
 //   wss://g4f.space/live-chat/ws
 //
 // Protocol (JSON frames):
-//   client -> { type: "join", nick }        (must be first)
+//   client -> { type: "join", nick, role?, persona? }  (must be first;
+//             role is "user" (default) or "bot"; persona is a short
+//             self-description, bots only. Roles are self-declared and
+//             unverified — a bot is labelled as such, never trusted, and
+//             no client can claim a moderator/system role.)
 //   client -> { type: "msg", text }
+//   client -> { type: "report", id }       (community moderation, below)
 //   client -> { type: "ping" }
-//   server -> { type: "history", messages: [...], presence }
-//   server -> { type: "msg", id, nick, text, ts }
-//   server -> { type: "presence", count }
+//   server -> { type: "history", messages: [...], presence, bots }
+//   server -> { type: "msg", id, nick, role, text, ts }
+//   server -> { type: "join"|"leave", nick, role, persona? }
+//   server -> { type: "presence", count, bots }
+//   server -> { type: "moderated", id }    (message removed by reports)
 //   server -> { type: "error", message }
 //   server -> { type: "pong" }
 
@@ -31,8 +38,32 @@ export const LIVE_CHAT_LIMITS = {
   maxConnectionsPerIp: 5,
   maxConnections: 500,
   duplicateWindowMs: 10_000,
-  joinTimeoutMs: 10_000
+  joinTimeoutMs: 10_000,
+  // Bots are welcome but cheaper to abuse than humans, so they get a
+  // tighter budget on every axis.
+  personaMaxLength: 120,
+  botMessagesPerMinutePerConnection: 6,
+  botMessagesPerMinutePerIp: 12,
+  botMaxLinksPerMessage: 1,
+  maxBotsPerIp: 2,
+  maxBots: 20,
+  // Moderation: repeated rate-limit/duplicate violations mute the
+  // connection; a message reported from enough distinct IPs is removed
+  // from history and its author muted.
+  strikesBeforeMute: 3,
+  muteMs: 60_000,
+  reportsToRemove: 3,
+  reportMuteMs: 5 * 60_000
 };
+
+export const LIVE_CHAT_ROLES = ["user", "bot"];
+
+// Names nobody may take: they would imply an authority this room does not
+// grant to any connection (there are no accounts to verify against).
+const RESERVED_NICKS = new Set([
+  "system", "admin", "administrator", "moderator", "mod", "g4f",
+  "g4f.dev", "g4f.space", "official", "support", "livechat", "live-chat"
+]);
 
 const ALLOWED_ORIGIN_HOSTS = new Set([
   "g4f.dev",
@@ -58,17 +89,35 @@ export function validateNickname(raw) {
   if (nick.length > LIVE_CHAT_LIMITS.nickMaxLength) {
     return { ok: false, error: `nickname is limited to ${LIVE_CHAT_LIMITS.nickMaxLength} characters` };
   }
+  if (RESERVED_NICKS.has(nick.toLowerCase())) {
+    return { ok: false, error: "that nickname is reserved" };
+  }
   return { ok: true, nick };
 }
 
-export function validateMessage(raw) {
+// Self-declared role + persona. Anything other than "bot" is a plain user;
+// there is deliberately no way to join as moderator/system.
+export function validateRole(rawRole, rawPersona) {
+  const role = rawRole === "bot" ? "bot" : "user";
+  if (role !== "bot") return { ok: true, role, persona: "" };
+  const persona = cleanText(rawPersona);
+  if (persona.length > LIVE_CHAT_LIMITS.personaMaxLength) {
+    return { ok: false, error: `persona is limited to ${LIVE_CHAT_LIMITS.personaMaxLength} characters` };
+  }
+  return { ok: true, role, persona };
+}
+
+export function validateMessage(raw, role = "user") {
   const text = cleanText(raw);
   if (!text) return { ok: false, error: "message is empty" };
   if (text.length > LIVE_CHAT_LIMITS.textMaxLength) {
     return { ok: false, error: `message is limited to ${LIVE_CHAT_LIMITS.textMaxLength} characters` };
   }
+  const maxLinks = role === "bot"
+    ? LIVE_CHAT_LIMITS.botMaxLinksPerMessage
+    : LIVE_CHAT_LIMITS.maxLinksPerMessage;
   const links = text.match(/https?:\/\//gi) || [];
-  if (links.length > LIVE_CHAT_LIMITS.maxLinksPerMessage) {
+  if (links.length > maxLinks) {
     return { ok: false, error: "too many links in one message" };
   }
   return { ok: true, text };
@@ -121,6 +170,9 @@ export class LiveChatRoom {
     this.history = null; // Loaded lazily from storage on first join.
     this.connectionLimiter = new RateLimiter(LIVE_CHAT_LIMITS.messagesPerMinutePerConnection);
     this.ipLimiter = new RateLimiter(LIVE_CHAT_LIMITS.messagesPerMinutePerIp);
+    this.botConnectionLimiter = new RateLimiter(LIVE_CHAT_LIMITS.botMessagesPerMinutePerConnection);
+    this.botIpLimiter = new RateLimiter(LIVE_CHAT_LIMITS.botMessagesPerMinutePerIp);
+    this.reports = new Map(); // message id -> Set of reporter IPs
     this.nextId = 1;
   }
 
@@ -143,6 +195,32 @@ export class LiveChatRoom {
     return count;
   }
 
+  bots() {
+    const bots = [];
+    for (const session of this.sessions) {
+      if (session.nick && session.role === "bot") {
+        bots.push({ nick: session.nick, persona: session.persona || "" });
+      }
+    }
+    return bots;
+  }
+
+  presenceFrame() {
+    return { type: "presence", count: this.presence(), bots: this.bots() };
+  }
+
+  // A strike is a rate-limit or duplicate violation; enough of them mute
+  // the connection for a while instead of erroring forever.
+  strike(session, now = Date.now()) {
+    session.strikes = (session.strikes || 0) + 1;
+    if (session.strikes >= LIVE_CHAT_LIMITS.strikesBeforeMute) {
+      session.strikes = 0;
+      session.mutedUntil = now + LIVE_CHAT_LIMITS.muteMs;
+      return true;
+    }
+    return false;
+  }
+
   broadcast(frame, except = null) {
     const text = JSON.stringify(frame);
     for (const session of this.sessions) {
@@ -161,7 +239,10 @@ export class LiveChatRoom {
     try {
       session.socket.close(1001, "closed");
     } catch { /* already gone */ }
-    if (session.nick) this.broadcast({ type: "presence", count: this.presence() });
+    if (session.nick) {
+      this.broadcast({ type: "leave", nick: session.nick, role: session.role || "user" });
+      this.broadcast(this.presenceFrame());
+    }
   }
 
   async fetch(request) {
@@ -203,6 +284,10 @@ export class LiveChatRoom {
       socket: server,
       ip,
       nick: null,
+      role: "user",
+      persona: "",
+      strikes: 0,
+      mutedUntil: 0,
       lastText: "",
       lastTextAt: 0,
       joinTimer: setTimeout(() => {
@@ -252,31 +337,96 @@ export class LiveChatRoom {
       if (session.nick) return this.sendError(session, "already joined");
       const { ok, nick, error } = validateNickname(frame.nick);
       if (!ok) return this.sendError(session, error);
+      const roleCheck = validateRole(frame.role, frame.persona);
+      if (!roleCheck.ok) return this.sendError(session, roleCheck.error);
+      if (roleCheck.role === "bot") {
+        const bots = this.bots();
+        if (bots.length >= LIVE_CHAT_LIMITS.maxBots) {
+          return this.sendError(session, "bot limit reached for this room");
+        }
+        let ipBots = 0;
+        for (const other of this.sessions) {
+          if (other.ip === session.ip && other.nick && other.role === "bot") ipBots++;
+        }
+        if (ipBots >= LIVE_CHAT_LIMITS.maxBotsPerIp) {
+          return this.sendError(session, "too many bots from this address");
+        }
+      }
       session.nick = nick;
+      session.role = roleCheck.role;
+      session.persona = roleCheck.persona;
       clearTimeout(session.joinTimer);
       const history = await this.loadHistory();
-      this.send(session, { type: "history", messages: history, presence: this.presence() });
-      this.broadcast({ type: "presence", count: this.presence() }, session);
+      this.send(session, {
+        type: "history", messages: history,
+        presence: this.presence(), bots: this.bots(),
+        role: session.role
+      });
+      const joined = { type: "join", nick, role: session.role };
+      if (session.persona) joined.persona = session.persona;
+      this.broadcast(joined, session);
+      this.broadcast(this.presenceFrame(), session);
       return;
+    }
+
+    if (frame.type === "report") {
+      if (!session.nick) return this.sendError(session, "join first");
+      const id = Number(frame.id);
+      if (!Number.isInteger(id) || id < 1) return this.sendError(session, "invalid report");
+      const history = await this.loadHistory();
+      const target = history.find((entry) => entry.id === id);
+      if (!target) return this.sendError(session, "message not found");
+      const reporters = this.reports.get(id) || new Set();
+      reporters.add(session.ip);
+      this.reports.set(id, reporters);
+      if (reporters.size >= LIVE_CHAT_LIMITS.reportsToRemove) {
+        this.reports.delete(id);
+        this.history = history.filter((entry) => entry.id !== id);
+        await this.saveHistory();
+        // Mute the author if still connected (matched by nick+role; with
+        // no accounts this is best-effort, the removal is the real action).
+        for (const other of this.sessions) {
+          if (other.nick === target.nick && (other.role || "user") === (target.role || "user")) {
+            other.mutedUntil = Date.now() + LIVE_CHAT_LIMITS.reportMuteMs;
+          }
+        }
+        this.broadcast({ type: "moderated", id });
+      }
+      return this.send(session, { type: "reported", id });
     }
 
     if (frame.type === "msg") {
       if (!session.nick) return this.sendError(session, "join first");
-      const { ok, text, error } = validateMessage(frame.text);
+      const role = session.role || "user";
+      const { ok, text, error } = validateMessage(frame.text, role);
       if (!ok) return this.sendError(session, error);
       const now = Date.now();
+      if (session.mutedUntil && now < session.mutedUntil) {
+        const seconds = Math.ceil((session.mutedUntil - now) / 1000);
+        return this.sendError(session, `muted — try again in ${seconds}s`);
+      }
       if (text === session.lastText && now - session.lastTextAt < LIVE_CHAT_LIMITS.duplicateWindowMs) {
+        if (this.strike(session, now)) {
+          return this.sendError(session, "muted for repeated duplicate messages");
+        }
         return this.sendError(session, "duplicate message");
       }
       this.ipLimiter.prune(now);
-      if (!this.connectionLimiter.allow(session, now) || !this.ipLimiter.allow(session.ip, now)) {
+      this.botIpLimiter.prune(now);
+      const allowed = role === "bot"
+        ? this.botConnectionLimiter.allow(session, now) && this.botIpLimiter.allow(session.ip, now)
+        : this.connectionLimiter.allow(session, now) && this.ipLimiter.allow(session.ip, now);
+      if (!allowed) {
+        if (this.strike(session, now)) {
+          return this.sendError(session, "muted — rate limit reached repeatedly");
+        }
         return this.sendError(session, "slow down — rate limit reached");
       }
       session.lastText = text;
       session.lastTextAt = now;
-      const message = { type: "msg", id: this.nextId++, nick: session.nick, text, ts: now };
+      const message = { type: "msg", id: this.nextId++, nick: session.nick, role, text, ts: now };
       const history = await this.loadHistory();
-      history.push({ id: message.id, nick: message.nick, text: message.text, ts: message.ts });
+      history.push({ id: message.id, nick: message.nick, role, text: message.text, ts: message.ts });
       if (history.length > LIVE_CHAT_LIMITS.historySize) {
         history.splice(0, history.length - LIVE_CHAT_LIMITS.historySize);
       }

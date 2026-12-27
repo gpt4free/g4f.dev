@@ -12,7 +12,8 @@ import {
   handleLiveChatRequest,
   isAllowedOrigin,
   validateMessage,
-  validateNickname
+  validateNickname,
+  validateRole
 } from "./live-chat.js";
 
 // --- Validation (including negative cases) ---
@@ -198,6 +199,73 @@ assert.equal(ada.sent.at(-1).type, "presence");
   };
   assert.equal((await handleLiveChatRequest(request, env)).status, 200);
   assert.deepEqual(forwarded, { id: "public", ip: "203.0.113.5" });
+}
+
+// --- Bot roles, personas, moderation ---
+assert.deepEqual(validateRole("bot", "  helpful  greeter "), { ok: true, role: "bot", persona: "helpful greeter" });
+assert.deepEqual(validateRole("moderator", "x"), { ok: true, role: "user", persona: "" },
+  "no client can claim a moderator role");
+assert.equal(validateRole("bot", "x".repeat(LIVE_CHAT_LIMITS.personaMaxLength + 1)).ok, false);
+assert.equal(validateNickname("Admin").ok, false, "reserved nicknames are rejected");
+assert.equal(validateMessage("https://a.example https://b.example", "bot").ok, false,
+  "bots get a tighter link limit");
+assert.equal(validateMessage("https://a.example https://b.example", "user").ok, true);
+
+{
+  const botRoom = new LiveChatRoom({ storage: {
+    async get() { return undefined; }, async put() {}
+  } }, {});
+  const mk = (ip) => {
+    const session = { socket: new FakeSocket(), ip, nick: null, role: "user",
+      persona: "", strikes: 0, mutedUntil: 0, lastText: "", lastTextAt: 0, joinTimer: null };
+    botRoom.sessions.add(session);
+    return session;
+  };
+  const human = mk("203.0.113.10");
+  const bot = mk("203.0.113.11");
+  await botRoom.onMessage(human, JSON.stringify({ type: "join", nick: "hana" }));
+  await botRoom.onMessage(bot, JSON.stringify(
+    { type: "join", nick: "greeter", role: "bot", persona: "says hello" }));
+  const joinFrame = human.socket.sent.find((f) => f.type === "join");
+  assert.deepEqual(joinFrame, { type: "join", nick: "greeter", role: "bot", persona: "says hello" });
+  const botHistory = bot.socket.sent.find((f) => f.type === "history");
+  assert.equal(botHistory.role, "bot");
+  assert.deepEqual(botHistory.bots, [{ nick: "greeter", persona: "says hello" }]);
+
+  // Bot messages carry the role; bot rate limit is tighter than a human's.
+  for (let i = 0; i < LIVE_CHAT_LIMITS.botMessagesPerMinutePerConnection; i++) {
+    await botRoom.onMessage(bot, JSON.stringify({ type: "msg", text: `beep ${i}` }));
+  }
+  const botMsg = human.socket.sent.filter((f) => f.type === "msg").at(-1);
+  assert.equal(botMsg.role, "bot");
+  await botRoom.onMessage(bot, JSON.stringify({ type: "msg", text: "beep overflow" }));
+  assert.match(bot.socket.sent.at(-1).message, /rate limit/);
+
+  // Per-IP bot cap.
+  const bot2 = mk("203.0.113.11");
+  const bot3 = mk("203.0.113.11");
+  await botRoom.onMessage(bot2, JSON.stringify({ type: "join", nick: "b2", role: "bot" }));
+  await botRoom.onMessage(bot3, JSON.stringify({ type: "join", nick: "b3", role: "bot" }));
+  assert.match(bot3.socket.sent.at(-1).message, /too many bots/);
+
+  // Reports from distinct IPs remove the message and mute its author.
+  const targetId = botMsg.id;
+  for (const ip of ["198.51.100.1", "198.51.100.2", "198.51.100.3"]) {
+    const reporter = mk(ip);
+    await botRoom.onMessage(reporter, JSON.stringify({ type: "join", nick: `r-${ip}` }));
+    await botRoom.onMessage(reporter, JSON.stringify({ type: "report", id: targetId }));
+    assert.equal(reporter.socket.sent.at(-1).type, "reported");
+  }
+  assert.ok(human.socket.sent.some((f) => f.type === "moderated" && f.id === targetId));
+  assert.ok(!botRoom.history.some((entry) => entry.id === targetId), "removed from history");
+  assert.ok(bot.mutedUntil > Date.now(), "author muted after removal");
+  await botRoom.onMessage(bot, JSON.stringify({ type: "msg", text: "still here?" }));
+  assert.match(bot.socket.sent.at(-1).message, /muted/);
+
+  // Leaving a bot announces the leave with its role.
+  botRoom.dropSession(bot);
+  const leaveFrame = human.socket.sent.filter((f) => f.type === "leave").at(-1);
+  assert.deepEqual(leaveFrame, { type: "leave", nick: "greeter", role: "bot" });
 }
 
 console.log("live-chat tests passed");
