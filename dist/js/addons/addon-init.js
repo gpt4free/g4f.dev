@@ -31,11 +31,12 @@ function add_url_to_history(url) {
     }
 }
 
-const new_conversation = async (is_private = false, defer_id = false) => {
+const new_conversation = async (is_private = false) => {
+    window.privateChat = !!is_private;
     if (window.location.hash || window.conversation_id || window.privateChat) {
         await clear_conversation();
     }
-    if (is_private) {
+    if (window.privateChat) {
         add_url_to_history("#private");
     } else if (window.location.hash && window.location.hash !== "#new") {
         add_url_to_history(window.location.pathname);
@@ -45,9 +46,6 @@ const new_conversation = async (is_private = false, defer_id = false) => {
     // the backend for an id it cannot know, which always 404'd.
     window.privateConversation = null;
     window.privateChat = !!is_private;
-    if (!defer_id) {
-        window.conversation_id = is_private ? null : generateUUID();
-    }
     document.title = window.title || document.title;
     document.querySelector(".chat-top-panel .convo-title").innerText = is_private ? framework.translate("Private Conversation") : framework.translate("New Conversation");
     

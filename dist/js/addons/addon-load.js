@@ -435,7 +435,7 @@ async function on_load() {
         // Defer the random conversation id until after the startup backend
         // lookup below. Otherwise a brand-new chat asks the backend for an id
         // it cannot know, which always returns 404.
-        await new_conversation(locationHash === "private", true);
+        await new_conversation(locationHash === "private");
     } else {
         await load_conversations();
     }

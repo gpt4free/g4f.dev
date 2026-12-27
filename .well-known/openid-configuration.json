@@ -19,6 +19,6 @@
     "picture", "profile", "provider", "tier"
   ],
   "service_documentation": "https://g4f.dev/docs/",
-  "op_policy_uri": "https://g4f.dev/manifesto",
-  "op_tos_uri": "https://g4f.dev/manifesto"
+  "op_policy_uri": "https://g4f.dev/manifesto.html",
+  "op_tos_uri": "https://g4f.dev/manifesto.html"
 }

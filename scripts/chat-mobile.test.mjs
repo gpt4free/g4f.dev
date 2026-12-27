@@ -66,8 +66,9 @@ test("rust topbar and composer fit 320px phones", () => {
 });
 
 test("changed assets are cache-busted and the service worker recaches", () => {
-    assert.match(read("chat/index.html"), /\/chat\/live-chat\.js\?v=2026\.12\.27-bots-mobile/);
-    assert.match(read("chat/rust.html"), /\/chat\/live-chat\.js\?v=2026\.12\.27-bots-mobile/);
+    for (const loader of ["dist/js/addons/addon-public-chat.js", "chat/rust-features.js"]) {
+        assert.match(read(loader), /\/chat\/live-chat\.js\?v=2026\.12\.27-addon/, loader);
+    }
     assert.match(read("chat/rust.html"), /\.\/styles\.css\?v=2026\.12\.27"/);
-    assert.match(read("chat/sw.js"), /const VERSION = 'v11';/);
+    assert.match(read("chat/sw.js"), /const VERSION = 'v12';/);
 });

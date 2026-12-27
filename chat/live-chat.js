@@ -1,7 +1,12 @@
 /* Public live chat room panel for g4f.dev/chat/ (index + rust parity).
  *
- * Self-contained: injects a toggle button (bottom-left, clear of the cake
- * widget bottom-right) and a panel that talks to wss://g4f.space/live-chat/ws.
+ * Optional addon, off by default: loading this file shows nothing and opens
+ * no connection. The host calls window.G4FPublicChat.mount() once the user
+ * enables it (index: dist/js/addons/addon-public-chat.js, rust: the Addons
+ * panel in rust-features.js) and unmount() when it is disabled again.
+ *
+ * mount() adds a toggle button (bottom-left, clear of the cake widget
+ * bottom-right) and a panel that talks to wss://g4f.space/live-chat/ws.
  * All peer-supplied strings are rendered with textContent only — never
  * innerHTML — so a message cannot inject markup into another visitor's page.
  * The connection is opened lazily on first open and reconnects with backoff
@@ -9,8 +14,7 @@
  */
 (function () {
   "use strict";
-  if (window.__g4fLiveChat) return;
-  window.__g4fLiveChat = true;
+  if (window.G4FPublicChat) return;
 
   var WS_URL = (location.hostname === "localhost" || location.hostname === "127.0.0.1")
     ? "ws://" + location.hostname + ":8788/live-chat/ws"
@@ -82,7 +86,6 @@
     // zooms into focused fields whose font-size is under 16px.
     "@media (hover:none) and (pointer:coarse){.lc-form input,.lc-nickrow input{font-size:16px}}"
   ].join("");
-  document.head.appendChild(style);
 
   var toggle = document.createElement("button");
   toggle.id = "g4f-livechat-toggle";
@@ -163,7 +166,6 @@
   form.append(input, sendBtn);
 
   panel.append(head, msgs, nickRow, form);
-  document.body.append(toggle, panel);
 
   var ws = null;
   var joined = false;
@@ -341,4 +343,18 @@
     input.value = "";
     input.focus();
   });
+
+  window.G4FPublicChat = {
+    mount: function () {
+      if (toggle.isConnected) return;
+      document.head.appendChild(style);
+      document.body.append(toggle, panel);
+    },
+    unmount: function () {
+      setOpen(false); // also closes the socket and stops reconnecting
+      toggle.remove();
+      panel.remove();
+      style.remove();
+    }
+  };
 })();

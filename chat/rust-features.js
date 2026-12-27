@@ -442,8 +442,28 @@
   const ADDONS = [
     ["Web search", "web_search"], ["Coding mode", "coding_mode"],
     ["AI features (follow-ups + titles)", "ai_features"],
+    ["Public live chat room", "public_chat"],
     ["Cake credit baking", null], ["MCP tools", null], ["Cloud / secret sync", null],
   ];
+  // Public live chat room: off unless settings.public_chat is set. The script
+  // is only downloaded once enabled (same file as addon-public-chat.js).
+  let publicChatLoading = false;
+  function syncPublicChat() {
+    const room = window.G4FPublicChat;
+    if (!R().settings.public_chat) { if (room) room.unmount(); return; }
+    if (room) return room.mount();
+    if (publicChatLoading) return;
+    publicChatLoading = true;
+    const script = document.createElement("script");
+    script.src = "/chat/live-chat.js?v=2026.12.27-addon";
+    script.onload = () => { publicChatLoading = false; syncPublicChat(); };
+    script.onerror = () => {
+      publicChatLoading = false;
+      script.remove();
+      R().toast("Public live chat could not be loaded");
+    };
+    document.head.appendChild(script);
+  }
   function renderAddons() {
     const panel = $("#addon-panel");
     panel.innerHTML = "";
@@ -455,13 +475,18 @@
       if (key) {
         const box = row.querySelector("input");
         box.checked = !!R().settings[key];
-        box.addEventListener("change", () => { R().saveSettings({ [key]: box.checked }); syncToolsMenu(); });
+        box.addEventListener("change", () => {
+          R().saveSettings({ [key]: box.checked });
+          syncToolsMenu();
+          if (key === "public_chat") syncPublicChat();
+        });
       }
       panel.appendChild(row);
     });
   }
   function initAddons() {
     renderAddons();
+    syncPublicChat();
     $("#addon-panel-toggle").addEventListener("click", (e) => {
       const panel = $("#addon-panel");
       const open = panel.hidden;
