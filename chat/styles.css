@@ -252,7 +252,7 @@ textarea::placeholder { color: var(--muted); }
 .sheet.open { pointer-events: auto; }
 .sheet.open::before { opacity: 1; }
 .sheet-panel {
-  position: relative; width: 100%; max-width: 560px; max-height: 86vh; overflow-y: auto;
+  position: relative; width: 100%; max-width: 560px; max-height: 86vh; max-height: 86dvh; overflow-y: auto;
   padding: 10px 18px calc(20px + var(--safe-bottom)); border-radius: 26px 26px 0 0;
   background: var(--bg-2); border: 1px solid var(--border); border-bottom: 0;
   transform: translateY(105%); transition: transform .5s var(--ease);
@@ -420,14 +420,14 @@ body.no-animations *, body.no-animations *::before, body.no-animations *::after 
 .consent-overlay[hidden] { display: none; }
 #ai-consent-dialog { max-width: 440px; background: var(--bg-2); border: 1px solid var(--border); border-radius: 22px; padding: 22px; }
 #ai-consent-dialog a { color: var(--accent-2); }
-.log-content { max-height: 60vh; overflow: auto; white-space: pre-wrap; font-size: 12px; background: var(--surface); border-radius: 14px; padding: 12px; }
+.log-content { max-height: 60vh; max-height: 60dvh; overflow: auto; white-space: pre-wrap; font-size: 12px; background: var(--surface); border-radius: 14px; padding: 12px; }
 .media-lightbox { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgba(0,0,0,.85); }
 .media-lightbox[hidden] { display: none; }
-.media-lightbox img { max-width: 94vw; max-height: 90vh; border-radius: 14px; }
+.media-lightbox img { max-width: 94vw; max-height: 90vh; max-height: 90dvh; border-radius: 14px; }
 #lightbox-close { position: absolute; top: 16px; right: 16px; width: 42px; height: 42px; border-radius: 50%; background: var(--surface-2); color: #fff; font-size: 20px; }
 .language-frame-wrap { position: fixed; inset: 0; z-index: 75; display: grid; place-items: center; background: rgba(0,0,0,.6); }
 .language-frame-wrap[hidden] { display: none; }
-.language-frame-wrap iframe { width: min(560px, 94vw); height: min(640px, 90vh); border: 0; border-radius: 20px; background: var(--bg-2); }
+.language-frame-wrap iframe { width: min(560px, 94vw); height: min(640px, 90vh); height: min(640px, 90dvh); border: 0; border-radius: 20px; background: var(--bg-2); }
 .yt-embed { display: block; width: 100%; aspect-ratio: 16/9; border: 0; border-radius: 14px; margin: 8px 0; }
 .follow-ups { display: flex; flex-wrap: wrap; gap: 8px; }
 .follow-ups button { padding: 9px 13px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); text-align: left; }
@@ -455,4 +455,26 @@ social-links { display: block; margin-top: 18px; }
 body #g4f-cake-panel { z-index: 24; }
 @media (max-width: 900px) {
   body #g4f-cake-panel { top: 124px; top: calc(124px + var(--safe-top)); bottom: auto; right: 10px; }
+}
+
+/* ---- mobile layout hardening (live-chat panel / composer) ---- */
+/* iOS Safari auto-zooms the page when a focused field's font-size is
+   under 16px; the body font is 15.5px, so every rust field zoomed. */
+@media (hover: none) and (pointer: coarse) {
+  input, textarea, select { font-size: 16px; }
+}
+/* Long model names must shrink the chip, not push pin/settings off-screen. */
+.model-chip { min-width: 0; }
+@media (max-width: 560px) {
+  /* Topbar at 320-390px: drawer + chip + pin + settings leave the
+     conversation title a few ellipsized characters; give the chip room. */
+  .convo-title { display: none; }
+  .model-chip { max-width: 58vw; }
+}
+@media (max-width: 380px) {
+  /* Composer button row: 6x36px + send 40px + gaps/padding = 300px,
+     wider than the 296px inner width at 320px, so send wrapped to its
+     own row. 34px buttons fit on one row. */
+  .composer-inner { gap: 3px; padding: 8px; }
+  .icon-btn.attach { width: 34px; height: 34px; }
 }
