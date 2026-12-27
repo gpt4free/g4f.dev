@@ -79,7 +79,7 @@
          ready before the v2.js module starts loading addons. -->
     <script src="/dist/js/web-mcp.js?v=2026.12.09" defer></script>
     <script src="/dist/js/mcp-client.js?v=2026.12.12" defer></script>
-    <script src="/dist/js/provider-oauth.js?v=2026.12.12.2" defer></script>
+    <script src="/dist/js/provider-oauth.js?v=2026.12.27" defer></script>
     <script src="/dist/js/oauth-client.js?v=2026.12.09" defer></script>
     <script src="/dist/js/framework.js?v=2026.12.26.1" defer></script>
     <script>
@@ -110,7 +110,7 @@
     </script>
     <script src="./markdown.js?v=2026.12.26.1" defer></script>
     <script src="./code-blocks.js?v=2026.12.25" defer></script>
-    <script src="/dist/js/v2.js?v=2026.12.27.6" type="module" defer></script>
+    <script src="/dist/js/v2.js?v=2026.12.27.7" type="module" defer></script>
     <!-- Load the select menu explicitly as well as through v2.js so the
          provider/model controls upgrade even while an older cached v2.js
          bundle is still being served by the chat service worker. -->
@@ -122,7 +122,7 @@
       // of competing with the critical render path.
       (function () {
         const sources = [
-          "/dist/js/cake-baker.js?v=2026.12.09",
+          "/dist/js/cake-baker.js?v=2026.12.27",
           "/dist/js/challenge-client.js?v=2026.12.09"
         ];
         const load = () => {

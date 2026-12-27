@@ -1,4 +1,4 @@
-const v = "2026.12.27.6";
+const v = "2026.12.27.7";
 // "framework" is loaded as a classic script (dist/js/framework.js) by the
 // pages themselves — it no longer ships as an addon chunk.
 
@@ -120,7 +120,18 @@ window.addonsLoaded = new Promise((resolve) => {
             setTimeout(trigger, 300);
         }
     };
-    if (document.readyState === "complete") {
+    if (window.location?.hash?.length > 1) {
+        // The URL links to a conversation (#<id>): the visitor waits for its
+        // messages, so do not hold the addons back until the page is idle.
+        // DOMContentLoaded (not domReady, which resolves at "interactive")
+        // guarantees that the page's other deferred modules have run.
+        if (document.readyState === "complete") {
+            trigger();
+        } else {
+            document.addEventListener("DOMContentLoaded", trigger, { once: true });
+            window.addEventListener("load", trigger, { once: true });
+        }
+    } else if (document.readyState === "complete") {
         whenIdle();
     } else {
         window.addEventListener("load", whenIdle, { once: true });

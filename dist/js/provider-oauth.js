@@ -81,7 +81,34 @@
         }
         return null;
     }
-    async function discoverAt(origin, path) {
+    // discoverAt() results survive reloads: one lookup can take several
+    // .well-known requests. Misses expire soon, because a CORS block, an
+    // outage and "no metadata" all look the same from here.
+    const DISCOVERY_KEY = "g4f.oauth_discovery";
+    const DISCOVERY_TTL = 24 * 3600 * 1000;
+    const DISCOVERY_MISS_TTL = 10 * 60 * 1000;
+    const DISCOVERY_MAX = 50;
+    const discoveries = {}; // key -> promise, shared by callers on this page
+    function readDiscoveries() {
+        let saved = null; try { saved = JSON.parse(localStorage.getItem(DISCOVERY_KEY) || "null"); } catch (_) {}
+        const now = Date.now();
+        return Object.entries(saved && typeof saved === "object" ? saved : {}).filter(([, e]) => e && e.expires > now);
+    }
+    function discoverAt(origin, path) {
+        const key = origin + path;
+        if (key in discoveries) return discoveries[key];
+        const hit = readDiscoveries().find(([k]) => k === key);
+        if (hit) return (discoveries[key] = Promise.resolve(hit[1].found));
+        return (discoveries[key] = probeAt(origin, path).then((found) => {
+            // Offline says nothing about the provider: look again next time.
+            if (!found && navigator.onLine === false) { delete discoveries[key]; return found; }
+            const entries = readDiscoveries().filter(([k]) => k !== key).slice(1 - DISCOVERY_MAX);
+            entries.push([key, { found, expires: Date.now() + (found ? DISCOVERY_TTL : DISCOVERY_MISS_TTL) }]);
+            try { localStorage.setItem(DISCOVERY_KEY, JSON.stringify(Object.fromEntries(entries))); } catch (_) {}
+            return found;
+        }, (error) => { delete discoveries[key]; throw error; }));
+    }
+    async function probeAt(origin, path) {
         const prm = (path && await fetchJson(origin + "/.well-known/oauth-protected-resource" + path)) ||
                     await fetchJson(origin + "/.well-known/oauth-protected-resource");
         let meta = null;

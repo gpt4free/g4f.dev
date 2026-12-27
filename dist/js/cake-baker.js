@@ -62,15 +62,16 @@
     // State ---------------------------------------------------------------
     const state = {
         running: false,
-        queue: [],          // pending UUIDs to bake
+        queue: [],          // pending { uuid, difficulty } to bake
         inFlight: 0,        // number of UUIDs currently being baked
         baked: 0,           // cakes baked locally this session
         submitted: 0,       // cakes submitted to server
         accepted: 0,        // cakes accepted by server
-        credits: 0,         // total cents credited this session
+        credits: 0,         // cents credited this session (not yet persisted)
+        totalCredits: null, // credit balance in cents (from server)
         workers: [],        // pool of Web Workers for hashing
         timer: null,        // poll timer
-        difficulty: 4,      // default; updated from server
+        difficulty: 4,      // difficulty of the next issued cake (from server)
         salt: null,         // per-session salt; updated from server
         dailyBaked: 0,      // cakes baked by this IP today (from server)
         limitPerDay: 100,   // server-imposed daily limit (from server)
@@ -345,7 +346,7 @@
     function publishStatus() {
         const snapshot = {
             type: STATUS_MSG,
-            credits: state.credits,
+            credits: state.totalCredits,
             dailyBaked: state.dailyBaked,
             limitPerDay: state.limitPerDay,
             difficulty: state.difficulty,
@@ -362,12 +363,20 @@
         }
     }
 
+    // Baked cakes, start credits and solved challenges all announce the new
+    // balance with this event: pass it on to the other tabs right away.
+    window.addEventListener("g4f:cake:accepted", (event) => {
+        const total = event.detail && event.detail.total;
+        if (typeof total === "number") state.totalCredits = total;
+        if (state.running) publishStatus();
+    });
+
     function applyStatusSnapshot(snap) {
         if (!snap || typeof snap !== "object") return;
         // ignore our own storage-event echo and stale snapshots
         if (snap.ts && snap.ts <= (state.lastStatusTs || 0)) return;
         state.lastStatusTs = snap.ts || 0;
-        if (typeof snap.credits === "number") state.credits = snap.credits;
+        if (typeof snap.credits === "number") state.totalCredits = snap.credits;
         if (typeof snap.dailyBaked === "number") state.dailyBaked = snap.dailyBaked;
         if (typeof snap.limitPerDay === "number") state.limitPerDay = snap.limitPerDay;
         if (typeof snap.difficulty === "number" && snap.difficulty) state.difficulty = snap.difficulty;
@@ -1306,7 +1315,10 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
             if (typeof data.baked_today === "number") state.dailyBaked = data.baked_today;
             if (typeof data.limit_per_day === "number") state.limitPerDay = data.limit_per_day;
             if (data.uuids && data.uuids.length) {
-                state.queue.push(...data.uuids);
+                // Each cake keeps the difficulty (and credit) it was issued
+                // with, even when the next step is reached meanwhile.
+                const difficulty = state.difficulty;
+                state.queue.push(...data.uuids.map((uuid) => ({ uuid, difficulty })));
             }
             updatePanelStatus();
             return true;
@@ -1317,9 +1329,9 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
 
     // Read fresh status from /cake/status --------------------------------
-    // Called after each accepted bake so the UI reflects the authoritative
-    // server-side credit + daily-baked counters on every bake cycle. The
-    // result is broadcast to all other tabs via publishStatus().
+    // Called once when this tab starts baking, so the first snapshots carry
+    // the real balance. Afterwards every /bake reply contains the new totals.
+    // The result is broadcast to all other tabs via publishStatus().
     async function fetchStatus() {
         try {
             const res = await fetch(`${CAKE_ENDPOINT}/status`, {
@@ -1328,7 +1340,7 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
             });
             if (!res.ok) return null;
             const data = await res.json();
-            if (typeof data.credit_cents === "number") state.credits = data.credit_cents;
+            if (typeof data.credit_cents === "number") state.totalCredits = data.credit_cents;
             if (typeof data.baked_today === "number") state.dailyBaked = data.baked_today;
             if (typeof data.limit_per_day === "number") state.limitPerDay = data.limit_per_day;
             updatePanelStatus();
@@ -1368,7 +1380,8 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
             if (res.ok && data.ok) {
                 state.accepted += 1;
                 state.credits += data.credit || 5; // in cents (0.05¢ = 5 hundredths)
-                if (data.difficulty) state.difficulty = data.difficulty;
+                // Applies to newly issued cakes only, not to the queue.
+                if (data.next_difficulty) state.difficulty = data.next_difficulty;
                 if (data.salt) state.salt = data.salt;
 
                 if (typeof data.baked_today === "number") state.dailyBaked = data.baked_today;
@@ -1381,15 +1394,12 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
                     " accepted=" + state.accepted + " credits=" + state.credits,
                     "color:#22c55e;font-weight:bold", "color:inherit"
                 );
-                // Read authoritative status on each bake so the UI credits
-                // counter stays in sync with the server.
-                const status = await fetchStatus();
-                // notify UI with fresh status (fallback to bake response)
+                // notify the UI; also broadcasts the totals to other tabs
                 window.dispatchEvent(new CustomEvent("g4f:cake:accepted", {
                     detail: {
                         credit: data.credit,
-                        total: status ? status.credit_cents : data.total_credits,
-                        baked_today: status ? status.baked_today : data.baked_today,
+                        total: data.total_credits,
+                        baked_today: data.baked_today,
                     },
                 }));
             } else if (data.rotate) {
@@ -1449,7 +1459,7 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
         for (const w of pool) {
             if (w.busy) continue;
             if (state.queue.length === 0) break;
-            const uuid = state.queue.shift();
+            const { uuid, difficulty } = state.queue.shift();
             w.busy = true;
             w.busyAt = Date.now();
             w.idleAt = 0;
@@ -1457,7 +1467,7 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
             w.postMessage({
                 uuid,
                 salt: state.salt || "g4f-default-salt",
-                difficulty: state.difficulty || 4,
+                difficulty: difficulty || 4,
                 workerId: w.workerId,
                 useGPU: state.gpuMode,
                 batchSize: state.gpuMode ? 65536 : 2048,
@@ -1966,6 +1976,7 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
         // configured size as soon as baking starts, even before the first
         // batch of UUIDs arrives.
         ensureWorkers();
+        fetchStatus();
         // initial fetch then bake
         fetchBatch().then(() => bakeNext());
         // lock refresh interval
@@ -2018,6 +2029,7 @@ fn sha256_batch(@builtin(global_invocation_id) gid: vec3<u32>) {
             running: state.running,
             queue: state.queue.length,
             inFlight: state.inFlight || 0,
+            difficulty: state.difficulty,
             workers: (state.workers || []).length,
             session: {
                 baked: state.baked,

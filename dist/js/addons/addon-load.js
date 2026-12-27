@@ -204,6 +204,29 @@ async function on_api() {
     document.getElementById('recognition-language').placeholder = await get_recognition_language();
 }
 
+// Render the stored copy of the conversation linked in the URL (#<id>).
+async function open_local_conversation(requestedId) {
+    const conversation = await get_conversation(requestedId);
+    if (!conversation || requestedId !== window.conversation_id) return conversation;
+    await load_conversation(conversation);
+    if (requestedId === window.conversation_id) {
+        play_last_message().catch((e) => console.error("Failed to play last message:", e));
+    }
+    return conversation;
+}
+
+async function refresh_shared_conversation(requestedId) {
+    const response = await fetch(`${framework.backendUrl}/backend-api/v2/chat/${encodeURIComponent(requestedId)}`, {
+        headers: {'accept': 'application/json'},
+    });
+    if (!response.ok || requestedId !== window.conversation_id) return;
+    const conversation = await response.json();
+    if (conversation.id !== requestedId || requestedId !== window.conversation_id) return;
+    await save_conversation(conversation);
+    await load_conversations();
+    if (requestedId === window.conversation_id) await load_conversation(conversation);
+}
+
 addonsLoaded.then(async () => {
 
     // Show AI usage consent dialog before any interaction. Called first and
@@ -216,29 +239,7 @@ addonsLoaded.then(async () => {
     await on_load();
     await on_api();
 
-    if (window.conversation_id) {
-        const requestedId = window.conversation_id;
-        let conversation = await get_conversation(requestedId);
-        if (requestedId !== window.conversation_id) return;
-        if (conversation && !conversation.share) {
-            await load_conversation(conversation);
-            await play_last_message();
-            return;
-        }
-        const response = await fetch(`${framework.backendUrl}/backend-api/v2/chat/${encodeURIComponent(requestedId)}`, {
-            headers: {'accept': 'application/json'},
-        });
-        if (requestedId !== window.conversation_id) return;
-        if (!response.ok) {
-            return await load_conversation(conversation);
-        }
-        conversation = await response.json();
-        if (conversation.id === requestedId && requestedId === window.conversation_id) {
-            await save_conversation(conversation);
-            await load_conversations();
-            if (requestedId === window.conversation_id) await load_conversation(conversation);
-        }
-    } else if (!window.conversation_id && !window.privateChat) {
+    if (!window.conversation_id && !window.privateChat) {
         // Deferred startup id; a private chat (#private) keeps none.
         window.conversation_id = generateUUID();
     }
@@ -437,7 +438,28 @@ async function on_load() {
         // it cannot know, which always returns 404.
         await new_conversation(locationHash === "private");
     } else {
-        await load_conversations();
+        // Render the linked conversation first: it only needs one IndexedDB
+        // read, while the sidebar scans every stored conversation and
+        // on_api() waits for the provider and model requests.
+        const requestedId = window.conversation_id;
+        let conversation = null;
+        if (requestedId) {
+            // Applied again with the other theme settings in on_api(), but
+            // the initial scroll already depends on it.
+            document.body.classList.toggle("no-animations", appStorage.getItem("disableAnimations") == "true");
+            try {
+                conversation = await open_local_conversation(requestedId);
+            } catch (e) {
+                console.error("Failed to open conversation:", e);
+            }
+        }
+        load_conversations().catch((e) => console.error("Failed to load conversations:", e));
+        if (requestedId && (!conversation || conversation.share)) {
+            const refresh = refresh_shared_conversation(requestedId)
+                .catch((e) => console.error("Failed to load shared conversation:", e));
+            // A ?q= question must be added after the stored copy is replaced.
+            if (chatParams.get("q")) await refresh;
+        }
     }
     if (chatParams.get("q")) {
         await handle_ask(true, chatParams.get("q"));

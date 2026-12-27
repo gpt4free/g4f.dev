@@ -99,12 +99,12 @@
     <!-- Support scripts from the previous web chat (MCP/OAuth, credit baking/challenge). -->
     <script src="/dist/js/web-mcp.js?v=2026.12.09" defer></script>
     <script src="/dist/js/mcp-client.js?v=2026.12.12" defer></script>
-    <script src="/dist/js/provider-oauth.js?v=2026.12.12.2" defer></script>
+    <script src="/dist/js/provider-oauth.js?v=2026.12.27" defer></script>
     <script src="/dist/js/oauth-client.js?v=2026.12.09" defer></script>
     <script>
       // Load credit baking/challenge in the background (not needed for first paint).
       (function () {
-        const sources = ["/dist/js/cake-baker.js?v=2026.12.09", "/dist/js/challenge-client.js?v=2026.12.16.2"];
+        const sources = ["/dist/js/cake-baker.js?v=2026.12.27", "/dist/js/challenge-client.js?v=2026.12.16.2"];
         const load = () => sources.forEach((src) => { const s = document.createElement("script"); s.src = src; s.async = false; document.head.appendChild(s); });
         if ("requestIdleCallback" in window) requestIdleCallback(load, { timeout: 3000 }); else setTimeout(load, 1200);
       })();
