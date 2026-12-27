@@ -86,7 +86,7 @@ Pass an `apiKey` to unlock all models.
 
 ```js
 const result = await client.chat.completions.create({
-  model: 'gpt-4.1',
+  model: 'auto',
   messages: [
     { role: 'system', content: 'You are a helpful assistant.' },
     { role: 'user', content: 'Tell me a joke.' }
@@ -98,7 +98,7 @@ const result = await client.chat.completions.create({
 
 ```js
 const stream = await client.chat.completions.create({
-  model: 'gpt-4.1',
+  model: 'auto',
   messages: [...],
   stream: true
 });

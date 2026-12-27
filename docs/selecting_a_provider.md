@@ -48,7 +48,7 @@ import requests
 url = "http://localhost:1337/v1/chat/completions"
 
 payload = {
-    "model": "gpt-4o-mini",
+    "model": "auto",
     "provider": "HuggingChat",
     "messages": [
         {"role": "user", "content": "Write a short story about a robot"}
@@ -75,7 +75,7 @@ import requests
 url = "http://localhost:1337/v1/chat/completions"
 
 payload = {
-    "model": "gpt-4o-mini",
+    "model": "auto",
     "provider": "HuggingChat AnotherProvider",
     "messages": [
         {"role": "user", "content": "What are the benefits of AI in education?"}

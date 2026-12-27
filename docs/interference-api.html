@@ -184,7 +184,7 @@
 <span class="pl-s">               "content": "Hello"</span>
 <span class="pl-s">             }</span>
 <span class="pl-s">           ],</span>
-<span class="pl-s">           "model": "gpt-4o-mini"</span>
+<span class="pl-s">           "model": "auto"</span>
 <span class="pl-s">         }<span class="pl-pds">'</span></span></pre></div>
 <p><strong>For image generation:</strong></p>
 <ol>
@@ -220,7 +220,7 @@
 
 <span class="pl-c"># Create a chat completion request</span>
 <span class="pl-s1">response</span> <span class="pl-c1">=</span> <span class="pl-s1">client</span>.<span class="pl-c1">chat</span>.<span class="pl-c1">completions</span>.<span class="pl-c1">create</span>(
-    <span class="pl-s1">model</span><span class="pl-c1">=</span><span class="pl-s">"gpt-4o-mini"</span>,  <span class="pl-c"># Specify the model to use</span>
+    <span class="pl-s1">model</span><span class="pl-c1">=</span><span class="pl-s">"auto"</span>,  <span class="pl-c"># Specify the model to use</span>
     <span class="pl-s1">messages</span><span class="pl-c1">=</span>[{<span class="pl-s">"role"</span>: <span class="pl-s">"user"</span>, <span class="pl-s">"content"</span>: <span class="pl-s">"Write a poem about a tree"</span>}],  <span class="pl-c"># Define the input message</span>
     <span class="pl-s1">stream</span><span class="pl-c1">=</span><span class="pl-c1">True</span>,  <span class="pl-c"># Enable streaming for real-time responses</span>
 )
@@ -248,7 +248,7 @@
 <span class="pl-s1">url</span> <span class="pl-c1">=</span> <span class="pl-s">"http://localhost:1337/v1/chat/completions"</span>
 
 <span class="pl-s1">body</span> <span class="pl-c1">=</span> {
-    <span class="pl-s">"model"</span>: <span class="pl-s">"gpt-4o-mini"</span>,
+    <span class="pl-s">"model"</span>: <span class="pl-s">"auto"</span>,
     <span class="pl-s">"stream"</span>: <span class="pl-c1">False</span>,
     <span class="pl-s">"messages"</span>: [
         {<span class="pl-s">"role"</span>: <span class="pl-s">"assistant"</span>, <span class="pl-s">"content"</span>: <span class="pl-s">"What can you do?"</span>}

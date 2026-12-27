@@ -156,7 +156,7 @@ class ConversationManager:
         self.history.append({&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: message})
         
         response = await self.client.chat.completions.create(
-            model=&quot;gpt-4o-mini&quot;,
+            model=&quot;auto&quot;,
             messages=self.history
         )
         

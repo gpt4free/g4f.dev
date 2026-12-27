@@ -25,7 +25,7 @@ models:
         model: "gemini-3-flash"
         condition: "quota.models.gemini-3-flash.quotaInfo.remainingFraction > 0 and error_count < 3"
       - provider: "PollinationsAI"
-        model: "openai"
+        model: "auto"
         condition: "balance > 0 or error_count < 3"
 ```
 
@@ -93,7 +93,7 @@ models:
       - provider: "Antigravity"
         model: "gemini-3-flash"
       - provider: "PollinationsAI"
-        model: "openai"
+        model: "auto"
 ```
 
 4. Call with `model="openclaw"` and fallback happens automatically.

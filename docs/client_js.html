@@ -183,7 +183,7 @@ Pass an <code>apiKey</code> to unlock all models.</p>
 <h2>Chat Completions</h2>
 <h3>Regular Completion</h3>
 <pre><code class="language-js">const result = await client.chat.completions.create({
-  model: &#x27;gpt-4.1&#x27;,
+  model: &#x27;auto&#x27;,
   messages: [
     { role: &#x27;system&#x27;, content: &#x27;You are a helpful assistant.&#x27; },
     { role: &#x27;user&#x27;, content: &#x27;Tell me a joke.&#x27; }
@@ -191,7 +191,7 @@ Pass an <code>apiKey</code> to unlock all models.</p>
 });</code></pre>
 <h3>Streaming Completion</h3>
 <pre><code class="language-js">const stream = await client.chat.completions.create({
-  model: &#x27;gpt-4.1&#x27;,
+  model: &#x27;auto&#x27;,
   messages: [...],
   stream: true
 });
