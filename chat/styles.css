@@ -345,6 +345,15 @@ textarea::placeholder { color: var(--muted); }
 .detected-provider { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
 .detected-provider[hidden], .oauth-login[hidden] { display: none; }
 .detected-provider .oauth-login { flex: 0 0 auto; padding: 8px 14px; font-size: 13px; }
+.health-btn { width: 100%; }
+.health-panel { margin-top: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); font-size: 13px; }
+.health-panel[hidden] { display: none; }
+.health-panel h3 { margin: 10px 0 6px; font-size: 13px; }
+.health-panel h3:first-child { margin-top: 0; }
+.health-panel p { margin: 0 0 8px; }
+.health-panel ol, .health-panel ul { margin: 0; padding-left: 20px; }
+.health-panel li { margin: 0 0 6px; overflow-wrap: anywhere; }
+.health-panel .health-meta { color: var(--muted); }
 .list button .price { flex: 0 0 auto; font-size: 11px; font-variant-numeric: tabular-nums; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
 .list button .price.free { color: #2fbf71; background: color-mix(in srgb, #2fbf71 14%, transparent); }
 .list button > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

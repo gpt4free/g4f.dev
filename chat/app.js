@@ -910,6 +910,132 @@
     try { await backend.check(readForm()); status.textContent = "Connected ✓"; el.dot.className = "dot ok"; loadProviders(); }
     catch (e) { status.textContent = "Failed: " + (e && e.message ? e.message : e); el.dot.className = "dot err"; }
   });
+  // ---- provider health + fallback explanation (newer gpt4free servers)
+  // GET /v1/providers/health and /v1/models/{model}/fallback on the
+  // configured server explain which provider is tried first and why.
+  // Older servers and hosted providers do not expose them (404, a proxy
+  // error, or a failed fetch): that is a note in the panel, never an
+  // error state for the chat itself. Server text is rendered through
+  // textContent only, so a hostile/buggy server cannot inject markup.
+  const healthPct = (v) => (typeof v === "number" && isFinite(v) ? Math.round(v * 100) + "%" : null);
+  function healthMeta(row) {
+    const parts = [];
+    const h = (row && row.health) || row || {};
+    if (typeof h.score === "number") parts.push("score " + h.score.toFixed(2));
+    const ok = healthPct(h.success_rate);
+    if (ok) parts.push(ok + " success");
+    if (typeof h.latency_ms === "number") parts.push(Math.round(h.latency_ms) + " ms");
+    if (h.attempts) parts.push(h.attempts + " attempt" + (h.attempts === 1 ? "" : "s"));
+    const breaker = row && row.circuit_breaker;
+    if (breaker && breaker.available === false)
+      parts.push("cooling down" + (breaker.cooldown_remaining_s ? " " + Math.round(breaker.cooldown_remaining_s) + "s" : ""));
+    return parts.join(" · ");
+  }
+  function healthEl(tag, text, cls) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    node.textContent = text;
+    return node;
+  }
+  function renderProviderHealth(panel, fallback, health) {
+    panel.textContent = "";
+    if (!fallback && !health) {
+      panel.appendChild(healthEl("p", "This server does not expose provider health or fallback info yet (it needs a newer gpt4free). Chat works as before.", "muted"));
+      return;
+    }
+    if (fallback) {
+      panel.appendChild(healthEl("h3", "Fallback for " + (fallback.resolved_model || fallback.model || "auto")));
+      if (fallback.summary) panel.appendChild(healthEl("p", fallback.summary));
+      const chain = Array.isArray(fallback.chain) ? fallback.chain : [];
+      if (chain.length) {
+        const list = document.createElement("ol");
+        chain.forEach((entry) => {
+          const li = document.createElement("li");
+          const title = (entry.provider || "?") + (entry.status ? " (" + entry.status + ")" : "")
+            + (entry.provider_model ? " · " + entry.provider_model : "");
+          li.appendChild(healthEl("strong", title));
+          const reasons = (Array.isArray(entry.reasons) ? entry.reasons : []).filter(Boolean).join("; ");
+          if (reasons) li.appendChild(healthEl("div", reasons));
+          const meta = healthMeta(entry);
+          if (meta) li.appendChild(healthEl("div", meta, "health-meta"));
+          list.appendChild(li);
+        });
+        panel.appendChild(list);
+      }
+      const skipped = Array.isArray(fallback.skipped) ? fallback.skipped : [];
+      if (skipped.length) {
+        panel.appendChild(healthEl("h3", "Skipped"));
+        const list = document.createElement("ul");
+        skipped.slice(0, 20).forEach((entry) => {
+          const reasons = (Array.isArray(entry.reasons) ? entry.reasons : []).filter(Boolean).join("; ");
+          list.appendChild(healthEl("li", (entry.provider || "?") + (reasons ? " — " + reasons : "")));
+        });
+        panel.appendChild(list);
+      }
+      if (fallback.discovery) panel.appendChild(healthEl("p", fallback.discovery, "muted small"));
+    } else {
+      panel.appendChild(healthEl("p", "Fallback explanation is not available on this server.", "muted"));
+    }
+    if (health) {
+      panel.appendChild(healthEl("h3", "Provider health on this server"));
+      const rows = Array.isArray(health.data) ? health.data : [];
+      if (!rows.length) {
+        panel.appendChild(healthEl("p", "No measured provider traffic yet on this server — health appears after requests have run.", "muted"));
+      } else {
+        const list = document.createElement("ul");
+        rows.slice(0, 10).forEach((row) => {
+          const li = document.createElement("li");
+          li.appendChild(healthEl("strong", row.provider || "?"));
+          const meta = healthMeta(row);
+          if (meta) li.appendChild(healthEl("div", meta, "health-meta"));
+          list.appendChild(li);
+        });
+        panel.appendChild(list);
+      }
+    } else {
+      panel.appendChild(healthEl("p", "Provider health is not available on this server.", "muted"));
+    }
+  }
+  async function fetchHealthJson(url, form) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const r = await fetch(url, {
+        headers: form.api_key ? { authorization: "Bearer " + form.api_key } : {},
+        signal: ctrl.signal,
+      });
+      const json = await r.json().catch(() => null);
+      // The fallback route answers 404 with a usable explanation body
+      // (found: false) for unknown models; only a body without the
+      // expected shape means the endpoint is absent.
+      return json && typeof json === "object" ? json : null;
+    } catch (_) { return null; }
+    finally { clearTimeout(timer); }
+  }
+  async function loadProviderHealth() {
+    const panel = $("#provider-health-panel");
+    const form = readForm();
+    const base = (form.server_url || DEFAULTS.server_url).replace(/\/+$/, "");
+    const model = settings.model || "auto";
+    // Model ids may contain slashes (route is /v1/models/{model:path}/fallback):
+    // encode each segment, keep the slashes.
+    const modelPath = model.split("/").map(encodeURIComponent).join("/");
+    const query = new URLSearchParams();
+    if (Array.isArray(settings.mcp_tools) && settings.mcp_tools.length) query.set("tools", "true");
+    if (Array.isArray(settings.disabled_providers) && settings.disabled_providers.length)
+      query.set("ignored", settings.disabled_providers.join(","));
+    const suffix = query.toString() ? "?" + query.toString() : "";
+    panel.hidden = false;
+    panel.textContent = "Loading provider health…";
+    const [fallback, health] = await Promise.all([
+      fetchHealthJson(base + "/v1/models/" + modelPath + "/fallback" + suffix, form),
+      fetchHealthJson(base + "/v1/providers/health", form),
+    ]);
+    renderProviderHealth(panel,
+      fallback && (Array.isArray(fallback.chain) || fallback.object === "fallback_chain") ? fallback : null,
+      health && Array.isArray(health.data) ? health : null);
+  }
+  $("#provider-health-btn").addEventListener("click", loadProviderHealth);
   $("#save-settings").addEventListener("click", async () => {
     const before = { server_url: settings.server_url, provider: settings.provider };
     settings = readForm();
@@ -1005,7 +1131,7 @@
     get activeId() { return activeId; },
     get running() { return !!running; },
     active, toast, vibrate, persist, renderChatList, renderMessages, newChat, openChat,
-    deleteChat, send, generate, stop, addFiles, speakText, refreshModels, loadProviders, fallbackProviders,
+    deleteChat, send, generate, stop, addFiles, speakText, refreshModels, loadProviders, fallbackProviders, loadProviderHealth,
     models: () => models, modelPrices: () => modelPrices,
     async saveSettings(patch) {
       settings = Object.assign({}, settings, patch || {});

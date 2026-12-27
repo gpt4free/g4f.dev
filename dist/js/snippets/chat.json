@@ -414,6 +414,8 @@
         "Dark",
         "Light",
         "Test connection",
+        "Provider health & fallback",
+        "Why this provider is tried first for the selected model, and how healthy each fallback is on this server.",
         "Conversations",
         "New chat",
         "Search chats",
