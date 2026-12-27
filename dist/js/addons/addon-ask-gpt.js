@@ -47,6 +47,20 @@ function get_selected_model() {
     return model?.value ? model.value : null;
 }
 
+// The text of a message, which is a list when it has attachments.
+function get_message_text(message) {
+    if (!Array.isArray(message)) {
+        return `${message ?? ""}`;
+    }
+    return message.map((part) => typeof part === "string" ? part : part?.text).filter(Boolean).join("\n");
+}
+
+// What to search for: the first line, without the label "Search:" or "Question:".
+function get_search_query(message) {
+    const line = get_message_text(message).split("\n").map((text) => text.trim()).find(Boolean) || "";
+    return line.replace(/^(?:web search|search(?: for)?|look up|query|question)\s*:\s*(?=\S)/i, "");
+}
+
 // ------------------------------------------------------------------
 // Main ask flow
 // ------------------------------------------------------------------
@@ -368,7 +382,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                 const imageWidth = isAutomaticOrientation ? (window.innerHeight > window.innerWidth ? 480 : 832) : undefined;
                 const response = await activeClient.images[method]({
                     model: selectedModel,
-                    prompt: message,
+                    prompt: get_message_text(message),
                     ...(modelSeed && regenerate ? { seed: Math.floor(Date.now() / 1000) } : {}),
                     ...(!modelSeed ? { response_format: 'b64_json' } : {}),
                     ...(image && image.url ? { image: image.url } : {}),
@@ -389,7 +403,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                     if (modelType === 'video') {
                         message_storage[message_id] += `<video controls src="${img.url}"></video>`;
                     } else {
-                        message_storage[message_id] += `[![${sanitize(message, ' ')}](${img.url})](${img.url.startsWith('data:') ? '' : img.url})`
+                        message_storage[message_id] += `[![${sanitize(get_message_text(message), ' ')}](${img.url})](${img.url.startsWith('data:') ? '' : img.url})`
                     }
                 });
             } else if (isAudio) {
@@ -409,12 +423,11 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                 }
             } else {
                 if (framework.backendUrl && searchButton.classList.contains("active") && provider != "CachedSearch") {
-                    let query = message.split(":");
-                    query = query.length > 1 ? query[1].trim() : message;
-                    query = query.split("\n")[0].trim();
+                    const query = get_search_query(message);
                     const searchUrl = `${framework.backendUrl}/backend-api/v2/create?provider=CachedSearch&prompt=${encodeURIComponent(query)}`;
-                    const response = await fetch(searchUrl);
-                    if (response.ok) {
+                    // Without results the model still answers.
+                    const response = query && await fetch(searchUrl).catch(() => null);
+                    if (response?.ok) {
                         const result = await response.text();
                         if (result) {
                             const new_message = `<details><summary>${framework.translate("Web search:")} ${query}</summary>\n\n\n${result}</details>`;
@@ -633,7 +646,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
             web_search: searchButton.classList.contains("active"),
             provider: provider,
             messages: messages,
-            prompt: ["image", "image-edit", "video"].includes(modelType) ? message : null,
+            prompt: ["image", "image-edit", "video"].includes(modelType) ? get_message_text(message) : null,
             action: action,
             download_media: downloadMedia,
             ...(document.getElementById("store_request")?.checked ? { store_request: true } : {}),

@@ -51,6 +51,22 @@ function extractRetryDelay(message) {
     return null;
 }
 
+/**
+ * The Retry-After header in seconds: a number or a date.
+ * @returns {number|null}
+ */
+function retryAfterSeconds(response) {
+    const value = response.headers.get('Retry-After');
+    if (!value) return null;
+    const seconds = /^\s*[\d.]+\s*$/.test(value) ? parseFloat(value) : (Date.parse(value) - Date.now()) / 1000;
+    return seconds > 0 ? seconds : null;
+}
+
+/** Whether the same request can succeed after a pause. */
+function isTemporaryError(response) {
+    return response.status === 429 || response.status === 503;
+}
+
 const CLOUDFLARE_ERROR_MESSAGES = {
     521: "origin is unreachable",
     522: "connection timed out",
@@ -181,6 +197,8 @@ class Client {
     }
 
     _route(url) {
+        // There is no window in Node.js and in workers.
+        if (typeof window === "undefined") return url;
         return window.framework?.getRoutedUrl?.(url) ?? url;
     }
 
@@ -244,12 +262,12 @@ class Client {
         return response;
     }
 
-    async _sleep() {
+    async _sleep(signal) {
         if (this.sleep && this.lastRequest) {
             let timeSinceLastRequest = Date.now() - this.lastRequest;
             while (this.sleep > timeSinceLastRequest) {
                 console.log(`Sleeping for ${this.sleep - timeSinceLastRequest} ms to respect rate limits.`);
-                await new Promise(resolve => setTimeout(resolve, this.sleep - timeSinceLastRequest + 100));
+                await abortableDelay(this.sleep - timeSinceLastRequest + 100, signal);
                 timeSinceLastRequest = Date.now() - this.lastRequest;
             }
         }
@@ -260,6 +278,8 @@ class Client {
         return {
             completions: {
             create: async (params) => {
+                // A copy: the object belongs to the caller.
+                params = { ...params };
                 const orginalModel = params.model || this.defaultModel;
                 let modelId = orginalModel;
                 if(this.modelAliases[modelId]) {
@@ -284,13 +304,13 @@ class Client {
                     body: JSON.stringify(options),
                     signal: signal
                 };
-                await this._sleep();
+                await this._sleep(signal);
                 let response = await this._fetchWithFallback(this._route(this.apiEndpoint.replace('{model}', orginalModel)), requestOptions);
                 if (response.status === 429) {
-                    const delay = parseInt(response.headers.get('Retry-After'), 10) || extractRetryDelay(await response.clone().text()) || this.sleep / 1000 || 10;
+                    const delay = retryAfterSeconds(response) || extractRetryDelay(await response.clone().text()) || this.sleep / 1000 || 10;
                     if (delay > 0 && delay <= 30) {
                         console.log(`Retrying after ${delay} seconds...`);
-                        await new Promise(resolve => setTimeout(resolve, delay * 1000));
+                        await abortableDelay(delay * 1000, signal);
                         response = await this._fetch(this._route(this.apiEndpoint.replace('{model}', orginalModel)), requestOptions);
                     }
                 }
@@ -346,9 +366,8 @@ class Client {
     get images() {
         return {
             generate: async (params) => {
-                let modelId = params.model;
-                if(modelId && this.modelAliases[modelId]) {
-                    params.model = this.modelAliases[modelId];
+                if (params.model && this.modelAliases[params.model]) {
+                    params = { ...params, model: this.modelAliases[params.model] };
                 }
                 if (this.imageEndpoint.includes('{prompt}')) {
                     return this._defaultImageGeneration(this.imageEndpoint, params, { headers: this.extraHeaders });
@@ -378,6 +397,9 @@ class Client {
         if (!response.ok) {
             const errorBody = await getErrorMessage(response);
             throw new Error(`Status ${response.status}: ${errorBody}`);
+        }
+        if ((response.headers.get('Content-Type') || '').startsWith('application/json')) {
+            return response.json();
         }
         return {data: [{url: await toBase64(await response.blob())}]};
     }
@@ -426,103 +448,121 @@ class Client {
       if (!response.body) {
         throw new Error('Streaming not supported in this environment');
       }
+      const contentType = response.headers.get('Content-Type') || '';
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
+      // Lines of a formatted JSON document, until they make a whole one.
+      let pending = '';
       let usage = {};
+      let finished = false;
       try {
-        while (true) {
+        while (!finished) {
           const { done, value } = await reader.read();
-          let parts = [];
-          if (!done) {
-            buffer += decoder.decode(value, { stream: true });
-            parts = buffer.split('\n');
-            buffer = parts.pop();
-          } else if (buffer) {
-            parts =  [buffer];
-            buffer = '';
-          } else {
-            // Capture user tier info from headers
-            captureUserTierHeaders(response.headers, usage);
-            // Some providers omit the final usage chunk. Surface the cake
-            // credit consumed for this request so the chat can still show a
-            // price next to the token count.
-            const cakeUsage = applyCakeCostHeaders(response.headers, { ...usage });
-            if (!usage.cake_cost && cakeUsage.cake_cost) {
-                yield { usage: cakeUsage };
-            }
-            break;
-          }
-          for (const part of parts) {
-            if (!part.trim() || part === 'data: [DONE]') continue;
+          finished = done;
+          buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = done ? '' : lines.pop();
+          for (const line of lines) {
+            const part = line.trim();
+            if (!part) continue;
+            let data = null;
+            let isEvent = false;
             try {
-              if (part.startsWith('data: ')) {
-                const data = JSON.parse(part.slice(6));
-                if (data.usage) {
-                    usage = applyCakeCostHeaders(response.headers, data.usage);
-                }
-                if (data.choices === undefined) {
-                    if (data.response) {
-                        data.choices = [{delta: {content: "" + data.response}}];
-                    }
-                    if (data.choices && data.choices[0]?.delta?.reasoning_content) {
-                        data.choices[0].delta.reasoning = data.choices[0].delta.reasoning_content;
-                    }
-                }
-                if (response.headers.get('x-provider')) {
-                    data.provider = response.headers.get('x-provider');
-                }
-                if (!data.model && response.headers.get('x-model')) {
-                    data.model = response.headers.get('x-model');
-                }
-                if (response.headers.get('x-server')) {
-                    data.server = response.headers.get('x-server');
-                }
-                this.logCallback && this.logCallback({response: data, type: 'chat'});
-                yield data;
-              } else if (response.headers.get('Content-Type').startsWith('application/json')) {
-                const data = JSON.parse(part);
-                if (data.usage) {
-                    usage = applyCakeCostHeaders(response.headers, data.usage);
-                }
-                if (data.choices && data.choices[0]?.message) {
-                    data.choices[0].delta = data.choices[0].message;
-                } else if (data.choices === undefined) {
-                    if (data.output) {
-                        for (const message of data.output) {
-                            if (message.type === 'message') {
-                                yield {choices: [{delta: {content: message.content[0].text}}]};
-                            } else if (message.type === 'reasoning') {
-                                yield {choices: [{delta: {reasoning: message.content[0].text}}]};
-                            }
-                        }
-                    } else if (data.message) {
-                        if (data.message.thinking) {
-                            data.message.reasoning = data.message.thinking;
-                        }
-                        data.choices = [{delta: data.message}];
-                    }
-                }
-                if (data.model) {
-                    data.model = getModelLabel(data.model);
-                }
-                if (response.headers.get('x-provider')) {
-                    data.provider = response.headers.get('x-provider');
-                }
-                if (response.headers.get('x-server')) {
-                    data.server = response.headers.get('x-server');
-                }
-                this.logCallback && this.logCallback({response: data, type: 'chat'});
-                yield data;
-            }
+              if (part.startsWith('data:')) {
+                const text = part.slice(5).trim();
+                if (!text || text === '[DONE]') continue;
+                data = JSON.parse(text);
+                isEvent = true;
+              } else if (contentType.startsWith('text/event-stream')) {
+                continue; // A comment, or a field like "event:".
+              } else if (pending || part === '{' || part === '[') {
+                pending += part;
+                data = JSON.parse(pending);
+              } else {
+                // One document per line (Ollama), or one for everything.
+                data = JSON.parse(part);
+              }
             } catch (err) {
-              console.error('Error parsing chunk:', part, err);
+              if (!pending || finished && line === lines.at(-1)) {
+                console.error('Error parsing chunk:', pending || part, err);
+                pending = '';
+              }
+              continue;
+            }
+            pending = '';
+            if (!data || typeof data !== 'object') continue;
+            if (data.usage) {
+                usage = applyCakeCostHeaders(response.headers, data.usage);
+            }
+            for (const chunk of isEvent ? this._eventChunks(data) : this._documentChunks(data)) {
+              if (response.headers.get('x-provider')) {
+                  chunk.provider = response.headers.get('x-provider');
+              }
+              if (!chunk.model && response.headers.get('x-model')) {
+                  chunk.model = response.headers.get('x-model');
+              }
+              if (response.headers.get('x-server')) {
+                  chunk.server = response.headers.get('x-server');
+              }
+              this.logCallback && this.logCallback({response: chunk, type: 'chat'});
+              yield chunk;
             }
           }
         }
+        // Capture user tier info from headers
+        captureUserTierHeaders(response.headers, usage);
+        // Some providers omit the final usage chunk. Surface the cake
+        // credit consumed for this request so the chat can still show a
+        // price next to the token count.
+        const cakeUsage = applyCakeCostHeaders(response.headers, { ...usage });
+        if (!usage.cake_cost && cakeUsage.cake_cost) {
+            yield { usage: cakeUsage };
+        }
       } finally {
+        // The caller can leave at any chunk: stop the download then.
+        if (!finished) {
+          reader.cancel().catch(() => {});
+        }
         reader.releaseLock();
       }
+    }
+
+    /** Internal: the data of a server-sent event as chat chunks. */
+    _eventChunks(data) {
+        if (data.choices === undefined && data.response) {
+            data.choices = [{delta: {content: "" + data.response}}];
+        }
+        return [data];
+    }
+
+    /** Internal: a JSON document as chat chunks, for APIs without events. */
+    _documentChunks(data) {
+        const chunks = [];
+        if (data.choices && data.choices[0]?.message) {
+            data.choices[0].delta = data.choices[0].message;
+        } else if (data.choices === undefined) {
+            if (data.output) {
+                for (const message of data.output) {
+                    const text = message.content?.[0]?.text;
+                    if (message.type === 'message') {
+                        chunks.push({choices: [{delta: {content: text}}]});
+                    } else if (message.type === 'reasoning') {
+                        chunks.push({choices: [{delta: {reasoning: text}}]});
+                    }
+                }
+            } else if (data.message) {
+                if (data.message.thinking) {
+                    data.message.reasoning = data.message.thinking;
+                }
+                data.choices = [{delta: data.message}];
+            }
+        }
+        if (typeof data.model === 'string') {
+            data.model = getModelLabel({id: data.model});
+        }
+        chunks.push(data);
+        return chunks;
     }
 
     async _defaultImageGeneration(imageEndpoint, params, requestOptions) {
@@ -540,15 +580,15 @@ class Client {
         const encodedParams = new URLSearchParams(payload);
         const url = imageEndpoint.replace('{prompt}', prompt) + '?' + encodedParams.toString();
         await this._sleep();
-        const response = await fetch(this._route(url), requestOptions);
+        let response = await fetch(this._route(url), requestOptions);
+        const delay = response.ok ? null : retryAfterSeconds(response);
+        if (delay && delay <= 60) {
+            console.warn(`Rate limited. Retrying after ${delay} seconds.`);
+            await abortableDelay(delay * 1000);
+            response = await fetch(this._route(url), requestOptions);
+        }
         this.logCallback && this.logCallback({response: response, type: 'image'});
         if (!response.ok) {
-            if (response.headers.get('Retry-After')) {
-                const retryAfter = parseInt(response.headers.get('Retry-After'), 10) * 1000;
-                console.warn(`Rate limited. Retrying after ${retryAfter} ms.`);
-                await new Promise(resolve => setTimeout(resolve, retryAfter));
-                return this._defaultImageGeneration(imageEndpoint, params, requestOptions);
-            }
             const errorBody = await getErrorMessage(response);
             throw new Error(`Status ${response.status}: ${errorBody}`);
         }
@@ -570,10 +610,11 @@ class Client {
         let response = await this._fetchWithFallback(this._route(imageEndpoint), requestOptions);
         captureUserTierHeaders(response.headers);
         if (!response.ok) {
-            const delay = parseInt(response.headers.get('Retry-After'), 10) || extractRetryDelay(await response.clone().text()) || this.sleep / 1000;
+            const delay = retryAfterSeconds(response) || extractRetryDelay(await response.clone().text())
+                || (isTemporaryError(response) ? this.sleep / 1000 : 0);
             if (delay > 0 && delay <= 30) {
                 console.log(`Retrying after ${delay} seconds...`);
-                await new Promise(resolve => setTimeout(resolve, delay * 1000));
+                await abortableDelay(delay * 1000);
                 response = await this._fetch(this._route(imageEndpoint), requestOptions);
             }
         }
@@ -581,7 +622,7 @@ class Client {
             const errorBody = await getErrorMessage(response);
             throw new Error(`Status ${response.status}: ${errorBody}`);
         }
-        if (response.headers.get('Content-Type').startsWith('application/json')) {
+        if ((response.headers.get('Content-Type') || '').startsWith('application/json')) {
             const data = await response.json();
             if (response.headers.get('x-pollen-cost')) {
                 data.usage = data.usage || {};

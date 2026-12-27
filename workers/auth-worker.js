@@ -4426,7 +4426,7 @@ ${buttonsHtml}
     user.updated_at = new Date().toISOString();
     await saveUser(env, user);
   
-    return jsonResponse({ user: safeUser, message: "User updated successfully" }, 200, getCorsHeaders(request));
+    return jsonResponse({ user: getSafeUser(user), message: "User updated successfully" }, 200, getCorsHeaders(request));
   }
   
   async function handleDeleteUser(request, env) {
@@ -6174,11 +6174,13 @@ const body = await request.json().catch(() => ({}));
           // Read the same `rate_limit:` keys the api-worker writes — the old
           // `user_rate:` prefix meant this endpoint always reported zero usage
           const key = `rate_limit:${userId}:${window}`;
+          const stored = await env.MEMBERS_KV.get(key);
+          const data = stored ? JSON.parse(stored) : null;
   
-          if (!data || (now - data.timestamp > RATE_LIMITS.windows[window])) {
+          if (!data || (now - (data.timestamp || 0) > RATE_LIMITS.windows[window])) {
               return { window, data: { tokens: 0, requests: 0, timestamp: now } };
           }
-          return { window, data };
+          return { window, data: { tokens: data.tokens || 0, requests: data.requests || 0, timestamp: data.timestamp } };
       });
   
       const resolved = await Promise.all(promises);
