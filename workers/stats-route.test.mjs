@@ -247,7 +247,8 @@ assert.ok(kvRows.session.cache_hits >= 2);
 assert.equal(kvRows.session.lookups, kvRows.session.kv_reads + kvRows.session.cache_hits);
 assert.equal(kvRows.user.missing, 1);
 assert.equal(kvRows.user.kv_writes, 2);
-assert.equal(kvRows.public_servers_index.kv_reads, 1);
+// Once to find the server and once more right before the index is written.
+assert.equal(kvRows.public_servers_index.kv_reads, 2);
 assert.equal(kvRows.public_servers_index.kv_writes, 1);
 assert.equal(kvRows.server.kv_deletes, 1);
 assert.equal(calls.find(([operation, key]) => operation === "put" && key.startsWith("user:"))[3].expirationTtl, 3600);

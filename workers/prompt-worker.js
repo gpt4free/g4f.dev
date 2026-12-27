@@ -75,6 +75,13 @@ function handleOptions(request) {
  * Extract prompt from URL path
  */
 function extractPrompt(pathname) {
+  try {
+    // The path is encoded. Encoding it once more below made "%D0%BA%D1%96%D1%82"
+    // the text of the image.
+    pathname = decodeURIComponent(pathname);
+  } catch {
+    // A single "%": use it as it is.
+  }
   if (pathname.startsWith('/prompt/')) {
     return pathname.substring('/prompt/'.length);
   }
@@ -206,10 +213,10 @@ export default {
       }
       
       // Fetch from Pollinations API
-      let apiResponse = await fetch(imageUrl, {headers: {"Authorization": apiKey ? `Bearer ${apiKey}`: undefined}});
+      let apiResponse = await fetch(imageUrl, {headers: apiKey ? {"Authorization": `Bearer ${apiKey}`} : {}});
 
       if (!apiResponse.ok) {
-        imageUrl = POLLINATIONS_IMAGE_API.replace('{prompt}', prompt);
+        imageUrl = POLLINATIONS_IMAGE_API.replace('{prompt}', encodeURIComponent(prompt));
         if (params.toString()) {
           imageUrl += '?' + params.toString();
         }

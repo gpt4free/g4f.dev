@@ -784,140 +784,140 @@ var USER_TIER_LIMITS = {
 
             // OAuth endpoints (both /auth/ and /oauth/ paths supported)
             if (pathname === "/members/auth/github" || pathname === "/members/oauth/github") {
-                return handleGitHubAuth(request, env, url);
+                return await handleGitHubAuth(request, env, url);
             }
             if (pathname === "/members/auth/github/callback" || pathname === "/members/oauth/github/callback") {
-                return handleGitHubCallback(request, env, url);
+                return await handleGitHubCallback(request, env, url);
             }
             if (pathname === "/members/auth/discord" || pathname === "/members/oauth/discord") {
-                return handleDiscordAuth(request, env, url);
+                return await handleDiscordAuth(request, env, url);
             }
             if (pathname === "/members/auth/discord/callback" || pathname === "/members/oauth/discord/callback") {
-                return handleDiscordCallback(request, env, url);
+                return await handleDiscordCallback(request, env, url);
             }
             if (pathname === "/members/auth/huggingface" || pathname === "/members/oauth/huggingface") {
-                return handleHuggingFaceAuth(request, env, url);
+                return await handleHuggingFaceAuth(request, env, url);
             }
             if (pathname === "/members/auth/huggingface/callback" || pathname === "/members/oauth/huggingface/callback") {
-                return handleHuggingFaceCallback(request, env, url);
+                return await handleHuggingFaceCallback(request, env, url);
             }
             if (pathname === "/members/auth/airforce" || pathname === "/members/oauth/airforce") {
-                return handleAirforceAuth(request, env, url);
+                return await handleAirforceAuth(request, env, url);
             }
             if (pathname === "/members/auth/airforce/callback" || pathname === "/members/oauth/airforce/callback") {
-                return handleAirforceCallback(request, env, url);
+                return await handleAirforceCallback(request, env, url);
             }
             if (pathname === "/members/auth/pollinations" || pathname === "/members/oauth/pollinations") {
-                return handlePollinationsAuth(request, env, url);
+                return await handlePollinationsAuth(request, env, url);
             }
             if (pathname === "/members/auth/pollinations/authorize" || pathname === "/members/oauth/pollinations/authorize") {
-                return handlePollinationsOAuthAuth(request, env, url);
+                return await handlePollinationsOAuthAuth(request, env, url);
             }
             if (pathname === "/members/auth/pollinations/callback" || pathname === "/members/oauth/pollinations/callback") {
-                return handlePollinationsOAuthCallback(request, env, url);
+                return await handlePollinationsOAuthCallback(request, env, url);
             }
 
             // Self-hosted OAuth server endpoints
             if (pathname === "/members/oauth/authorize") {
-                return handleSelfOAuthAuthorize(request, env, url);
+                return await handleSelfOAuthAuthorize(request, env, url);
             }
             if (pathname === "/members/oauth/authorize/callback") {
-                return handleSelfOAuthAuthorizeCallback(request, env, url);
+                return await handleSelfOAuthAuthorizeCallback(request, env, url);
             }
             if (pathname === "/members/oauth/token") {
-                return handleSelfOAuthToken(request, env, url);
+                return await handleSelfOAuthToken(request, env, url);
             }
             if (pathname === "/members/oauth/revoke") {
-                return handleSelfOAuthRevoke(request, env);
+                return await handleSelfOAuthRevoke(request, env);
             }
             if (pathname === "/members/oauth/userinfo") {
-                return handleSelfOAuthUserInfo(request, env);
+                return await handleSelfOAuthUserInfo(request, env);
             }
 
             // User management endpoints
             if (pathname === "/members/api/user") {
-                return handleGetUser(request, env);
+                return await handleGetUser(request, env);
             }
             if (pathname === "/members/api/user/update") {
-                return handleUpdateUser(request, env);
+                return await handleUpdateUser(request, env);
             }
             if (pathname === "/members/api/user/delete") {
-                return handleDeleteUser(request, env);
+                return await handleDeleteUser(request, env);
             }
             if (pathname === "/members/api/user/delete/cancel") {
-                return handleCancelDeleteUser(request, env);
+                return await handleCancelDeleteUser(request, env);
             }
             if (pathname === "/members/api/user/unlink") {
-                return handleUnlinkProvider(request, env);
+                return await handleUnlinkProvider(request, env);
             }
 
             // WebAuthn passkeys: registration/management requires a session,
             // authentication starts a new one.
             if (pathname === "/members/api/user/passkeys") {
-                return handleListPasskeys(request, env);
+                return await handleListPasskeys(request, env);
             }
             if (pathname === "/members/api/user/passkeys/register/options") {
-                return handlePasskeyRegisterOptions(request, env);
+                return await handlePasskeyRegisterOptions(request, env);
             }
             if (pathname === "/members/api/user/passkeys/register/verify") {
-                return handlePasskeyRegisterVerify(request, env);
+                return await handlePasskeyRegisterVerify(request, env);
             }
             if (pathname === "/members/api/user/passkeys/remove") {
-                return handlePasskeyRemove(request, env);
+                return await handlePasskeyRemove(request, env);
             }
             if (pathname === "/members/api/auth/passkey/options") {
-                return handlePasskeyAuthOptions(request, env);
+                return await handlePasskeyAuthOptions(request, env);
             }
             if (pathname === "/members/api/auth/passkey/verify") {
-                return handlePasskeyAuthVerify(request, env);
+                return await handlePasskeyAuthVerify(request, env);
             }
 
             // Discord community onboarding / instant free-tier upgrade
             if (pathname === "/members/api/discord/status") {
-                return handleDiscordStatus(request, env);
+                return await handleDiscordStatus(request, env);
             }
             if (pathname === "/members/api/discord/verify") {
-                return handleDiscordVerify(request, env);
+                return await handleDiscordVerify(request, env);
             }
 
             // Pro tier request & automatic upgrade endpoints
             if (pathname === "/members/api/pro/status") {
-                return handleProStatus(request, env);
+                return await handleProStatus(request, env);
             }
             if (pathname === "/members/api/pro/upgrade") {
-                return handleProUpgradeWebhook(request, env);
+                return await handleProUpgradeWebhook(request, env);
             }
             if (pathname === "/members/api/pro/verify") {
-                return handleProVerify(request, env);
+                return await handleProVerify(request, env);
             }
   
             // Anonymous tier upgrade endpoint
             if (pathname.startsWith("/members/api/anonymous/")) {
-                return handleAnonymousTierUpgrade(pathname, request, env);
+                return await handleAnonymousTierUpgrade(pathname, request, env);
             }
   
             // API Key management endpoints
             if (pathname === "/members/api/keys") {
-                return handleListApiKeys(request, env);
+                return await handleListApiKeys(request, env);
             }
             if (pathname === "/members/api/keys/generate") {
-                return handleGenerateApiKey(request, env, ctx);
+                return await handleGenerateApiKey(request, env, ctx);
             }
             if (pathname === "/members/api/keys/revoke") {
-                return handleRevokeApiKey(request, env);
+                return await handleRevokeApiKey(request, env);
             }
             if (pathname === "/members/api/keys/revoke-by-key" || pathname === "/revoke") {
-                return handleRevokeApiKeyByKey(request, env);
+                return await handleRevokeApiKeyByKey(request, env);
             }
             if (pathname === "/members/api/keys/validate") {
-                return handleValidateApiKey(request, env);
+                return await handleValidateApiKey(request, env);
             }
   
             // Public recent-users feed (used by the Discord live feed bot).
             // Returns the most recently created users (no auth required,
             // only public fields: username, provider, tier, created_at, avatar).
             if (pathname === "/members/api/recent-users") {
-                return handleGetRecentUsers(request, env);
+                return await handleGetRecentUsers(request, env);
             }
 
             // Public recent tier-upgrade feed (used by the Discord live feed
@@ -927,15 +927,15 @@ var USER_TIER_LIMITS = {
                 pathname === "/members/api/recent-tier-upgrades" ||
                 pathname === "/members/api/tier-upgrades"
             ) {
-                return handleGetRecentTierUpgrades(request, env);
+                return await handleGetRecentTierUpgrades(request, env);
             }
   
             // Usage statistics endpoints
             if (pathname === "/members/api/usage") {
-                return handleGetUsage(request, env);
+                return await handleGetUsage(request, env);
             }
             if (pathname === "/members/api/usage/history") {
-                return handleGetUsageHistory(request, env);
+                return await handleGetUsageHistory(request, env);
             }
             // if (pathname === "/members/api/usage/track") {
             //     return handleTrackUsage(request, env, ctx);
@@ -943,10 +943,10 @@ var USER_TIER_LIMITS = {
   
             // Extended rate limiting endpoints
             if (pathname === "/members/api/rate-limit") {
-                return handleGetRateLimit(request, env);
+                return await handleGetRateLimit(request, env);
             }
             if (pathname === "/members/api/rate-limit/check") {
-                return handleCheckRateLimit(request, env);
+                return await handleCheckRateLimit(request, env);
             }
             // if (pathname === "/members/api/rate-limit/update") {
             //     return handleUpdateRateLimit(request, env, ctx);
@@ -954,54 +954,54 @@ var USER_TIER_LIMITS = {
   
             // Session management
             if (pathname === "/members/api/logout") {
-                return handleLogout(request, env);
+                return await handleLogout(request, env);
             }
             if (pathname === "/members/api/session") {
-                return handleCheckSession(request, env);
+                return await handleCheckSession(request, env);
             }
   
             // Secret conversation storage endpoints (encrypted, per-user)
             // Mirrors the Python API paths at /v1/secret/conversations*
             if (pathname === "/v1/secret/conversations") {
                 if (request.method === "GET") {
-                    return handleListSecretConversations(request, env);
+                    return await handleListSecretConversations(request, env);
                 } else if (request.method === "POST") {
-                    return handleSaveSecretConversation(request, env);
+                    return await handleSaveSecretConversation(request, env);
                 }
             }
             if (pathname === "/v1/secret/conversations/sync" && request.method === "POST") {
-                return handleSyncSecretConversations(request, env);
+                return await handleSyncSecretConversations(request, env);
             }
             if (pathname.startsWith("/v1/secret/conversations/") && pathname !== "/v1/secret/conversations/sync") {
                 const conversationId = decodeURIComponent(pathname.replace("/v1/secret/conversations/", ""));
                 if (request.method === "GET") {
-                    return handleGetSecretConversation(request, env, conversationId);
+                    return await handleGetSecretConversation(request, env, conversationId);
                 } else if (request.method === "DELETE") {
-                    return handleDeleteSecretConversation(request, env, conversationId);
+                    return await handleDeleteSecretConversation(request, env, conversationId);
                 }
             }
 
             if (pathname === "/members/api/jwt") {
-                return handleJwtRequest(request, env);
+                return await handleJwtRequest(request, env);
             }
 
             // Secret request endpoints (cross-device workspace secret sharing)
             // Mirrors the Python API paths at /v1/secret/request*
             if (pathname === "/v1/secret/request" && request.method === "POST") {
-                return handleCreateSecretRequest(request, env);
+                return await handleCreateSecretRequest(request, env);
             }
             if (pathname === "/v1/secret/requests" && request.method === "GET") {
-                return handleListSecretRequests(request, env);
+                return await handleListSecretRequests(request, env);
             }
             if (pathname === "/v1/secret/request/confirm" && request.method === "POST") {
-                return handleConfirmSecretRequest(request, env);
+                return await handleConfirmSecretRequest(request, env);
             }
             if (pathname.startsWith("/v1/secret/request/") && pathname !== "/v1/secret/request/confirm") {
                 const requestId = pathname.replace("/v1/secret/request/", "");
                 if (request.method === "GET") {
-                    return handlePollSecretRequest(request, env, requestId);
+                    return await handlePollSecretRequest(request, env, requestId);
                 } else if (request.method === "DELETE") {
-                    return handleDeleteSecretRequest(request, env, requestId);
+                    return await handleDeleteSecretRequest(request, env, requestId);
                 }
             }
 
@@ -1118,7 +1118,7 @@ var USER_TIER_LIMITS = {
                         if (!user.username) {
                             const lookupChanged = await ensureUserLookupIndexes(env, user);
                             if (lookupChanged) {
-                                await saveUser(env, user);
+                                await saveUser(env, user, { justRead: true });
                             }
                         }
 
@@ -1130,7 +1130,7 @@ var USER_TIER_LIMITS = {
                             user.updated_at = new Date().toISOString();
 
                             // Save to R2 (compact JSON) + refresh KV caches
-                            await saveUser(env, user);
+                            await saveUser(env, user, { justRead: true });
 
                             // Update API key tier in KV
                             for (const keyData of user.api_keys || []) {
@@ -1194,7 +1194,7 @@ var USER_TIER_LIMITS = {
                     if (index && index.length > 0) {
                         await env.MEMBERS_KV.put(
                             RECENT_USERS_CACHE_KEY,
-                            JSON.stringify({ users: index.slice(0, 20) }),
+                            JSON.stringify({ users: index }),
                             { expirationTtl: RECENT_USERS_CACHE_TTL }
                         );
                     } else if (env.MEMBERS_BUCKET) {
@@ -2611,6 +2611,7 @@ ${buttonsHtml}
       );
 
       // Add to user's API keys
+      user = await getStoredUser(env, user.id) || user;
       user.api_keys = user.api_keys || [];
       user.api_keys.push(keyData);
       user.updated_at = new Date().toISOString();
@@ -2654,7 +2655,7 @@ ${buttonsHtml}
           alive.push(keyHash);
       }
       if (alive.length && session.user_id) {
-          const user = await getUser(env, session.user_id);
+          const user = await getStoredUser(env, session.user_id);
           if (user && Array.isArray(user.api_keys)) {
               let changed = false;
               for (const key of user.api_keys) {
@@ -2833,9 +2834,9 @@ ${buttonsHtml}
               // Resolve as a temp login key and revoke it — per RFC 7009 §2.2 always return 200
               const resolved = await resolveTempLoginKey(env, token);
               if (resolved) {
-                  await env.MEMBERS_KV.delete(`api_key:${resolved.keyHash}`);
+                  await deleteApiKeyLookup(env, resolved.keyHash);
                   // Remove from user's api_keys list
-                  const user = resolved.user;
+                  const user = await getStoredUser(env, resolved.user.id) || resolved.user;
                   const keyIndex = (user.api_keys || []).findIndex(k => k.id === resolved.keyId);
                   if (keyIndex !== -1) {
                       user.api_keys.splice(keyIndex, 1);
@@ -3081,7 +3082,7 @@ ${buttonsHtml}
       avatar: link.avatar
     };
     let accessToken = link.access_token;
-    let tokenRefreshed = false;
+    let newTokens = null;
 
     // Refresh proactively when the token is close to expiry.
     if (link.token_expires_at && Date.now() > Number(link.token_expires_at) - 60 * 1000) {
@@ -3089,7 +3090,7 @@ ${buttonsHtml}
       if (refreshed) {
         accessToken = refreshed.access_token;
         applyDiscordTokens(user, refreshed);
-        tokenRefreshed = true;
+        newTokens = refreshed;
       }
     }
 
@@ -3103,14 +3104,18 @@ ${buttonsHtml}
       if (refreshed) {
         accessToken = refreshed.access_token;
         applyDiscordTokens(user, refreshed);
-        tokenRefreshed = true;
+        newTokens = refreshed;
         response = await fetchGuilds();
       }
     }
 
-    if (tokenRefreshed) {
-      user.updated_at = new Date().toISOString();
-      await saveUser(env, user);
+    if (newTokens) {
+      const stored = await getStoredUser(env, user.id);
+      if (stored) {
+        applyDiscordTokens(stored, newTokens);
+        stored.updated_at = new Date().toISOString();
+        await saveUser(env, stored);
+      }
     }
 
     if (!response.ok) {
@@ -3155,7 +3160,7 @@ ${buttonsHtml}
    * account keeps its own tokens and can verify guild membership separately.
    */
   async function linkDiscordToUser(env, userId, profile) {
-    const user = await getUser(env, userId);
+    const user = await getStoredUser(env, userId);
     if (!user) return { error: "G4F account not found" };
     if (!profile || !profile.username) return { error: "Discord profile is incomplete" };
 
@@ -3346,7 +3351,7 @@ ${buttonsHtml}
    * Attach a GitHub identity to an existing member (used by ?link=1 OAuth).
    */
   async function linkGitHubToUser(env, userId, profile) {
-    const user = await getUser(env, userId);
+    const user = await getStoredUser(env, userId);
     if (!user) return { error: "G4F account not found" };
     if (!profile || !profile.username) return { error: "GitHub profile is incomplete" };
 
@@ -3422,6 +3427,7 @@ ${buttonsHtml}
    * Apply a Pro tier upgrade to a user record and refresh KV + API key caches.
    */
   async function applyProUpgrade(env, user, metadata = {}) {
+    user = await getStoredUser(env, user.id) || user;
     const previousTier = user.tier;
     const now = new Date().toISOString();
     const upgraded = !["pro", "sponsor", "admin"].includes(previousTier);
@@ -3947,7 +3953,7 @@ ${buttonsHtml}
 
     if (userId) {
         // Update existing user
-        user = await getUser(env, userId);
+        user = await getStoredUser(env, userId);
         if (user) {
             const storedUsername = normalizeLookupValue(user.username);
             previousUsername = storedUsername;
@@ -4119,6 +4125,12 @@ ${buttonsHtml}
     authKvMemoryCache.delete(key);
   }
 
+  // A revoked key must not live on in this isolate's copy.
+  async function deleteApiKeyLookup(env, keyHash) {
+    await env.MEMBERS_KV.delete(`api_key:${keyHash}`);
+    invalidateAuthKv(`api_key:${keyHash}`);
+  }
+
   function memoizeUser(user) {
     if (!user || !user.id) return;
     if (userMemoryCache.size >= USER_CACHE_MAX && !userMemoryCache.has(user.id)) {
@@ -4129,7 +4141,26 @@ ${buttonsHtml}
     userMemoryCache.set(user.id, { time: Date.now(), value: user });
   }
 
-  async function saveUser(env, user) {
+  // The user record as it is stored right now. getUser() may answer from the
+  // memo or the KV copy; saving a changed copy of an outdated record undid
+  // what another isolate or the API worker had stored in the meantime. R2
+  // reads are strongly consistent, so changes start from here.
+  async function getStoredUser(env, userId) {
+    const object = await env.MEMBERS_BUCKET.get(`users/${userId}.json`);
+    return object ? await object.json() : null;
+  }
+
+  // justRead: the caller has read this record from R2 a moment ago (the
+  // scheduled job, which has a budget of requests per run).
+  async function saveUser(env, user, { justRead = false } = {}) {
+    // Custom servers belong to the API worker, nothing here changes them:
+    // keep the stored list (also when it was emptied), not our copy of it.
+    const stored = justRead ? null : await getStoredUser(env, user.id);
+    if (stored) {
+      if (stored.custom_servers === undefined) delete user.custom_servers;
+      else user.custom_servers = stored.custom_servers;
+    }
+
     // Compact JSON — pretty-printing doubled the stored size for no benefit
     const serialized = JSON.stringify(user);
     await env.MEMBERS_BUCKET.put(
@@ -4338,7 +4369,7 @@ ${buttonsHtml}
     try {
       const cached = await env.MEMBERS_KV.get(RECENT_USERS_CACHE_KEY, { type: "json" });
       if (cached && Array.isArray(cached.users)) {
-        return jsonResponse(cached, 200, {
+        return jsonResponse({ users: cached.users.slice(0, limit) }, 200, {
           "Cache-Control": "public, max-age=60",
           ...getCorsHeaders(request)
         });
@@ -4349,24 +4380,23 @@ ${buttonsHtml}
     // every new signup); fall back to a full R2 scan when missing.
     const indexed = await readRecentUserIndex(env);
     if (indexed && indexed.length) {
-      const payload = { users: indexed.slice(0, limit) };
-      await env.MEMBERS_KV.put(RECENT_USERS_CACHE_KEY, JSON.stringify(payload), {
+      // The copy serves every limit, so it holds the whole index.
+      await env.MEMBERS_KV.put(RECENT_USERS_CACHE_KEY, JSON.stringify({ users: indexed }), {
         expirationTtl: RECENT_USERS_CACHE_TTL
       });
-      return jsonResponse(payload, 200, {
+      return jsonResponse({ users: indexed.slice(0, limit) }, 200, {
         "Cache-Control": "public, max-age=60",
         ...getCorsHeaders(request)
       });
     }
 
     // Rebuild synchronously on cache miss, then cache for next time
-    const users = await refreshRecentUsersCache(env, limit);
-    const payload = { users };
-    await env.MEMBERS_KV.put(RECENT_USERS_CACHE_KEY, JSON.stringify(payload), {
+    const users = await refreshRecentUsersCache(env, Math.max(limit, 20));
+    await env.MEMBERS_KV.put(RECENT_USERS_CACHE_KEY, JSON.stringify({ users }), {
       expirationTtl: RECENT_USERS_CACHE_TTL
     });
 
-    return jsonResponse(payload, 200, {
+    return jsonResponse({ users: users.slice(0, limit) }, 200, {
       "Cache-Control": "public, max-age=60",
       ...getCorsHeaders(request)
     });
@@ -4554,7 +4584,7 @@ ${buttonsHtml}
   
     // Delete all API keys
     for (const keyData of user.api_keys || []) {
-        await env.MEMBERS_KV.delete(`api_key:${keyData.key_hash}`);
+        await deleteApiKeyLookup(env, keyData.key_hash);
     }
 
     // Delete passkey login indexes; without these a deleted credential could
@@ -4706,6 +4736,8 @@ ${buttonsHtml}
     return jsonResponse({ api_keys: keys }, 200, getCorsHeaders(request));
   }
   
+  const MAX_API_KEY_DAYS = 3650;
+
   async function handleGenerateApiKey(request, env, ctx) {
     const user = await authenticateRequest(request, env);
     if (!user) {
@@ -4716,6 +4748,13 @@ ${buttonsHtml}
         return jsonResponse({ error: "Method not allowed" }, 405, getCorsHeaders(request));
     }
   
+    // Before a key is revoked for the new one.
+    const body = await request.json().catch(() => null) || {};
+    const expiresDays = body.expires_days || 90;
+    if (!(expiresDays >= 1 && expiresDays <= MAX_API_KEY_DAYS)) {
+        return jsonResponse({ error: `expires_days must be between 1 and ${MAX_API_KEY_DAYS}` }, 400, getCorsHeaders(request));
+    }
+
     const tierLimits = USER_TIERS[user.tier] || USER_TIERS.new;
     let revokedKey = null;
   
@@ -4729,7 +4768,7 @@ ${buttonsHtml}
   
         if (oldestKey) {
             // Remove from KV lookup
-            await env.MEMBERS_KV.delete(`api_key:${oldestKey.key_hash}`);
+            await deleteApiKeyLookup(env, oldestKey.key_hash);
   
             // Remove from user's keys
             const keyIndex = user.api_keys.findIndex(k => k.id === oldestKey.id);
@@ -4758,14 +4797,13 @@ ${buttonsHtml}
         }
     }
   
-    const body = await request.json().catch(() => ({}));
     const keyName = body.name || `API Key ${(user.api_keys || []).length + 1}`;
   
     // Generate unique API key
     const apiKey = await generateApiKey(env, user.id);
     const keyHash = await hashApiKey(apiKey);
     const keyPrefix = apiKey.substring(0, 8);
-    const expirationTtl = (body.expires_days || 90) * 24 * 60 * 60;
+    const expirationTtl = Math.round(expiresDays * 24 * 60 * 60);
     const expires = Date.now() + expirationTtl * 1000;
   
     const keyData = {
@@ -4859,7 +4897,7 @@ const body = await request.json().catch(() => ({}));
     const keyData = user.api_keys[keyIndex];
   
     // Remove from KV lookup
-    await env.MEMBERS_KV.delete(`api_key:${keyData.key_hash}`);
+    await deleteApiKeyLookup(env, keyData.key_hash);
   
     // Remove from user's keys
     user.api_keys.splice(keyIndex, 1);
@@ -4930,7 +4968,7 @@ const body = await request.json().catch(() => ({}));
     }
 
     const { user_id, key_id } = JSON.parse(keyDataStr);
-    const user = await getUser(env, user_id);
+    const user = await getStoredUser(env, user_id);
 
     if (!user) {
       return new Response(REVOKE_BY_KEY_RESULT_HTML("error", "User associated with this key no longer exists"), {
@@ -4943,8 +4981,7 @@ const body = await request.json().catch(() => ({}));
     const keyIndex = (user.api_keys || []).findIndex(k => k.id === key_id);
     if (keyIndex === -1) {
       // Key mapping exists but not in user's list — clean up the orphaned mapping
-      await env.MEMBERS_KV.delete(`api_key:${keyHash}`);
-      invalidateAuthKv(`api_key:${keyHash}`);
+      await deleteApiKeyLookup(env, keyHash);
       return new Response(REVOKE_BY_KEY_RESULT_HTML("error", "API key mapping was orphaned — cleaned up"), {
         status: 404,
         headers: { "Content-Type": "text/html; charset=utf-8", ...getCorsHeaders(request) }
@@ -4954,8 +4991,7 @@ const body = await request.json().catch(() => ({}));
     const keyData = user.api_keys[keyIndex];
 
     // Remove from KV lookup
-    await env.MEMBERS_KV.delete(`api_key:${keyHash}`);
-    invalidateAuthKv(`api_key:${keyHash}`);
+    await deleteApiKeyLookup(env, keyHash);
 
     // Remove from user's keys
     user.api_keys.splice(keyIndex, 1);
@@ -5006,13 +5042,14 @@ const body = await request.json().catch(() => ({}));
   
     // Update last_used timestamp — throttled to one write per hour per key
     // to avoid an R2+KV write on every validation call
-    const keyIndex = user.api_keys.findIndex(k => k.id === key_id);
-    if (keyIndex !== -1) {
-        const lastUsed = user.api_keys[keyIndex].last_used
-            ? new Date(user.api_keys[keyIndex].last_used).getTime() : 0;
-        if (Date.now() - lastUsed > 60 * 60 * 1000) {
-            user.api_keys[keyIndex].last_used = new Date().toISOString();
-            await saveUser(env, user);
+    const isUnusedForAnHour = (key) => key &&
+        Date.now() - (key.last_used ? new Date(key.last_used).getTime() : 0) > 60 * 60 * 1000;
+    if (isUnusedForAnHour((user.api_keys || []).find(k => k.id === key_id))) {
+        const stored = await getStoredUser(env, user_id);
+        const key = stored && (stored.api_keys || []).find(k => k.id === key_id);
+        if (isUnusedForAnHour(key)) {
+            key.last_used = new Date().toISOString();
+            await saveUser(env, stored);
         }
     }
   
@@ -5092,7 +5129,7 @@ const body = await request.json().catch(() => ({}));
     }
   
     const url = new URL(request.url);
-    const days = parseInt(url.searchParams.get("days") || "7");
+    const days = Math.min(parseInt(url.searchParams.get("days"), 10) || 7, 90);
     
     const history = [];
     const now = new Date();
@@ -5139,7 +5176,7 @@ const body = await request.json().catch(() => ({}));
     }
   
     const { user_id, key_id } = JSON.parse(keyDataStr);
-    const user = await getUser(env, user_id);
+    const user = await getStoredUser(env, user_id);
   
     if (!user) {
         return jsonResponse({ error: "User not found" }, 404, getCorsHeaders(request));
@@ -5733,7 +5770,7 @@ const body = await request.json().catch(() => ({}));
     }
 
     const userId = await env.MEMBERS_KV.get(passkeyCredentialKey(credential.id));
-    const user = userId ? await getUser(env, userId) : null;
+    const user = userId ? await getStoredUser(env, userId) : null;
     const passkey = user && (user.passkeys || []).find((item) => item.id === credential.id);
     if (!passkey || passkey.rp_id !== config.rpId) {
       return passkeyError("Unknown passkey", 401, request);
@@ -5835,7 +5872,10 @@ const body = await request.json().catch(() => ({}));
         if (sessionData) {
             const session = JSON.parse(sessionData);
             if (new Date(session.expires_at) > new Date()) {
-                const user = await getUser(env, session.user_id);
+                // Requests that change something start from the stored record
+                const user = ["GET", "HEAD"].includes(request.method)
+                    ? await getUser(env, session.user_id)
+                    : await getStoredUser(env, session.user_id);
                 if (user && refreshSession) {
                     // Refresh session expiry
                     await refreshSessionExpiry(env, sessionToken);
@@ -6400,7 +6440,10 @@ const body = await request.json().catch(() => ({}));
         iat: Math.floor(Date.now() / 1000)
     };
 
-    const encode = (obj) => btoa(JSON.stringify(obj)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    // btoa() throws for a name like "Jürgen" or "Олена"; JSON can spell the
+    // letters as \u escapes.
+    const toAscii = (text) => text.replace(/[^\x00-\x7f]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
+    const encode = (obj) => btoa(toAscii(JSON.stringify(obj))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     
     const unsignedToken = `${encode(header)}.${encode(payload)}`;
     

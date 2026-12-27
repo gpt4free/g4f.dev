@@ -68,3 +68,32 @@ test("a URL hash starts the addons at DOMContentLoaded instead of idle", () => {
         assert.ok(onWindow.includes("load"));
     }
 });
+
+test("changes of a shared conversation do not appear in a chat opened meanwhile", async () => {
+    const events = [], started = [];
+    let poll, answer;
+    const window = { location: { hash: "", search: "" }, innerWidth: 320, addEventListener() {}, conversation_id: "a" };
+    const context = {
+        window, console: { debug() {} }, URLSearchParams, setTimeout,
+        setInterval: (run) => { poll = run; },
+        document: { addEventListener() {} },
+        addonsLoaded: { then: (run) => { started.push(run); } },
+        framework: { backendUrl: "" },
+        get_conversation: async (id) => ({ id, share: true, updated: 1 }),
+        save_conversation: async ({ id }) => { events.push(`save ${id}`); },
+        load_conversations: async () => {},
+        load_conversation: async ({ id }) => { events.push(`render ${id}`); },
+        fetch: () => new Promise((resolve, reject) => { answer = { resolve, reject }; }),
+    };
+    runInNewContext(read("dist/js/addons/addon-load.js").split("export default")[0], context);
+    started.filter((run) => String(run).includes("setInterval")).forEach((run) => run());
+
+    const round = async (finish) => { const done = poll()?.catch?.(() => {}); await tick(); finish(); await done; };
+    const changed = (id) => ({ status: 200, json: async () => ({ id, updated: 2 }) });
+    await round(() => { window.conversation_id = "b"; answer.resolve(changed("a")); });
+    assert.deepEqual(events, []);
+    // A lost connection does not end the updates.
+    await round(() => answer.reject(new TypeError("Failed to fetch")));
+    await round(() => answer.resolve(changed("b")));
+    assert.deepEqual(events, ["save b", "render b"]);
+});

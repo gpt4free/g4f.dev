@@ -57,7 +57,10 @@ export function parseCodeBlocks(text) {
     while ((match = fence.exec(String(text || ''))) !== null) {
         index += 1;
         const lang = (match[1] || '').toLowerCase();
-        let name = (match[2] || '').trim();
+        // "index.html", title="index.html" or file: index.html
+        let name = (match[2] || '').trim()
+            .replace(/^\{?(?:title|file(?:name)?|path)\s*[=:]\s*/i, '')
+            .replace(/^["']|["'}]+$/g, '');
         if (!name) {
             const before = String(text).slice(Math.max(0, match.index - 120), match.index);
             const heading = before.match(/(?:^|\n)#{1,4}\s+`?([\w./-]+\.[a-zA-Z0-9]+)`?\s*$/);
@@ -82,13 +85,23 @@ export function parseCodeBlocks(text) {
 // backend model can still act on them.
 export function parseVoiceCommand(raw) {
     const text = String(raw || '').trim();
-    const lower = text.toLowerCase();
     if (!text) return { tool: 'help', args: {} };
 
-    const fileMatch = lower.match(/\b([\w./-]+\.(?:html|css|js|ts|py|json|md|txt|svg))\b/);
+    // File names keep their case, and are no part of the command: "new file
+    // show.html" shows nothing, and "create file app.js" builds no app.
+    const fileMatch = text.match(/(?<![\w./-])([\w./-]+\.(?:html|css|jsx?|tsx?|py|json|md|txt|svg))(?![\w-])/i);
+    const lower = (fileMatch ? text.replace(fileMatch[1], ' ') : text).toLowerCase();
+    // "add a reset button" is a coding request, "reset" is a command.
+    const coding = /\b(add|build|change|code|create|fix|generate|implement|improve|make|put|style|update|use|write|baue?|erstelle?|generiere?|mach|nutze|schreibe?)\b|(?:füge?|ändere)\b/.test(lower);
 
     if (/^(hilfe|help|was kannst du|what can you do)\b/.test(lower)) {
         return { tool: 'help', args: {} };
+    }
+    const create = lower.match(/\b(?:neue datei|new file|datei erstellen|create (?:a )?(?:new )?file)\b(.*)/);
+    const named = create?.[1].trim() && text.match(/\b(?:datei|file)\s+(?:named\s+|called\s+)?([\w./-]+)$/i);
+    // Not for "create a file upload form".
+    if (create && (fileMatch || named || !create[1].trim())) {
+        return { tool: 'create_file', args: { path: safePath(fileMatch?.[1] || named?.[1] || 'untitled.txt') } };
     }
     if (/\b(landing ?page|landingpage|webseite|website|homepage|web ?app|app)\b/.test(lower)
         && /\b(baue?|erstelle?|mach|generiere?|build|create|make|generate)\b/.test(lower)) {
@@ -98,18 +111,16 @@ export function parseVoiceCommand(raw) {
             .trim();
         return { tool: 'create_landing_page', args: { topic: topic || text, prompt: text } };
     }
+    if (coding) return { tool: 'generate_code', args: { prompt: text } };
+    if (fileMatch && /^\s*(?:(?:bitte|please)\s+)?(öffne|offne|open|zeige|show)\b/.test(lower)) {
+        return { tool: 'open_file', args: { path: safePath(fileMatch[1]) } };
+    }
+    if (fileMatch && /^\s*(?:(?:bitte|please)\s+)?(lösche|losche|delete|remove)\b(?!.*\b(?:from|aus|in)\b)/.test(lower)) {
+        return { tool: 'delete_file', args: { path: safePath(fileMatch[1]) } };
+    }
     if (/\b(vorschau|preview|anzeigen|show|run|ausführen|starten)\b/.test(lower)
         && !/\b(datei|file)\b/.test(lower)) {
         return { tool: 'run_preview', args: {} };
-    }
-    if (/(öffne|offne|open|zeige|show)\b/.test(lower) && fileMatch) {
-        return { tool: 'open_file', args: { path: safePath(fileMatch[1]) } };
-    }
-    if (/\b(neue datei|new file|datei erstellen|create file)\b/.test(lower)) {
-        return { tool: 'create_file', args: { path: safePath(fileMatch?.[1] || 'untitled.txt') } };
-    }
-    if (/(lösche|losche|delete|remove)\b/.test(lower) && fileMatch) {
-        return { tool: 'delete_file', args: { path: safePath(fileMatch[1]) } };
     }
     if (/\b(dateien|files|liste|list|projekt anzeigen)\b/.test(lower)) {
         return { tool: 'list_files', args: {} };
@@ -160,6 +171,7 @@ export function applyToolCall(project, call) {
             else log = `No such file: ${path}`;
             break;
         case 'delete_file':
+            if (!(path in files)) { log = `No such file: ${path}`; break; }
             delete files[path];
             if (active === path) active = Object.keys(files)[0] || 'index.html';
             if (!Object.keys(files).length) files['index.html'] = '';
@@ -332,6 +344,7 @@ async function runCommand(raw) {
         }
         return;
     }
+    if (call.tool === 'clear_project' && !confirm('Replace all files of this project with the starter template?')) return;
     if (call.tool === 'download_project') downloadProject();
     const result = applyToolCall(state.project, call);
     state.project = result.project;
@@ -440,20 +453,21 @@ function addLog(line) {
     }
 }
 
-function previewHtml() {
-    const { files, active } = state.project;
+export function previewHtml({ files, active } = state.project) {
     const htmlPath = active.endsWith('.html') ? active
         : (Object.keys(files).find((p) => p.endsWith('.html')) || 'index.html');
     let html = files[htmlPath] || '<p>No HTML file yet.</p>';
     // Inline sibling css/js so the sandboxed preview is self-contained.
     for (const [path, content] of Object.entries(files)) {
+        const name = `(?:\\./|/)?${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`;
         if (path.endsWith('.css')) {
-            html = html.replace(new RegExp(`<link[^>]*href=["']${path}["'][^>]*>`, 'g'),
+            html = html.replace(new RegExp(`<link[^>]*href=["']${name}["'][^>]*>`, 'g'),
                 () => `<style>${content.replace(/<\/style/gi, '<\\/style')}</style>`);
         }
         if (path.endsWith('.js')) {
-            html = html.replace(new RegExp(`<script[^>]*src=["']${path}["'][^>]*>\\s*</script>`, 'g'),
-                () => `<script>${content.replace(/<\/script/gi, '<\\/script')}</script>`);
+            // As an address, so that "defer" and type="module" still count.
+            html = html.replace(new RegExp(`(<script[^>]*src=)["']${name}["']([^>]*>\\s*</script>)`, 'g'),
+                (_, start, end) => `${start}"data:text/javascript;charset=utf-8,${encodeURIComponent(content)}"${end}`);
         }
     }
     return html;

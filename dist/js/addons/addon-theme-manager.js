@@ -526,12 +526,14 @@
             customVars = cfg.customVars || {};
             // Midnight Purple used to be applied (and saved) automatically
             // as the default; move those untouched configs to the new one.
-            if (currentTheme === 'midnight-purple' && !Object.keys(customVars).length) {
+            // Since version 2 it is only saved when it was chosen.
+            const isOld = !(cfg.version >= 2);
+            if (isOld && currentTheme === 'midnight-purple' && !Object.keys(customVars).length) {
                 currentTheme = 'gpt4free';
             }
             autoDayNight = !!cfg.autoDayNight;
             autoDayTheme = cfg.autoDayTheme || 'gpt4free-light';
-            autoNightTheme = cfg.autoNightTheme === 'midnight-purple' ? 'gpt4free' : (cfg.autoNightTheme || 'gpt4free');
+            autoNightTheme = isOld && cfg.autoNightTheme === 'midnight-purple' ? 'gpt4free' : (cfg.autoNightTheme || 'gpt4free');
             if (typeof cfg.liquidMode === 'boolean') liquidMode = cfg.liquidMode;
             if (typeof cfg.noAnimations === 'boolean') noAnimations = cfg.noAnimations;
             if (typeof cfg.darkMode === 'boolean') darkMode = cfg.darkMode;
@@ -544,6 +546,7 @@
     function saveConfig() {
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                version: 2,
                 currentTheme,
                 customVars,
                 autoDayNight,
@@ -572,6 +575,17 @@
     // ------------------------------------------------------------------
     // Apply theme to DOM
     // ------------------------------------------------------------------
+    function selectPreset(key) {
+        currentTheme = key;
+        customVars = {};
+        previewVars = null;
+        // The dark default has no background of its own, so it needs Dark
+        // Mode, which a light theme has turned off.
+        if (key === 'gpt4free') darkMode = true;
+        applyTheme();
+        saveConfig();
+    }
+
     function resolveVars() {
         let vars = {};
         if (currentTheme && PRESETS[currentTheme]) {
@@ -658,16 +672,16 @@
     // ------------------------------------------------------------------
     let autoCheckTimer = null;
 
+    function isDay() {
+        const hour = new Date().getHours();
+        return hour >= 7 && hour < 19;
+    }
+
     function checkAutoDayNight() {
         if (!autoDayNight) return;
-        const hour = new Date().getHours();
-        const isDay = hour >= 7 && hour < 19;
-        const target = isDay ? autoDayTheme : autoNightTheme;
+        const target = isDay() ? autoDayTheme : autoNightTheme;
         if (target !== currentTheme) {
-            currentTheme = target;
-            customVars = {};
-            applyTheme();
-            saveConfig();
+            selectPreset(target);
             if (window.ChatAddonHost) {
                 window.ChatAddonHost.notify(`Theme switched to ${PRESETS[target]?.name || target}`, 'info', 2000);
             }
@@ -710,7 +724,11 @@
         try {
             const data = JSON.parse(jsonStr);
             if (data.currentTheme) currentTheme = data.currentTheme;
-            if (data.customVars) customVars = data.customVars;
+            if (data.customVars) {
+                // Values only: a theme file must not bring CSS rules.
+                customVars = Object.fromEntries(Object.entries(data.customVars).filter(([key, value]) =>
+                    THEME_VARS[key] && typeof value === 'string' && !/[;{}<]|url\(/i.test(value)));
+            }
             if (typeof data.autoDayNight === 'boolean') autoDayNight = data.autoDayNight;
             if (data.autoDayTheme) autoDayTheme = data.autoDayTheme;
             if (data.autoNightTheme) autoNightTheme = data.autoNightTheme;
@@ -923,6 +941,7 @@
         });
 
         overlayEl.querySelector('#tm-apply-btn').addEventListener('click', () => {
+            customVars = { ...customVars, ...previewVars };
             previewVars = null;
             applyTheme();
             saveConfig();
@@ -1004,7 +1023,7 @@
         let editorHtml = '<div class="tm-editor">';
         for (const varKey of groups[activeGroup] || []) {
             const meta = THEME_VARS[varKey];
-            const currentVal = customVars[varKey] || getCurrentVarValue(varKey);
+            const currentVal = previewVars?.[varKey] || customVars[varKey] || getCurrentVarValue(varKey);
             if (meta.type === 'color') {
                 const colorVal = normalizeColor(currentVal);
                 editorHtml += `
@@ -1086,11 +1105,11 @@
         body.querySelectorAll('.tm-preset').forEach(el => {
             el.addEventListener('click', () => {
                 const key = el.dataset.preset;
-                currentTheme = key;
-                customVars = {};
-                previewVars = null;
-                applyTheme();
-                saveConfig();
+                // Otherwise the next check would switch back.
+                if (autoDayNight) {
+                    if (isDay()) autoDayTheme = key; else autoNightTheme = key;
+                }
+                selectPreset(key);
                 renderOverlayContent();
                 showToast(`Theme: ${PRESETS[key].name}`);
             });
@@ -1172,8 +1191,17 @@
         if (darkCb) {
             darkCb.addEventListener('change', () => {
                 darkMode = darkCb.checked;
+                if (darkMode && currentTheme === 'gpt4free-light') {
+                    selectPreset('gpt4free');
+                    renderOverlayContent();
+                    return;
+                }
                 applyTheme();
                 saveConfig();
+                if (darkMode !== darkCb.checked) {
+                    darkCb.checked = darkMode;
+                    showToast('This theme sets its own background');
+                }
             });
         }
 
@@ -1233,9 +1261,7 @@
 
     function setPreviewVar(varKey, value) {
         if (!previewVars) previewVars = {};
-        previewVars[varKey] = value;
-        // Also store into customVars so Apply persists
-        customVars[varKey] = value;
+        previewVars[varKey] = value; // Apply keeps it, closing discards it.
         applyTheme();
     }
 
@@ -1251,7 +1277,9 @@
     function normalizeColor(val) {
         if (!val) return '#000000';
         val = val.trim();
-        if (val.startsWith('#') && (val.length === 7 || val.length === 4)) return val;
+        // The color input only takes "#rrggbb".
+        const hex = val.match(/^#(?:([\da-f]{6})(?:[\da-f]{2})?|([\da-f]{3})[\da-f]?)$/i);
+        if (hex) return `#${hex[1] || hex[2].replace(/./g, '$&$&')}`;
         // Try to parse rgb/rgba to hex
         const m = val.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
         if (m) {
@@ -1272,6 +1300,14 @@
             .replace(/"/g, '&quot;');
     }
 
+    // Keyboard shortcut: Ctrl+Shift+T
+    function onShortcut(e) {
+        if (e.ctrlKey && e.shiftKey && (e.key === 'T' || e.key === 't')) {
+            e.preventDefault();
+            openOverlay();
+        }
+    }
+
     // ------------------------------------------------------------------
     // Register addon
     // ------------------------------------------------------------------
@@ -1286,7 +1322,6 @@
 
         load(opts = {}) {
             loadConfig();
-            // If no theme selected, default to midnight-purple
             if (!currentTheme) currentTheme = 'gpt4free';
             applyTheme();
             if (autoDayNight) startAutoDayNight();
@@ -1313,13 +1348,7 @@
                 mount();
             }
 
-            // Keyboard shortcut: Ctrl+Shift+T
-            document.addEventListener('keydown', (e) => {
-                if (e.ctrlKey && e.shiftKey && (e.key === 'T' || e.key === 't')) {
-                    e.preventDefault();
-                    openOverlay();
-                }
-            });
+            document.addEventListener('keydown', onShortcut);
 
             // If enabled at runtime (e.g. via Addon Manager), show the UI right away
             if (opts && opts.showOnLoad) {
@@ -1339,6 +1368,9 @@
             if (fab) fab.remove();
             const ov = document.getElementById(OVERLAY_ID);
             if (ov) ov.remove();
+            overlayEl = null; // Enabled again, it is built anew.
+            previewVars = null;
+            document.removeEventListener('keydown', onShortcut);
             const css = document.getElementById('theme-manager-css');
             if (css) css.remove();
             const customCss = document.getElementById(CSS_ID);
@@ -1355,10 +1387,7 @@
         getCurrentTheme: () => currentTheme,
         setPreset: (key) => {
             if (!PRESETS[key]) { console.warn(`[theme-manager] unknown preset "${key}"`); return false; }
-            currentTheme = key;
-            customVars = {};
-            applyTheme();
-            saveConfig();
+            selectPreset(key);
             return true;
         },
         setVar: (key, value) => {
@@ -1369,12 +1398,7 @@
             return true;
         },
         getVar: (key) => getCurrentVarValue(key),
-        reset: () => {
-            currentTheme = 'gpt4free';
-            customVars = {};
-            applyTheme();
-            saveConfig();
-        },
+        reset: () => selectPreset('gpt4free'),
         export: exportTheme,
         import: importTheme,
         openUI: openOverlay,

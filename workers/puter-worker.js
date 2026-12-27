@@ -197,7 +197,9 @@ async function handleStreamingResponse(request, env, ctx, response, model, promp
     const decoder = new TextDecoder();
     let buffer = "";
     let completionTokens = 0;
+    let usage = null;
     let toolCallIndex = 0;
+    const send = (chunk) => writer.write(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
 
     try {
       while (true) {
@@ -215,11 +217,20 @@ async function handleStreamingResponse(request, env, ctx, response, model, promp
           
           try {
             const data = JSON.parse(line);
+            if (data.type === "usage") {
+              usage = data.usage;
+              continue;
+            }
+            if (data.type === "error" || data.error) {
+              const message = data.message || data.error?.message || String(data.error);
+              await send({ error: { message, type: "api_error" } });
+              continue;
+            }
             const chunk = createStreamChunk(data, model, toolCallIndex);
             if (data.type === "tool_use") {
               toolCallIndex += 1;
             }
-            await writer.write(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
+            await send(chunk);
             completionTokens += 1;
           } catch (e) {
             console.error("Parse error:", e);
@@ -227,8 +238,13 @@ async function handleStreamingResponse(request, env, ctx, response, model, promp
         }
       }
 
+      // The reason comes once, at the end: a client stops reading at it.
+      await send(createStreamChunk({}, model, 0, toolCallIndex ? "tool_calls" : "stop"));
+
       // Send usage chunk before [DONE] if we have usage data
       if (completionTokens) {
+        promptTokens = usage?.prompt_tokens ?? usage?.input_tokens ?? promptTokens;
+        completionTokens = usage?.completion_tokens ?? usage?.output_tokens ?? completionTokens;
         const usageChunk = {
           id: `chatcmpl-${Date.now()}`,
           object: "chat.completion.chunk",
@@ -241,7 +257,7 @@ async function handleStreamingResponse(request, env, ctx, response, model, promp
             total_tokens: (promptTokens || 0) + (completionTokens || 0)
           }
         };
-        await writer.write(encoder.encode(`data: ${JSON.stringify(usageChunk)}\n\n`));
+        await send(usageChunk);
       }
 
       // Send final chunk
@@ -311,7 +327,7 @@ function normalizeToolCall(tc, index = 0) {
 /**
  * Create a streaming chunk in OpenAI format
  */
-function createStreamChunk(data, model, toolCallIndex = 0) {
+function createStreamChunk(data, model, toolCallIndex = 0, finishReason = null) {
   const delta = {};
 
   if (data.reasoning) {
@@ -333,9 +349,6 @@ function createStreamChunk(data, model, toolCallIndex = 0) {
       delta.tool_calls = [normalized];
     }
   }
-
-  // Determine finish_reason
-  let finishReason = data.tool_calls ? "tool_calls" : "stop";
 
   return {
     id: `chatcmpl-${Date.now()}`,
@@ -375,7 +388,14 @@ async function handleNonStreamingResponse(request, env, ctx, response, requestId
         : '';
     
     const reasoningContent = message.reasoning || null;
-    const finishReason = choice.finish_reason || 'stop';
+    // From OpenAI models, or as parts of the content from Claude models.
+    const toolCalls = [
+      ...(Array.isArray(message.tool_calls) ? message.tool_calls : []),
+      ...(Array.isArray(message.content) ? message.content.filter(i => i.type === 'tool_use') : [])
+        .map(({ id, name, input }) => ({ id, name, input })),
+      ...(result.tool_use ? [{ id: result.id, name: result.name, input: result.input }] : [])
+    ].map((call, index) => normalizeToolCall(call, index)).filter(Boolean);
+    const finishReason = toolCalls.length ? 'tool_calls' : choice.finish_reason || 'stop';
     
     // Use API-provided usage or estimate
     let usage;
@@ -393,18 +413,8 @@ async function handleNonStreamingResponse(request, env, ctx, response, requestId
     const responseObj = createChatCompletionResponse(requestId, model, content, finishReason, usage, reasoningContent);
     
     // Add tool calls if present
-    if (result.tool_use) {
-      const normalized = normalizeToolCall({
-        id: result.id,
-        type: 'function',
-        function: {
-          name: result.name,
-          arguments: result.input
-        }
-      }, 0);
-      if (normalized) {
-        responseObj.choices[0].message.tool_calls = [normalized];
-      }
+    if (toolCalls.length) {
+      responseObj.choices[0].message.tool_calls = toolCalls;
     }
     
     return Response.json(responseObj, { headers: getCorsHeaders(request) });

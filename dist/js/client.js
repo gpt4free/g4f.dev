@@ -365,20 +365,20 @@ class Client {
 
     get images() {
         return {
-            generate: async (params) => {
+            generate: async ({ signal, ...params }) => {
                 if (params.model && this.modelAliases[params.model]) {
                     params = { ...params, model: this.modelAliases[params.model] };
                 }
                 if (this.imageEndpoint.includes('{prompt}')) {
-                    return this._defaultImageGeneration(this.imageEndpoint, params, { headers: this.extraHeaders });
+                    return this._defaultImageGeneration(this.imageEndpoint, params, { headers: this.extraHeaders, signal });
                 }
-                return this._regularImageGeneration(this.imageEndpoint, params, { headers: this.extraHeaders });
+                return this._regularImageGeneration(this.imageEndpoint, params, { headers: this.extraHeaders, signal });
             },
 
-            edit: async (params) => {
+            edit: async ({ signal, ...params }) => {
                 const extraHeaders = {...this.extraHeaders};
                 delete extraHeaders['Content-Type'];
-                return this._regularImageEditing(this.imageEndpoint.replace('/generations', '/edits'), params, { headers: extraHeaders });
+                return this._regularImageEditing(this.imageEndpoint.replace('/generations', '/edits'), params, { headers: extraHeaders, signal });
             }
         };
     }
@@ -579,12 +579,12 @@ class Client {
         this.logCallback && this.logCallback({request: {prompt, ...payload}, type: 'image'});
         const encodedParams = new URLSearchParams(payload);
         const url = imageEndpoint.replace('{prompt}', prompt) + '?' + encodedParams.toString();
-        await this._sleep();
+        await this._sleep(requestOptions.signal);
         let response = await fetch(this._route(url), requestOptions);
         const delay = response.ok ? null : retryAfterSeconds(response);
         if (delay && delay <= 60) {
             console.warn(`Rate limited. Retrying after ${delay} seconds.`);
-            await abortableDelay(delay * 1000);
+            await abortableDelay(delay * 1000, requestOptions.signal);
             response = await fetch(this._route(url), requestOptions);
         }
         this.logCallback && this.logCallback({response: response, type: 'image'});
@@ -606,7 +606,7 @@ class Client {
             ...requestOptions
         };
         this.logCallback && this.logCallback({request: params, type: 'image'});
-        await this._sleep();
+        await this._sleep(requestOptions.signal);
         let response = await this._fetchWithFallback(this._route(imageEndpoint), requestOptions);
         captureUserTierHeaders(response.headers);
         if (!response.ok) {
@@ -614,7 +614,7 @@ class Client {
                 || (isTemporaryError(response) ? this.sleep / 1000 : 0);
             if (delay > 0 && delay <= 30) {
                 console.log(`Retrying after ${delay} seconds...`);
-                await abortableDelay(delay * 1000);
+                await abortableDelay(delay * 1000, requestOptions.signal);
                 response = await this._fetch(this._route(imageEndpoint), requestOptions);
             }
         }
@@ -1116,6 +1116,7 @@ class Bonsai extends Client {
         this._pipeline = null;          // cached transformers pipeline
         this._currentKey = null;
         this._pastKeyValues = null;     // DynamicCache
+        this._cachedMessages = null;    // the messages that it holds
         this._stoppingCriteria = null;  // InterruptableStoppingCriteria
         this._transformers = null;      // lazy-loaded module
     }
@@ -1166,6 +1167,22 @@ class Bonsai extends Client {
     _disposeCache() {
         this._pastKeyValues?.dispose?.();
         this._pastKeyValues = null;
+        this._cachedMessages = null;
+    }
+
+    /**
+     * Keep the KV cache only for the next turn of the same chat. The library
+     * compares lengths, not tokens: with the cache of another chat, or of an
+     * edited one, the model would answer to that one.
+     */
+    async _prepareCache(messages) {
+        const same = (a, b) => JSON.stringify([a.role, a.content]) === JSON.stringify([b.role, b.content]);
+        const cached = this._cachedMessages;
+        if (!cached || messages.length <= cached.length || !cached.every((message, i) => same(message, messages[i]))) {
+            this._disposeCache();
+        }
+        this._cachedMessages = null;
+        this._pastKeyValues ??= new (await this._loadTransformers()).DynamicCache();
     }
 
     /**
@@ -1186,7 +1203,6 @@ class Bonsai extends Client {
         if (this._currentKey && this._currentKey !== modelKey) {
             this._disposeCache();
         }
-        this._currentKey = modelKey;
 
         const { pipeline, TextStreamer, DynamicCache, InterruptableStoppingCriteria } =
             await this._loadTransformers();
@@ -1213,6 +1229,8 @@ class Bonsai extends Client {
             },
         });
 
+        this._currentKey = modelKey;
+
         if (device === "webgpu") {
             // Force 1-bit kernel compilation (exactly as the HF worker does)
             this.logCallback?.({ status: "loading", data: "Optimizing model for 1-bit execution" });
@@ -1237,8 +1255,7 @@ class Bonsai extends Client {
 
                     this.logCallback?.({ request: { model: modelKey, ...options }, type: "chat" });
 
-                    // Always keep a DynamicCache for multi-turn
-                    this._pastKeyValues ??= new (await this._loadTransformers()).DynamicCache();
+                    await this._prepareCache(messages);
 
                     if (stream) {
                         return this._streamBonsai(generator, messages, options);
@@ -1252,6 +1269,7 @@ class Bonsai extends Client {
                     });
 
                     const content = output[0].generated_text.at(-1).content;
+                    this._cachedMessages = [...messages, { role: "assistant", content }];
                     const response = {
                         choices: [{ message: { role: "assistant", content }, finish_reason: "stop" }],
                         model: modelKey,
@@ -1275,6 +1293,7 @@ class Bonsai extends Client {
         let resolveNext = null;
         let done = false;
         let error = null;
+        let content = "";
 
         const push = (value) => {
             if (resolveNext) {
@@ -1289,6 +1308,7 @@ class Bonsai extends Client {
             skip_prompt: true,
             skip_special_tokens: true,
             callback_function: (output) => {
+                content += output;
                 push({
                     choices: [{ delta: { content: output }, index: 0 }],
                     model: this._currentKey,
@@ -1344,19 +1364,19 @@ class Bonsai extends Client {
                 }
                 if (done) {
                     if (error) throw error;
+                    this._cachedMessages = [...messages, { role: "assistant", content }];
                     break;
                 }
                 // Wait for the next chunk
                 const next = await new Promise((resolve) => {
                     resolveNext = resolve;
                 });
-                if (next.done) {
-                    if (error) throw error;
-                    break;
-                }
+                if (next.done) continue;
                 yield next.value;
             }
         } finally {
+            // Left early, by the Stop button.
+            if (!done) this._stoppingCriteria.interrupt();
             // Ensure generation is fully settled
             await generationPromise;
         }

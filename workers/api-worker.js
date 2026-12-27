@@ -1175,17 +1175,15 @@ function pickLiveModel(server, liveIds, requested, messages) {
 // the allowlist remap (and getDefaultModel) stop choosing it.
 async function pruneStaleAllowedModel(env, server, model, ownerId) {
   if (!ownerId || !model || server.auto_update_models === false) return;
-  const owner = await getUser(env, ownerId);
-  if (!owner) return;
-  const idx = (owner.custom_servers || []).findIndex((s) => s.id === server.id);
-  if (idx === -1) return;
-  const stored = owner.custom_servers[idx];
-  if (!Array.isArray(stored.allowed_models) || !stored.allowed_models.includes(model)) return;
-  stored.allowed_models = stored.allowed_models.filter((m) => m !== model);
-  owner.updated_at = new Date().toISOString();
-  await saveUser(env, owner);
-  if (stored.is_public) {
-    await updatePublicServerIndex(env, stored, owner.id, "update");
+  let stored = null;
+  await updateStoredUser(env, ownerId, (owner) => {
+    const owned = (owner.custom_servers || []).find((s) => s.id === server.id);
+    if (!owned || !Array.isArray(owned.allowed_models) || !owned.allowed_models.includes(model)) return false;
+    owned.allowed_models = owned.allowed_models.filter((m) => m !== model);
+    stored = owned;
+  });
+  if (stored && stored.is_public) {
+    await updatePublicServerIndex(env, stored, ownerId, "update");
   }
 }
 // Find the closest match for a requested model within a server's
@@ -1306,7 +1304,7 @@ async function safe(request, env, ctx) {
           requestId: request.headers.get("cf-ray") || null
         }));
         currentRequestContext.skipErrorLog = true;
-        return jsonResponse({ error: "User error: " + error.message || "Internal server error" }, 500);
+        return jsonResponse({ error: `User error: ${error?.message || error}` }, 500);
     }
     if (pathname === "/api/errors" && request.method === "GET") {
       // handled after authentication so the auth gate below applies
@@ -1376,7 +1374,7 @@ async function safe(request, env, ctx) {
           requestId: request.headers.get("cf-ray") || null
         }));
         currentRequestContext.skipErrorLog = true;
-        return jsonResponse({ error: "Rate check error: " + error.message || "Internal server error" }, 500);
+        return jsonResponse({ error: `Rate check error: ${error?.message || error}` }, 500);
       }
       const cacheKey = generateCacheKey(request)
       //if (request.headers.get("cache-control") !== "no-cache")
@@ -1417,7 +1415,7 @@ async function safe(request, env, ctx) {
         ctx.waitUntil(updateUserRateLimit(env, user.id, ctx));
       }
       if (isProxyPath(pathname)) {
-        return handleCorsProxy(request, env, ctx, pathname, rateCheck);
+        return await handleCorsProxy(request, env, ctx, pathname, rateCheck);
       }
       if (waitForProviders && await waitForProviders(env)) waitForProviders = null;
       const serverLabel = url.hostname.split(".")[0];
@@ -1441,13 +1439,13 @@ async function safe(request, env, ctx) {
                 requestId: request.headers.get("cf-ray") || null
               }));
               currentRequestContext.skipErrorLog = true;
-              return jsonResponse({ error: "Server model error: " + error.message || "Internal server error" }, 500);
+              return jsonResponse({ error: `Server model error: ${error?.message || error}` }, 500);
             }
           }
           if (pathname.match(/^\/chat\/completions$/)) {
-            return handleProxyToServer(request, env, ctx, server, "/chat/completions", cacheKey, user, pathname, userProvidedKey, rateCheck);
+            return await handleProxyToServer(request, env, ctx, server, "/chat/completions", cacheKey, user, pathname, userProvidedKey, rateCheck);
           }
-          return handleProxyToServer(request, env, ctx, server, pathname, cacheKey, user, pathname, userProvidedKey, rateCheck);
+          return await handleProxyToServer(request, env, ctx, server, pathname, cacheKey, user, pathname, userProvidedKey, rateCheck);
         }
       } catch (error) {
         console.error("Server map error:", error);
@@ -1461,40 +1459,40 @@ async function safe(request, env, ctx) {
           requestId: request.headers.get("cf-ray") || null
         }));
         currentRequestContext.skipErrorLog = true;
-        return jsonResponse({ error: "Server map error: " + pathname + error.message || "Internal server error" }, 500);
+        return jsonResponse({ error: { message: `Server map error: ${pathname}: ${error?.message || error}`, type: "internal_error" } }, 500);
       }
       if (pathname.startsWith("/audio/")) {
-        return handleAiAudioRoute(request, pathname, cacheKey, rateCheck, user, env, ctx);
+        return await handleAiAudioRoute(request, pathname, cacheKey, rateCheck, user, env, ctx);
       }
       if (pathname === "/custom/api/servers") {
-        return handleListServers(request, env, user);
+        return await handleListServers(request, env, user);
       }
       if (pathname === "/custom/api/servers/create") {
-        return handleCreateServer(request, env);
+        return await handleCreateServer(request, env);
       }
       if (pathname === "/custom/api/servers/update") {
-        return handleUpdateServer(request, env);
+        return await handleUpdateServer(request, env);
       }
       if (pathname === "/custom/api/servers/delete") {
-        return handleDeleteServer(request, env);
+        return await handleDeleteServer(request, env);
       }
       if (pathname === "/custom/api/servers/usage") {
-        return handleGetServerUsage(request, env);
+        return await handleGetServerUsage(request, env);
       }
       if (pathname === "/custom/api/servers/public") {
-        return handleListPublicServers(env);
+        return await handleListPublicServers(env);
       }
       if (pathname.match(/^\/custom\/api\/servers\/[^/]+\/models$/)) {
         const serverId = pathname.split("/")[4];
-        return handleGetServerModels(request, env, serverId, user);
+        return await handleGetServerModels(request, env, serverId, user);
       }
       if (!userProvidedKey && (pathname === "/v1/models" || pathname === "/models")) {
-        return handleV1Models(request, env, user);
+        return await handleV1Models(request, env, user);
       }
       if (pathname.match(/^\/custom\/[^/]+\/models$/)) {
         const serverId = pathname.split("/")[2];
         const server = await getServerById(env, serverId, user);
-        return handleModels(request, env, ctx, serverId, user, server, cacheKey, userProvidedKey);
+        return await handleModels(request, env, ctx, serverId, user, server, cacheKey, userProvidedKey);
       }
       if (pathname.match(/^\/api\/(?!https?:\/\/).+\/models$/) && pathname != "/api/groq/v1/models") {
         const label = pathname.split("/")[2];
@@ -1510,7 +1508,7 @@ async function safe(request, env, ctx) {
         if (!server) {
           return await proxyToPassG4f(request, env, pathname, url.search, user, cacheKey, ctx, rateCheck);
         }
-        return handleModels(request, env, ctx, server.id, user, server, cacheKey, userProvidedKey);
+        return await handleModels(request, env, ctx, server.id, user, server, cacheKey, userProvidedKey);
       }
       if (false)
       if (!user || user.tier != "admin") {
@@ -1534,14 +1532,14 @@ async function safe(request, env, ctx) {
         }, 403);
       }
       if (!userProvidedKey && ["/v1/chat/completions", "/chat/completions"].includes(pathname) || (["/", "/v1"].includes(pathname) && request.method == "POST")) {
-        return handleV1ChatCompletions(request, env, ctx, pathname, user, cacheKey, rateCheck);
+        return await handleV1ChatCompletions(request, env, ctx, pathname, user, cacheKey, rateCheck);
       }
       if (!userProvidedKey && ["/v1/images/generations", "/images/generations"].includes(pathname) && request.method === "POST") {
-        return handleV1ImagesGenerations(request, env, ctx, pathname, url.search, user, cacheKey, rateCheck);
+        return await handleV1ImagesGenerations(request, env, ctx, pathname, url.search, user, cacheKey, rateCheck);
       }
       if (pathname === "/backend-api/v2/conversation") {
         const server = await getServerByLabel(env, "backend", user);
-        return handleProxyToServer(request, env, ctx, server, pathname, cacheKey, user, pathname, userProvidedKey, rateCheck, null);
+        return await handleProxyToServer(request, env, ctx, server, pathname, cacheKey, user, pathname, userProvidedKey, rateCheck, null);
       }
       if (pathname.match(/^\/custom\/[^/]+\/chat\/completions$/)) {
         const serverId = pathname.split("/")[2];
@@ -1549,7 +1547,7 @@ async function safe(request, env, ctx) {
         if (!server) {
           return jsonResponse({ error: "Server not found" }, 404);
         }
-        return handleProxyToServer(request, env, ctx, server, "/chat/completions", cacheKey, user, pathname, userProvidedKey, rateCheck, null, serverLabel == "log");
+        return await handleProxyToServer(request, env, ctx, server, "/chat/completions", cacheKey, user, pathname, userProvidedKey, rateCheck, null, serverLabel == "log");
       }
       if (pathname.match(/^\/api\/(?!https?:\/\/).+\/chat\/completions$/)) {
         const label = pathname.split("/")[2];
@@ -1573,7 +1571,7 @@ async function safe(request, env, ctx) {
             server = await getServerByLabel(env, label, user);
           }
         }
-        return handleProxyToServer(request, env, ctx, server, "/chat/completions", cacheKey, user, target, userProvidedKey, rateCheck, null, serverLabel == "log");
+        return await handleProxyToServer(request, env, ctx, server, "/chat/completions", cacheKey, user, target, userProvidedKey, rateCheck, null, serverLabel == "log");
       }
       if (pathname.match(/^\/custom\/[^/]+\/(validate|status)$/)) {
         let serverId = pathname.split("/")[2];
@@ -1621,7 +1619,7 @@ async function safe(request, env, ctx) {
         if (!server) {
           return jsonResponse({ error: "Server not found" }, 404);
         }
-        return handleProxyToServer(request, env, ctx, server, subPath, cacheKey, user, pathname, userProvidedKey, rateCheck, null, serverLabel == "log");
+        return await handleProxyToServer(request, env, ctx, server, subPath, cacheKey, user, pathname, userProvidedKey, rateCheck, null, serverLabel == "log");
       }
       if (pathname.startsWith("/api/") && pathname.split("/").length >= 3 && !pathname.startsWith("/api/https://")) {
         const parts = pathname.split("/");
@@ -1631,7 +1629,7 @@ async function safe(request, env, ctx) {
         if (!server) {
           return await proxyToPassG4f(request, env, pathname, url.search, user, cacheKey, ctx, rateCheck);
         }
-        return handleProxyToServer(request, env, ctx, server, subPath, cacheKey, user, pathname, userProvidedKey, rateCheck, null, serverLabel == "log");
+        return await handleProxyToServer(request, env, ctx, server, subPath, cacheKey, user, pathname, userProvidedKey, rateCheck, null, serverLabel == "log");
       }
       return await proxyToPassG4f(request, env, pathname, url.search, user, cacheKey, ctx, rateCheck);
     } catch (error) {
@@ -1646,7 +1644,7 @@ async function safe(request, env, ctx) {
         requestId: request.headers.get("cf-ray") || null
       }));
       currentRequestContext.skipErrorLog = true;
-      return jsonResponse({ error: "Custom worker error: " + error.message || "Internal server error" }, 500);
+      return jsonResponse({ error: { message: `Internal server error: ${error?.message || error}`, type: "internal_error" } }, 500);
     }
   }
 var custom_worker_default = {
@@ -1810,6 +1808,26 @@ async function getUser(env, userId) {
   }
   return user;
 }
+// The user record as it is stored right now. getUser() may answer with a copy
+// that is up to KV_CACHE_TTL old, and saving a changed copy of that undid
+// whatever the members worker or another isolate had stored in the meantime:
+// new and revoked API keys, linked accounts, added servers. R2 reads are
+// strongly consistent. Null for an account that no longer exists.
+async function getStoredUser(env, userId) {
+  if (!env.MEMBERS_BUCKET) return getUser(env, userId);
+  const object = await env.MEMBERS_BUCKET.get(`users/${userId}.json`);
+  return object ? await object.json() : null;
+}
+// Change a stored user record. `change` gets the current record and may
+// return false when there is nothing to save. Do slow work (upstream calls)
+// before calling this, so the record is not outdated again when it is saved.
+async function updateStoredUser(env, userId, change) {
+  const user = await getStoredUser(env, userId);
+  if (!user || change(user) === false) return user;
+  user.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+  await saveUser(env, user);
+  return user;
+}
 var KV_CACHE_TTL = 6e5; // 10min
 var KV_CACHE_MAX = 500;
 var kvMemoryCache = new Map();
@@ -1857,6 +1875,7 @@ var SERVERS_REV_KEY = "servers_rev";
 var SERVERS_REV_CHECK_MS = 3e4;
 var KV_PROPAGATION_MS = 6e4;
 var serversRevMemo = { time: 0, value: 0 };
+var ownServersRev = 0; // the last stamp this isolate wrote itself
 var SERVER_CACHE_KEY = /^(?:user:|server:|public_servers_index$)/;
 
 async function getServersRev(env) {
@@ -1877,11 +1896,18 @@ async function isBeforeServersChange(env, cachedAt) {
   const rev = await getServersRev(env);
   return rev > 0 && cachedAt < rev + KV_PROPAGATION_MS;
 }
+// An own write is current until another isolate changes a server after it.
+async function isMemoBeforeServersChange(env, memo) {
+  if (!memo.written) return isBeforeServersChange(env, memo.time);
+  const rev = await getServersRev(env);
+  return rev > memo.time && rev !== ownServersRev;
+}
 
 async function bumpServersRev(env) {
   if (!env.MEMBERS_KV) return;
   const now = Date.now();
   serversRevMemo = { time: now, value: now };
+  ownServersRev = now;
   try {
     await putMembersKv(env, SERVERS_REV_KEY, String(now));
   } catch (e) {
@@ -1893,7 +1919,7 @@ async function getCachedKv(env, key, refresh=false) {
   const now = Date.now();
   const memo = kvMemoryCache.get(key);
   if (!refresh && memo && now - memo.time < KV_CACHE_TTL &&
-      !(SERVER_CACHE_KEY.test(key) && !memo.written && await isBeforeServersChange(env, memo.time))) {
+      !(SERVER_CACHE_KEY.test(key) && await isMemoBeforeServersChange(env, memo))) {
     const stats = getMembersKvStats(key);
     stats.lookups += 1;
     stats.cache_hits += 1;
@@ -1947,8 +1973,7 @@ async function handleListServers(request, env, user) {
   }
   let servers = [];
   if (user) {
-    const object = await env.MEMBERS_BUCKET.get(`users/${user.id}.json`);
-    const newUser = await object.json();
+    const newUser = await getStoredUser(env, user.id);
     servers = (newUser && newUser.custom_servers) || [];
   }
   const safeServers = user && user.tier === "admin" ? servers : servers.map(toSafeServer);
@@ -2008,11 +2033,6 @@ async function handleCreateServer(request, env) {
   // tier can be missing/unknown on legacy accounts — fall back instead of
   // throwing a TypeError (500) on every create request
   const maxServers = (USER_TIER_LIMITS[user.tier] || USER_TIER_LIMITS.free).maxServers || 3;
-  if ((user.custom_servers || []).length >= maxServers) {
-    return jsonResponse({
-      error: `Maximum ${maxServers} servers allowed for ${user.tier || "free"} tier`
-    }, 400);
-  }
   const serverId = generateServerId();
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const autoUpdateModels = body.auto_update_models !== false;
@@ -2038,10 +2058,21 @@ async function handleCreateServer(request, env) {
       last_used: null
     }
   };
-  user.custom_servers = user.custom_servers || [];
-  user.custom_servers.push(server);
-  user.updated_at = now;
-  await saveUser(env, user);
+  let limitReached = false;
+  const account = await updateStoredUser(env, user.id, (stored) => {
+    stored.custom_servers = stored.custom_servers || [];
+    limitReached = stored.custom_servers.length >= maxServers;
+    if (limitReached) return false;
+    stored.custom_servers.push(server);
+  });
+  if (!account) {
+    return jsonResponse({ error: "Unauthorized" }, 401);
+  }
+  if (limitReached) {
+    return jsonResponse({
+      error: `Maximum ${maxServers} servers allowed for ${user.tier || "free"} tier`
+    }, 400);
+  }
   if (server.is_public) {
     await updatePublicServerIndex(env, server, user.id, "add");
   }
@@ -2071,7 +2102,8 @@ async function findUserServer(env, user, serverId) {
   return { server: structuredClone(entry), index: -1 };
 }
 async function handleUpdateServer(request, env) {
-  const user = await authenticateRequest(request, env);
+  const session = await authenticateRequest(request, env);
+  const user = session && await getStoredUser(env, session.id);
   if (!user) {
     return jsonResponse({ error: "Unauthorized" }, 401);
   }
@@ -2087,11 +2119,6 @@ async function handleUpdateServer(request, env) {
     return jsonResponse({ error: "Server not found" }, 404);
   }
   const server = found.server;
-  if (found.index === -1) {
-    // public-only server: adopt it into the private list so it stays editable
-    user.custom_servers = user.custom_servers || [];
-    user.custom_servers.push(server);
-  }
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const allowedFields = ["label", "base_url", "api_keys", "allowed_models", "auto_update_models", "is_public", "expires"];
   for (const field of allowedFields) {
@@ -2129,8 +2156,17 @@ async function handleUpdateServer(request, env) {
   // when only other fields like label were updated, and isOllama would throw
   server.is_ollama = await isOllama(server.base_url);
   server.updated_at = now;
-  user.updated_at = now;
-  await saveUser(env, user);
+  await updateStoredUser(env, user.id, (stored) => {
+    stored.custom_servers = stored.custom_servers || [];
+    const index = stored.custom_servers.findIndex((s) => s.id === server.id);
+    if (index === -1) {
+      // public-only server: adopt it into the private list so it stays editable
+      stored.custom_servers.push(server);
+    } else {
+      server.usage = stored.custom_servers[index].usage || server.usage;
+      stored.custom_servers[index] = server;
+    }
+  });
   if (!server.is_public) {
     await updatePublicServerIndex(env, server, user.id, "remove");
   } else if (server.is_public) {
@@ -2146,7 +2182,8 @@ async function handleUpdateServer(request, env) {
   });
 }
 async function handleDeleteServer(request, env) {
-  const user = await authenticateRequest(request, env);
+  const session = await authenticateRequest(request, env);
+  const user = session && await getStoredUser(env, session.id);
   if (!user) {
     return jsonResponse({ error: "Unauthorized" }, 401);
   }
@@ -2165,9 +2202,6 @@ async function handleDeleteServer(request, env) {
   if (server.is_public) {
     await updatePublicServerIndex(env, server, user.id, "remove");
   }
-  if (found.index !== -1) {
-    user.custom_servers.splice(found.index, 1);
-  }
   if (env.MEMBERS_BUCKET) {
     await env.MEMBERS_BUCKET.put(
       `custom_servers/${user.id}/${server.id}_deleted.json`,
@@ -2180,8 +2214,9 @@ async function handleDeleteServer(request, env) {
       { httpMetadata: { contentType: "application/json" } }
     );
   }
-  user.updated_at = (/* @__PURE__ */ new Date()).toISOString();
-  await saveUser(env, user);
+  await updateStoredUser(env, user.id, (stored) => {
+    stored.custom_servers = (stored.custom_servers || []).filter((s) => s.id !== server.id);
+  });
   await bumpServersRev(env);
   return jsonResponse({ message: "Server deleted successfully" });
 }
@@ -2192,7 +2227,8 @@ async function handleGetServerUsage(request, env) {
   }
   const url = new URL(request.url);
   const serverId = url.searchParams.get("server_id");
-  const days = parseInt(url.searchParams.get("days") || "7");
+  // one R2 read per day: keep a mistyped or huge value from costing thousands
+  const days = Math.min(Math.max(parseInt(url.searchParams.get("days"), 10) || 7, 1), 90);
   if (!serverId) {
     return jsonResponse({ error: "server_id is required" }, 400);
   }
@@ -2231,10 +2267,10 @@ async function handleGetServerUsage(request, env) {
     "Cache-Control": "no-store"
   });
 }
-async function getPublicServers(env, blocklist = true) {
+async function getPublicServers(env, blocklist = true, refresh = false) {
   let publicServers = [];
   if (env.MEMBERS_KV) {
-    const indexStr = await getCachedKv(env, "public_servers_index");
+    const indexStr = await getCachedKv(env, "public_servers_index", refresh);
     if (indexStr) {
       publicServers = JSON.parse(indexStr);
     }
@@ -2299,14 +2335,14 @@ async function updatePublicServers(env) {
             s.allowed_models = validationResult.models;
             const ownerId = fullServer.owner_id || s.owner_id;
             if (ownerId) {
-              const owner = await getUser(env, ownerId);
-              const ownedServer = owner?.custom_servers?.find((entry) => entry.id === s.id);
-              if (ownedServer) {
+              let updated = false;
+              await updateStoredUser(env, ownerId, (owner) => {
+                const ownedServer = (owner.custom_servers || []).find((entry) => entry.id === s.id);
+                if (!ownedServer) return false;
                 ownedServer.allowed_models = validationResult.models;
-                owner.updated_at = new Date().toISOString();
-                await saveUser(env, owner);
-                await deleteMembersKv(env, `server:${s.id}`);
-              }
+                updated = true;
+              });
+              if (updated) await deleteMembersKv(env, `server:${s.id}`);
             }
           }
           if (validationResult.base_url) {
@@ -2353,17 +2389,16 @@ async function handleGetServerModels(request, env, serverId, user) {
       if (server.auto_update_models !== false && data.data && Array.isArray(data.data)) {
         const freshModels = data.data.map((m) => m.id).filter(Boolean);
         if (freshModels.length > 0 && server.owner_id) {
-          const owner = await getUser(env, server.owner_id);
-          if (owner) {
-            const idx = (owner.custom_servers || []).findIndex((s) => s.id === server.id);
-            if (idx !== -1) {
-              owner.custom_servers[idx].allowed_models = freshModels;
-              owner.updated_at = new Date().toISOString();
-              await saveUser(env, owner);
-              if (owner.custom_servers[idx].is_public) {
-                await updatePublicServerIndex(env, owner.custom_servers[idx], owner.id, "update");
-              }
-            }
+          let updated = null;
+          await updateStoredUser(env, server.owner_id, (owner) => {
+            const owned = (owner.custom_servers || []).find((s) => s.id === server.id);
+            // Opening the list must not write the record when nothing changed.
+            if (!owned || JSON.stringify(owned.allowed_models) === JSON.stringify(freshModels)) return false;
+            owned.allowed_models = freshModels;
+            updated = owned;
+          });
+          if (updated && updated.is_public) {
+            await updatePublicServerIndex(env, updated, server.owner_id, "update");
           }
         }
       } else if (server.allowed_models && server.allowed_models.length > 0 && data.data && Array.isArray(data.data)) {
@@ -3224,7 +3259,7 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
       const postCacheKey = getPostCacheKey(request, bodyHash);
       if (postCacheKey) {
         newResponse.headers.set("X-Post-Cache-Key", postCacheKey);
-        ctx.waitUntil(setCachedResponse(request, newResponse.clone(), postCacheKey.endsWith(".test") ? CACHE_HEADERS.MEDIUM : CACHE_HEADERS.FOREVER, postCacheKey, ctx));
+        ctx.waitUntil(setCachedResponse(request, newResponse.clone(), postCacheKey.endsWith(":test") ? CACHE_HEADERS.MEDIUM : CACHE_HEADERS.FOREVER, postCacheKey, ctx));
       }
     }
     if (user) {
@@ -3876,20 +3911,21 @@ async function flushUserUsageBuffer(env, userId) {
   userUsageBuffers.delete(userId);
   if (entry.timer) clearTimeout(entry.timer);
   try {
-    const user = await getUser(env, userId);
-    if (!user) return;
     let publicServer = null;
-    for (const [serverId, d] of entry.deltas) {
-      const server = (user.custom_servers || []).find((s) => s.id === serverId);
-      if (!server) continue;
-      server.usage = server.usage || { requests: 0, tokens: 0, last_used: null };
-      server.usage.requests += d.requests;
-      server.usage.tokens += d.tokens;
-      server.usage.last_used = d.last_used;
-      if (d.is_public) publicServer = server;
-    }
-    user.updated_at = new Date().toISOString();
-    await saveUser(env, user);
+    await updateStoredUser(env, userId, (user) => {
+      let changed = false;
+      for (const [serverId, d] of entry.deltas) {
+        const server = (user.custom_servers || []).find((s) => s.id === serverId);
+        if (!server) continue;
+        changed = true;
+        server.usage = server.usage || { requests: 0, tokens: 0, last_used: null };
+        server.usage.requests += d.requests;
+        server.usage.tokens += d.tokens;
+        server.usage.last_used = d.last_used;
+        if (d.is_public && server.is_public) publicServer = server;
+      }
+      return changed;
+    });
     if (publicServer) {
       await updatePublicServerIndex(env, publicServer, userId, "update");
     }
@@ -4073,7 +4109,9 @@ function bundledProviderServer(env, label) {
 }
 async function updatePublicServerIndex(env, server, ownerId, action) {
   if (!env.MEMBERS_KV) return;
-  let servers = await getPublicServers(env);
+  // Start from the stored index, not from this isolate's copy of it: that one
+  // can be minutes old and would drop servers published elsewhere since.
+  let servers = await getPublicServers(env, true, true);
   if (action === "remove") {
     servers = servers.filter((s) => s.id !== server.id);
   } else {
@@ -5001,7 +5039,8 @@ async function handleV1ChatCompletions(request, env, ctx, pathname, user, cacheK
     for (const server of privateServers) {
       if (server.allowed_models && server.allowed_models.length > 0) {
         if (server.allowed_models.includes(model)) {
-          selectedServer = server;
+          // owner_id: without it the usage was booked on "core"
+          selectedServer = { ...server, owner_id: user.id };
           break;
         }
       }
@@ -5011,7 +5050,7 @@ async function handleV1ChatCompletions(request, env, ctx, pathname, user, cacheK
     if (model.includes(":")) {
       const provider = model.split(":")[0];
       requestBody.model = model.substring(provider.length + 1)
-      selectedServer = await getServerByLabel(env, provider);
+      selectedServer = await getServerByLabel(env, provider, user);
     }
   }
   let foundServers = null;
@@ -5062,7 +5101,9 @@ async function handleV1ChatCompletions(request, env, ctx, pathname, user, cacheK
     for (const [serverId, [ownerId, modelName]] of Object.entries(foundServers)) {
       const owner = await getUser(env, ownerId);
       if (!owner) continue;
-      const fullServer = (owner.custom_servers || []).find((s) => s.id === serverId);
+      const ownedServer = (owner.custom_servers || []).find((s) => s.id === serverId);
+      if (!ownedServer) continue;
+      const fullServer = { ...ownedServer, owner_id: ownerId };
       requestBody.model = modelName;
       try {
         const response = await handleProxyToServer(request, env, ctx, fullServer, "/chat/completions", cacheKey, user, pathname, null, rateCheck, requestBody);
@@ -5297,9 +5338,13 @@ function generateCacheKey(request, extra = null) {
   }
   return url.toString();
 }
+// Options that do not change the answer, only how it is delivered or logged.
+var POST_HASH_IGNORED_OPTIONS = new Set(["stream", "stream_options", "user", "metadata", "store", "prompt_cache_key"]);
 // Hash the POST request body for chat/completions caching.
-// Uses model + stream flag + last message content so that repeated
-// test prompts like "ping", "hello", "test" share the same cache key.
+// Known test prompts ("ping", "hello", "test") are keyed by model, stream
+// flag and the prompt itself, whatever system prompt a client puts in front.
+// Everything else is keyed by the messages and all options that change the
+// answer (tools, response_format, temperature, max_tokens, ...).
 async function generatePostBodyHash(body) {
   try {
     const messages = body.messages || [];
@@ -5328,7 +5373,7 @@ async function generatePostBodyHash(body) {
     || lastContent.startsWith("reply with exactly:")
     || lastContent.startsWith("say ok")) {
       const model = body.model || '';
-      return `${model}:${body.stream}:test`;
+      return `${model}:${body.stream}:${await hashString(lastContent)}:test`;
     }
     for (const msg of messages) {
       if (msg && msg.content && typeof msg.content === 'string') {
@@ -5339,7 +5384,11 @@ async function generatePostBodyHash(body) {
     if (body.stream) {
       return null;
     }
-    return await hashString(`${body.model || ''}:${JSON.stringify(messages)}`);
+    const options = Object.keys(body)
+      .filter((name) => name !== "messages" && name !== "model" && !POST_HASH_IGNORED_OPTIONS.has(name))
+      .sort()
+      .map((name) => [name, body[name]]);
+    return await hashString(`${body.model || ''}:${JSON.stringify(messages)}:${JSON.stringify(options)}`);
   } catch (e) {
     return null;
   }

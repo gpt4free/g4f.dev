@@ -94,8 +94,13 @@ window.playVoicePreview = async function playVoicePreview(voice) {
             'Authorization': `Bearer ${window.appStorage.getItem('g4f_session')}`
         } : {}
     });
-    const object = await response.blob();
-    window.voicePreviewAudio = new Audio(URL.createObjectURL(object));
+    if (!response.ok) {
+        console.warn(`No voice preview: HTTP ${response.status}`);
+        return;
+    }
+    const url = URL.createObjectURL(await response.blob());
+    window.voicePreviewAudio = new Audio(url);
+    window.voicePreviewAudio.onended = () => URL.revokeObjectURL(url);
     window.voicePreviewAudio.play().catch(error => {
         console.error('Error playing voice preview:', error);
     });

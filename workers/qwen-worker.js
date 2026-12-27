@@ -130,7 +130,7 @@ export default {
 
     try {
       if (pathname.endsWith("/models")) {
-        return handleModels(request, env);
+        return await handleModels(request, env);
       }
 
       if (pathname.endsWith("/chat/completions")) {
@@ -138,7 +138,7 @@ export default {
           (Boolean(env.QWEN_API_KEY) && getApiKey(request, env) === env.QWEN_API_KEY);
         const rate = sharedKeyRateLimiter.check(request, env, usesSharedKey);
         if (rate && !rate.allowed) return rateLimitExceededResponse(rate, getCorsHeaders(request));
-        return handleChatCompletions(request, env);
+        return await handleChatCompletions(request, env);
       }
 
       if (pathname === "/health" || pathname === "/qwen/health") {
@@ -219,28 +219,30 @@ function resolveModel(model) {
   return model || DEFAULT_MODEL;
 }
 
-function extractLastUserMessage(messages) {
-  if (!Array.isArray(messages) || messages.length === 0) {
-    return "";
+function getMessageText(content) {
+  if (typeof content === "string") return content;
+  if (!content) return "";
+  if (Array.isArray(content)) {
+    return content
+      .filter((part) => part && part.type === "text" && typeof part.text === "string")
+      .map((part) => part.text)
+      .join("\n");
   }
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const msg = messages[i];
-    if (!msg || msg.role !== "user") continue;
-    if (typeof msg.content === "string") return msg.content;
-    if (Array.isArray(msg.content)) {
-      for (const part of msg.content) {
-        if (part.type === "text" && typeof part.text === "string") {
-          return part.text;
-        }
-      }
-    }
-    try {
-      return JSON.stringify(msg.content);
-    } catch (_e) {
-      return String(msg.content ?? "");
-    }
+  return JSON.stringify(content);
+}
+
+// The text sent upstream. A continued chat already holds the earlier turns;
+// a new one does not, so system prompt and history go along as a transcript.
+function buildPrompt(messages, isContinued) {
+  const turns = messages
+    .filter(Boolean)
+    .map((message) => ({ role: message.role, text: getMessageText(message.content) }))
+    .filter((turn) => turn.text.trim());
+  if (isContinued || turns.length < 2) {
+    return turns.findLast((turn) => turn.role === "user")?.text || "";
   }
-  return "";
+  const names = { system: "System", developer: "System", assistant: "Assistant", tool: "Tool" };
+  return `${turns.map((turn) => `${names[turn.role] || "User"}: ${turn.text}`).join("\n")}\nAssistant:`;
 }
 
 function generateRandomHash() {
@@ -773,7 +775,7 @@ async function prepareFiles(messages, headers) {
         continue;
       }
       dataBytes = await response.arrayBuffer();
-      mimeType = response.headers.get("content-type") || "image/png";
+      mimeType = (response.headers.get("content-type") || "image/png").split(";")[0].trim().toLowerCase();
       // Detect extension from mime type
       extension = IMAGE_MIME_TYPES[mimeType] || ".png";
     } else {
@@ -888,12 +890,12 @@ async function handleChatCompletions(request, env) {
   const token = getApiKey(request, env);
   const model = resolveModel(body.model);
   const messages = Array.isArray(body.messages) ? body.messages : [];
-  const prompt = extractLastUserMessage(messages);
   const stream = Boolean(body.stream);
   const chat_type = body.chat_type || "t2t";
   const aspect_ratio = body.aspect_ratio;
   const reasoningEffort = normalizeReasoningEffort(body.reasoning_effort);
-  const conversation = body.conversation || {};
+  const conversation = body.conversation && typeof body.conversation === "object" ? { ...body.conversation } : {};
+  const prompt = buildPrompt(messages, Boolean(conversation.chat_id));
   const headers = await buildQwenHeaders(token);
 
   // Upload images from messages
@@ -960,7 +962,7 @@ async function handleChatCompletions(request, env) {
     msgPayload.size = aspect_ratio;
   }
 
-  const completionHeaders = { ...headers, Cookie: conversation.cookies };
+  const completionHeaders = { ...headers, Cookie: conversation.cookies || headers.Cookie };
   const completionResponse = await fetch(`${QWEN_BASE_URL}/api/v2/chat/completions?chat_id=${conversation.chat_id}`, {
     method: "POST",
     headers: completionHeaders,
@@ -970,6 +972,12 @@ async function handleChatCompletions(request, env) {
   if (!completionResponse.ok) {
     const errorText = await completionResponse.text();
     return jsonResponse({ error: { message: `Qwen completions failed: ${completionResponse.status}`, details: errorText } }, 502, request);
+  }
+
+  if ((completionResponse.headers.get("content-type") || "").startsWith("application/json")) {
+    const payload = await completionResponse.clone().json().catch(() => null);
+    const error = getQwenError(payload);
+    if (error) return jsonResponse(error.body, error.status, request);
   }
 
   if (stream) {
@@ -982,6 +990,7 @@ async function handleChatCompletions(request, env) {
   }
 
   const result = await collectQwenResponse(completionResponse.body, conversation);
+  if (result.error) return jsonResponse(result.error.body, result.error.status, request);
   return jsonResponse({
     id: `chatcmpl-${conversation.chat_id}`,
     object: "chat.completion",
@@ -1142,74 +1151,109 @@ function createStreamChunk(data, model, streamId, includeRole = false) {
   };
 }
 
+// The error in an upstream event or JSON body, or null. Qwen answers a refused
+// request with status 200 and {"success": false, "data": {"code", "details"}}.
+function getQwenError(data) {
+  if (!data || typeof data !== "object") return null;
+  const error = data.error || (data.success === false ? data.data || data : null);
+  if (!error) return null;
+  const code = typeof error === "object" ? String(error.code || error.errorCode || "") : "";
+  const details = typeof error === "object"
+    ? error.details || error.message || JSON.stringify(error)
+    : String(error);
+  const limited = /RateLimited|ParallelLimited|quotaLimited|^(429|402)$/.test(`${code}`);
+  return {
+    status: limited ? 429 : 502,
+    body: {
+      error: {
+        message: code ? `${code}: ${details}` : details,
+        type: limited ? "rate_limit_exceeded" : "upstream_error"
+      }
+    }
+  };
+}
+
+function updateConversation(conversation, data) {
+  const created = data["response.created"];
+  if (!created) return;
+  if (created.chat_id) conversation.chat_id = created.chat_id;
+  // The next message answers this response.
+  conversation.parent_id = created.response_id || created.parent_id;
+}
+
+// Parsed events of the answer, the last one also when it has no newline.
+// Leaving the loop early cancels the upstream request.
+async function* readQwenEvents(body) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = done ? "" : lines.pop();
+      for (const line of lines) {
+        let data = null;
+        try {
+          data = parseQwenStreamLine(line);
+        } catch (e) {
+          console.error("Parse error:", e);
+        }
+        if (data) yield data;
+      }
+      if (done) return;
+    }
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+}
+
 async function handleStreamingResponse(response, responseHeaders, model, conversation) {
   const { readable, writable } = new TransformStream();
   const writer = writable.getWriter();
   const encoder = new TextEncoder();
   const streamId = `chatcmpl-${crypto.randomUUID()}`;
+  const send = (data) => writer.write(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
 
   (async () => {
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
     let usage = null;
     let sentRole = false;
 
     try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() || "";
-
-        for (const line of lines) {
-          if (!line.trim()) continue;
-
-          try {
-            const data = parseQwenStreamLine(line);
-            if (!data) continue;
-
-            if (data["response.created"]) {
-              const { chat_id, parent_id } = data["response.created"];
-              conversation["chat_id"] = chat_id;
-              conversation["parent_id"] = parent_id;
-            }
-
-            const parsed = parseQwenDelta(data);
-
-            if (parsed.usage) {
-              usage = parsed.usage;
-            }
-
-            const chunk = createStreamChunk(data, model, streamId, !sentRole && Boolean(parsed.content || parsed.reasoning));
-            if (!chunk) continue;
-            sentRole = true;
-            await writer.write(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
-          } catch (e) {
-            console.error("Parse error:", e);
-          }
+      for await (const data of readQwenEvents(response.body)) {
+        const error = getQwenError(data);
+        if (error) {
+          await send(error.body);
+          break;
         }
+        updateConversation(conversation, data);
+        const parsed = parseQwenDelta(data);
+        if (parsed.usage) {
+          usage = parsed.usage;
+        }
+        const chunk = createStreamChunk(data, model, streamId, !sentRole && Boolean(parsed.content || parsed.reasoning));
+        if (!chunk) continue;
+        sentRole = true;
+        await send(chunk);
       }
 
-      if (usage) {
-        await writer.write(encoder.encode(`data: ${JSON.stringify({
-          id: streamId,
-          object: "chat.completion.chunk",
-          created: Math.floor(Date.now() / 1000),
-          model,
-          choices: [],
-          usage,
-          conversation
-        })}\n\n`));
-      }
-
+      // The conversation is needed to continue this chat, usage or not.
+      await send({
+        id: streamId,
+        object: "chat.completion.chunk",
+        created: Math.floor(Date.now() / 1000),
+        model,
+        choices: [],
+        ...(usage ? { usage } : {}),
+        conversation
+      });
       await writer.write(encoder.encode("data: [DONE]\n\n"));
-    } catch (e) {
-      console.error("Stream error:", e);
-    } finally {
       await writer.close();
+    } catch (e) {
+      // the client went away, or the upstream connection broke
+      console.error("Stream error:", e);
+      writer.abort(e).catch(() => {});
     }
   })();
 
@@ -1217,47 +1261,20 @@ async function handleStreamingResponse(response, responseHeaders, model, convers
 }
 
 async function collectQwenResponse(body, conversation) {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
   let content = "";
   let reasoning = "";
   let usage = null;
   let finishReason = "stop";
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() || "";
-
-    for (const line of lines) {
-      try {
-        const jsonData = parseQwenStreamLine(line);
-        if (!jsonData) continue;
-        if (jsonData["response.created"]) {
-          const { chat_id, parent_id } = jsonData["response.created"];
-          conversation["chat_id"] = chat_id;
-          conversation["parent_id"] = parent_id;
-        }
-        const parsed = parseQwenDelta(jsonData);
-        if (parsed.content) {
-          content += parsed.content;
-        }
-        if (parsed.reasoning) {
-          reasoning += parsed.reasoning;
-        }
-        if (parsed.usage) {
-          usage = parsed.usage;
-        }
-        if (parsed.finishReason) {
-          finishReason = parsed.finishReason;
-        }
-      } catch (_e) {
-        continue;
-      }
-    }
+  for await (const data of readQwenEvents(body)) {
+    const error = getQwenError(data);
+    if (error) return { error };
+    updateConversation(conversation, data);
+    const parsed = parseQwenDelta(data);
+    content += parsed.content;
+    reasoning += parsed.reasoning;
+    if (parsed.usage) usage = parsed.usage;
+    if (parsed.finishReason) finishReason = parsed.finishReason;
   }
 
   return { content, reasoning, usage, finishReason };

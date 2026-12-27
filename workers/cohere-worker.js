@@ -114,7 +114,7 @@ export default {
 
             // Models endpoint
             if (pathname.endsWith("/models")) {
-                return handleModels(request, env);
+                return await handleModels(request, env);
             }
 
             // Chat completions endpoint
@@ -123,7 +123,7 @@ export default {
                     (Boolean(env.COHERE_API_KEY) && getApiKey(request, env) === env.COHERE_API_KEY);
                 const rate = sharedKeyRateLimiter.check(request, env, usesSharedKey);
                 if (rate && !rate.allowed) return rateLimitExceededResponse(rate, getCorsHeaders(request));
-                return handleChatCompletions(request, env, ctx);
+                return await handleChatCompletions(request, env, ctx);
             }
 
             // Health check
@@ -216,7 +216,7 @@ async function handleModels(request, env) {
     try {
         const response = await fetch(`${COHERE_MODELS_API}?page_size=500&endpoint=chat`, {
             headers: {
-                "Authorization": apiKey ? `Bearer ${apiKey}` : null,
+                ...(apiKey ? { "Authorization": `Bearer ${apiKey}` } : {}),
                 "Content-Type": "application/json"
             }
         });
@@ -238,7 +238,7 @@ async function handleModels(request, env) {
         const modelList = chatModels.map(model => ({
             id: model.name,
             object: "model",
-            created: Date.now() / 1000,
+            created: Math.floor(Date.now() / 1000),
             owned_by: "cohere",
             permission: [],
             root: model.name,
@@ -252,7 +252,7 @@ async function handleModels(request, env) {
                 modelList.push({
                     id: alias,
                     object: "model",
-                    created: Date.now() / 1000,
+                    created: Math.floor(Date.now() / 1000),
                     owned_by: "g4f",
                     permission: [],
                     root: realModel,
@@ -307,7 +307,12 @@ async function handleChatCompletions(request, env, ctx) {
         top_p,
         top_k,
         stop,
-        ...extraParams 
+        tools,
+        tool_choice,
+        response_format,
+        seed,
+        frequency_penalty,
+        presence_penalty
     } = body;
     
     const model = resolveModel(body.model);
@@ -323,7 +328,13 @@ async function handleChatCompletions(request, env, ctx) {
         temperature,
         top_p,
         top_k,
-        stop
+        stop,
+        tools,
+        tool_choice,
+        response_format,
+        seed,
+        frequency_penalty,
+        presence_penalty
     });
 
     const headers = {
@@ -402,27 +413,32 @@ function buildCohereRequest(model, messages, options) {
         stream: options.stream || false
     };
 
-    // Add optional parameters (using Cohere parameter names)
-    if (options.max_tokens !== undefined) {
+    // Add optional parameters (using Cohere parameter names). Many clients
+    // send null for a parameter that is not set.
+    if (options.max_tokens != null) {
         request.max_tokens = options.max_tokens;
     }
-    if (options.temperature !== undefined) {
+    if (options.temperature != null) {
         request.temperature = options.temperature;
     }
-    if (options.top_p !== undefined) {
+    if (options.top_p != null) {
         request.p = options.top_p;
     }
-    if (options.top_k !== undefined) {
+    if (options.top_k != null) {
         request.k = options.top_k;
     }
-    if (options.stop !== undefined) {
+    if (options.stop != null) {
         request.stop_sequences = Array.isArray(options.stop) ? options.stop : [options.stop];
     }
-    if (options.tools !== undefined) {
+    if (Array.isArray(options.tools) && options.tools.length) {
         request.tools = options.tools;
+        // Only these two exist, the default is to let the model decide.
+        if (options.tool_choice === "required" || options.tool_choice === "none") {
+            request.tool_choice = options.tool_choice.toUpperCase();
+        }
     }
-    if (options.response_format !== undefined) {
-        request.response_format = options.response_format;
+    for (const name of ["response_format", "seed", "frequency_penalty", "presence_penalty"]) {
+        if (options[name] != null) request[name] = options[name];
     }
 
     return request;
@@ -434,7 +450,11 @@ function transformCohereResponse(cohereData, model) {
         throw new Error(cohereData.error);
     }
 
-    const text = cohereData.text || "";
+    // v2: the text is in message.content, a list of parts.
+    const message = cohereData.message || {};
+    const toolCalls = message.tool_calls?.length ? message.tool_calls : null;
+    const text = (Array.isArray(message.content) ? message.content : [])
+        .map((part) => part?.text || "").join("") || message.tool_plan || "";
     const finishReason = mapFinishReason(cohereData.finish_reason);
     
     // Extract usage info
@@ -454,7 +474,8 @@ function transformCohereResponse(cohereData, model) {
             index: 0,
             message: {
                 role: "assistant",
-                content: text
+                content: text || (toolCalls ? null : ""),
+                ...(toolCalls && { tool_calls: toolCalls })
             },
             finish_reason: finishReason
         }],
@@ -569,7 +590,11 @@ function transformCohereChunk(cohereEvent, model, completionId, created) {
 
 
     if (cohereEvent.type === "tool-call-start" || cohereEvent.type === "tool-call-delta") {
-        // Initial message chunk with role
+        // One call per event, not a list. The event has its position.
+        const call = cohereEvent.delta?.message?.tool_calls;
+        const calls = (Array.isArray(call) ? call : call ? [call] : [])
+            .map((item, i) => ({ index: (cohereEvent.index || 0) + i, ...item }));
+        if (!calls.length) return null;
         return {
             id: completionId,
             object: "chat.completion.chunk",
@@ -578,7 +603,7 @@ function transformCohereChunk(cohereEvent, model, completionId, created) {
             choices: [{
                 index: 0,
                 delta: {
-                    tool_calls: cohereEvent.delta?.message?.tool_calls || []
+                    tool_calls: calls
                 },
                 finish_reason: null
             }]
@@ -597,6 +622,8 @@ function mapFinishReason(cohereReason) {
             return "length";
         case "STOP_SEQUENCE":
             return "stop";
+        case "TOOL_CALL":
+            return "tool_calls";
         case "ERROR":
             return "error";
         default:

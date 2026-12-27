@@ -124,6 +124,8 @@ function isG4fSpaceApiPath(pathname) {
 }
 
 function isForbiddenPath(pathname) {
+  // The text to speak: "how do I debug this" is no request for a debug page.
+  if (pathname.startsWith("/audio/")) return false;
   return pathname.startsWith("/.") || pathname.startsWith("/_")
     || pathname.endsWith(".py") || pathname.endsWith(".php")
     || pathname.endsWith(".sql") || pathname.endsWith(".bak")

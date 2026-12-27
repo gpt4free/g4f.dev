@@ -87,12 +87,12 @@ export default {
         try {
             // Route: /v1/chat/completions
             if (pathname === "/v1/chat/completions" || pathname === "/chat/completions") {
-                return handleChatCompletions(request);
+                return await handleChatCompletions(request);
             }
 
             // Route: /v1/models
             if (pathname === "/v1/models" || pathname === "/models") {
-                return handleModels(request);
+                return await handleModels(request);
             }
 
             // Health check
@@ -106,7 +106,7 @@ export default {
 
             // Generic proxy for other /v1/* endpoints
             if (pathname.startsWith("/v1/")) {
-                return proxyRequest(request, pathname);
+                return await proxyRequest(request, pathname);
             }
 
             return jsonResponse({ error: "Not found" }, 404, request);

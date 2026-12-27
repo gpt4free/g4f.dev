@@ -1079,7 +1079,18 @@ async function handleSolve(request, env) {
         return json({ error, kind: record.kind }, 400, {}, request);
     }
 
-    // 5. Count the solve against the daily quota and burn the challenge so
+    // 5. Dedup: the exact same answer may only be credited once per day.
+    //    Checked before burning/crediting so a duplicate wastes neither the
+    //    challenge nor a daily solve slot — its translations were already
+    //    persisted on the first submission, and the client treats this
+    //    response as "round complete".
+    const dedupKey = `challenge:seen:${await answerHash(ip, payload, answer)}`;
+    if (await env.CAKE_KV.get(dedupKey)) {
+        return json({ error: "duplicate_answer" }, 409, {}, request);
+    }
+    await env.CAKE_KV.put(dedupKey, "1", { expirationTtl: 86400 });
+
+    // 6. Count the solve against the daily quota and burn the challenge so
     //    it can't be solved twice.
     await env.CAKE_KV.put(
         `challenge:solved:${ip}`,
@@ -1101,19 +1112,6 @@ async function handleSolve(request, env) {
             await handleTranslationsSubmit(env, record.language, answer);
         } catch { /* pool is best-effort */ }
     }
-
-
-    // 7. Dedup: the exact same answer may only be credited once per day.
-    //    Checked before burning/crediting so a duplicate wastes neither the
-    //    challenge nor a daily solve slot — its translations were already
-    //    persisted on the first submission, and the client treats this
-    //    response as "round complete".
-    const dedupKey = `challenge:seen:${await answerHash(ip, payload, answer)}`;
-    if (await env.CAKE_KV.get(dedupKey)) {
-        return json({ error: "duplicate_answer" }, 409, {}, request);
-    }
-    await env.CAKE_KV.put(dedupKey, "1", { expirationTtl: 86400 });
-
 
     let token, expires;
     if (perDay > solved.count) {

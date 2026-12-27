@@ -837,6 +837,7 @@ async function upload_image(file) {
             return await response.json();
         } catch (error) {
             if (window.location.protocol == "https:") {
+                const bucket_id = generateUUID();
                 const formData = new FormData();
                 formData.append('files', file);
                 const response = await fetch(framework.backendUrl + "/backend-api/v2/files/" + bucket_id, {
@@ -846,15 +847,12 @@ async function upload_image(file) {
                 if (!response.ok) {
                     throw error;
                 }
-                const result = await response.json()
-                if (result.media) {
-                    result.media.forEach((part)=> {
-                        part = part.name ? part : {name: part};
-                        let url = framework.backendUrl ? framework.backendUrl : window.location.origin;
-                        url = `${url}/files/${bucket_id}/media/${part.name}`;
-                        object_url = url.replaceAll("/media/", "/thumbnail/");
-                        return { bucket_id: bucket_id, url: url, ...part };
-                    });
+                const result = await response.json();
+                let part = result.media?.[0];
+                if (part) {
+                    part = part.name ? part : {name: part};
+                    const base = framework.backendUrl ? framework.backendUrl : window.location.origin;
+                    return { bucket_id: bucket_id, url: `${base}/files/${bucket_id}/media/${part.name}`, ...part };
                 }
             }
             throw error;
@@ -862,13 +860,16 @@ async function upload_image(file) {
     }
 }
 
+// Images on their way to the server, by their key in image_storage.
+const uploading_images = new Set();
+
 function renderMediaSelect() {
     const mediaSelect = document.querySelector(".media-select");
     const oldImages = mediaSelect.querySelectorAll("a:has(img)");
     oldImages.forEach((el)=>el.remove());
     Object.entries(image_storage).forEach(async ([object_url, file]) => {
         const link = document.createElement("a");
-        link.title = file.name;
+        link.title = file.name || "";
         const img = document.createElement("img");
         img.src = object_url;
         img.onclick = async () => {
@@ -884,11 +885,20 @@ function renderMediaSelect() {
         }
         link.appendChild(img);
         mediaSelect.appendChild(link);
+        // Links and images that are already uploaded stay as they are. This
+        // runs again for every image that is added.
+        if (!(file instanceof File) || uploading_images.has(object_url)) return;
+        uploading_images.add(object_url);
         upload_image(file).then((result) => {
-            delete image_storage[object_url];
-            image_storage[result.url] = result;
+            // Keep the key: removing the preview deletes the entry by it. When
+            // it is gone already, the image was removed or sent meanwhile.
+            if (result && image_storage[object_url] === file) {
+                image_storage[object_url] = result;
+            }
         }).catch((error) => {
             add_error("Error uploading image:", error);
+        }).finally(() => {
+            uploading_images.delete(object_url);
         });
     });
 }
@@ -915,9 +925,10 @@ if (imageInput) {
 mediaSelect.querySelector(".close").onclick = () => {
     if (Object.values(image_storage).length) {
         Object.entries(image_storage).forEach(async ([object_url, file]) => {
-            if (file instanceof File) {
+            if (object_url.startsWith("blob:")) {
                 URL.revokeObjectURL(object_url)
-            } else if (file.bucket_id) {
+            }
+            if (file.bucket_id) {
                 await framework.delete(file.bucket_id);
             }
         });
@@ -1153,13 +1164,16 @@ async function upload_files(fileInput) {
                 return {type: "image_url", image_url: {url: part.url}}
             });
             await handle_ask(false, media);
+        }
+        const otherFiles = Array.from(fileInput.files).filter(file => !imageFiles.includes(file));
+        if (!otherFiles.length) {
             paperclip.classList.remove("blink");
             fileInput.value = "";
             return;
         }
 
         const formData = new FormData();
-        Array.from(fileInput.files).forEach(file => {
+        otherFiles.forEach(file => {
             formData.append('files', file);
         });
         const response = await fetch(framework.backendUrl + "/backend-api/v2/files/" + bucket_id, {
@@ -1167,7 +1181,10 @@ async function upload_files(fileInput) {
             body: formData
         });
         const result = await response.json()
-        const count = result.files.length + result.media.length;
+        if (!response.ok || !result.files) {
+            throw new Error(result.error?.message || result.error || `Status ${response.status}`);
+        }
+        const count = result.files.length + (result.media?.length || 0);
         inputCount.innerText = framework.translate('{0} File(s) uploaded successfully').replace('{0}', count);
         if (result.files.length > 0) {
             connectToSSE(`${framework.backendUrl}/backend-api/v2/files/${bucket_id}/stream`, false, bucket_id);
@@ -1175,7 +1192,8 @@ async function upload_files(fileInput) {
             paperclip.classList.remove("blink");
             fileInput.value = "";
         }
-        if (result.media) {
+        // Text files come without media: that would add an empty message.
+        if (result.media?.length) {
             const media = [];
             result.media.forEach((part)=> {
                 part = part.name ? part : {name: part};
@@ -1185,6 +1203,8 @@ async function upload_files(fileInput) {
             await handle_ask(false, media);
         }
     } catch(e) {
+        paperclip.classList.remove("blink");
+        fileInput.value = "";
         add_error(e, true);
     }
 }
@@ -1212,7 +1232,7 @@ fileInput.addEventListener('change', async (event) => {
                     }
                     if (data.options && "g4f" in data.options) {
                         let count = 0;
-                        Object.keys(data).forEach(async key => {
+                        for (const key of Object.keys(data)) {
                             if (key == "options") {
                                 Object.keys(data[key]).forEach(keyOption => {
                                     appStorage.setItem(keyOption, data[key][keyOption]);
@@ -1226,13 +1246,13 @@ fileInput.addEventListener('change', async (event) => {
                                     appStorage.setItem(key, data[key]);
                                 }
                             }
-                        });
+                        }
                         await load_conversations();
                         await load_settings_storage();
                         fileInput.value = "";
                         inputCount.innerText = framework.translate('{0} Conversations/Settings were imported successfully').replace('{0}', count);
                     } else {
-                        is_cookie_file = data.api_key;
+                        let is_cookie_file = data.api_key;
                         if (Array.isArray(data)) {
                             data.forEach((item) => {
                                 if (item.domain && item.name && item.value) {
@@ -1894,7 +1914,11 @@ async function handleToolCalls(toolCalls, messages, model, provider, message_id,
         
         // Execute tool calls
         const toolResults = await mcpClient.executeToolCalls(toolCalls);
-        
+        // Stopped while the tools were running.
+        if (controller_storage[message_id]?.signal.aborted) {
+            return;
+        }
+
         // Display tool results
         for (const result of toolResults) {
             const resultContent = typeof result.content === 'string'
@@ -1932,16 +1956,18 @@ async function handleToolCalls(toolCalls, messages, model, provider, message_id,
 
         // Make another API call with tool results
         controller_storage[message_id] = new AbortController();
+        const { signal } = controller_storage[message_id];
         if (window.client) {
             const stream = await window.client.chat.completions.create({
                 model: model,
                 messages: updatedMessages,
                 stream: true,
-                signal: controller_storage[message_id].signal,
+                signal,
                 ...toolRequest
             });
             
             for await (const chunk of stream) {
+                signal.throwIfAborted();
                 if (chunk.error) {
                     add_message_chunk({type: "error", ...chunk.error}, message_id);
                     return;
@@ -1999,6 +2025,10 @@ async function handleToolCalls(toolCalls, messages, model, provider, message_id,
             }, [], message_id, finish_message);
         }
     } catch (error) {
+        if (controller_storage[message_id]?.signal.aborted) {
+            delete tool_calls_storage[message_id];
+            return;
+        }
         console.error('Error handling tool calls:', error);
         const errorMessage = `\n❌ **Tool Execution Error:** ${error.message}`;
         await add_message_chunk({type: "reasoning", token: errorMessage}, message_id);

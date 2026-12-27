@@ -161,7 +161,7 @@ const load_settings_storage = async () => {
 }
 
 const say_hello = async () => {
-    tokens = framework.translate(`Hello! How can I assist you today?`).split(" ").map((token) => token + " ");
+    const tokens = framework.translate(`Hello! How can I assist you today?`).split(" ").map((token) => token + " ");
 
     let to_modify = document.querySelector(`.welcome-message`);
     if (!to_modify) {
@@ -183,7 +183,7 @@ const say_hello = async () => {
     }
 
     to_modify = document.querySelector(`.welcome-message`);
-    for (token of tokens) {
+    for (const token of tokens) {
         await new Promise(resolve => setTimeout(resolve, (Math.random() * (100 - 200) + 100)))
         to_modify.textContent += token;
     }

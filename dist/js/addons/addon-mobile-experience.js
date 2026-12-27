@@ -136,19 +136,26 @@ function setupDragAndDrop() {
     `;
     document.head.appendChild(dropZoneStyles);
 
+    // Selected text and links can be dragged into the input as well.
+    const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+
     function handleDragOver(e) {
+        if (!hasFiles(e)) return;
         e.preventDefault();
         e.stopPropagation();
         if (!dropZone.classList.contains('active')) dropZone.classList.add('active');
     }
 
     function handleDragLeave(e) {
+        if (!hasFiles(e)) return;
         e.preventDefault();
         e.stopPropagation();
         dropZone.classList.remove('active');
+        chatBody()?.classList.remove('drag-highlight');
     }
 
     function handleDrop(e) {
+        if (!hasFiles(e)) return;
         e.preventDefault();
         e.stopPropagation();
         dropZone.classList.remove('active');
@@ -165,6 +172,7 @@ function setupDragAndDrop() {
     }
 
     document.addEventListener('dragenter', (e) => {
+        if (!hasFiles(e)) return;
         e.preventDefault();
         e.stopPropagation();
         dropZone.classList.add('active');
@@ -176,6 +184,7 @@ function setupDragAndDrop() {
 
     if (chatBody()) {
         chatBody().addEventListener('dragover', (e) => {
+            if (!hasFiles(e)) return;
             e.preventDefault();
             e.stopPropagation();
             chatBody()?.classList.add('drag-highlight');

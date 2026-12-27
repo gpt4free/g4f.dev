@@ -365,13 +365,14 @@ function dayKey() {
 // rejected puts. The delay promise is passed to ctx.waitUntil in the same
 // request that created it, so it cannot outlive that request.
 const KV_BUFFER_FLUSH_MS = 5000;
+const KV_FLUSH_STALE_MS = 30000;
 const kvBufferStates = new WeakMap();
 
 function kvBufferState(env) {
     const binding = env.CAKE_KV;
     let state = kvBufferStates.get(binding);
     if (!state) {
-        state = { buffer: new Map(), scheduled: false, flushing: false };
+        state = { buffer: new Map(), scheduledAt: 0 };
         kvBufferStates.set(binding, state);
     }
     return state;
@@ -399,35 +400,34 @@ async function readKvBuffered(env, key) {
 
 function scheduleKvFlush(env, ctx) {
     const state = kvBufferState(env);
-    if (state.scheduled || !ctx || typeof ctx.waitUntil !== "function") return;
-    state.scheduled = true;
+    if (!ctx || typeof ctx.waitUntil !== "function") return;
+    // A flush whose request was cancelled never runs: schedule a new one.
+    if (state.scheduledAt && Date.now() - state.scheduledAt < KV_FLUSH_STALE_MS) return;
+    state.scheduledAt = Date.now();
     ctx.waitUntil(
         new Promise((resolve) => setTimeout(resolve, kvFlushDelayMs(env)))
-            .then(() => flushKvBuffer(env))
-            .finally(() => {
-                state.scheduled = false;
+            .then(() => {
+                // Changes made from here on need a flush of their own.
+                state.scheduledAt = 0;
+                return flushKvBuffer(env);
             })
     );
 }
 
 async function flushKvBuffer(env) {
-    const state = kvBufferState(env);
-    if (!state.buffer.size || state.flushing) return;
-    const batch = [...state.buffer.entries()];
-    state.buffer.clear();
-    state.flushing = true;
-    try {
-        for (const [key, entry] of batch) {
-            try {
-                await env.CAKE_KV.put(key, entry.value, entry.options);
-            } catch (error) {
-                // Put the change back so a later flush can try again.
-                stageKvSet(env, key, entry.value, entry.options);
-                console.error(`Buffered KV write failed for ${key}`, error);
-            }
+    const { buffer } = kvBufferState(env);
+    for (const [key, entry] of [...buffer]) {
+        // Entries stay in the buffer until they are written: a bake during
+        // the flush must read this credit, not the older one in KV.
+        if (buffer.get(key) !== entry) continue;
+        try {
+            await env.CAKE_KV.put(key, entry.value, entry.options);
+            // A newer value may have been staged during the write.
+            if (buffer.get(key) === entry) buffer.delete(key);
+        } catch (error) {
+            // It stays in the buffer, so a later flush can try again.
+            console.error(`Buffered KV write failed for ${key}`, error);
         }
-    } finally {
-        state.flushing = false;
     }
 }
 
@@ -1240,29 +1240,29 @@ export default {
 
         try {
             if (pathname === "/cake/issue" && request.method === "GET") {
-                return handleIssue(request, env, ctx);
+                return await handleIssue(request, env, ctx);
             }
             if (pathname === "/cake/start" && request.method === "GET") {
-                return handleStartIssue(request, env, ctx);
+                return await handleStartIssue(request, env, ctx);
             }
             if (pathname === "/cake/start" && request.method === "POST") {
-                return handleStartClaim(request, env, ctx);
+                return await handleStartClaim(request, env, ctx);
             }
             if (pathname === "/cake/bake" && request.method === "POST") {
-                return handleBake(request, env, ctx);
+                return await handleBake(request, env, ctx);
             }
             if (pathname === "/cake/status" && request.method === "GET") {
-                return handleStatus(request, env);
+                return await handleStatus(request, env);
             }
             if (pathname === "/cake/redeem" && request.method === "POST") {
-                return handleChallengeRedeem(request, env, ctx);
+                return await handleChallengeRedeem(request, env, ctx);
             }
             if (pathname.startsWith("/cake/credit/") && request.method === "GET") {
                 const ip = decodeURIComponent(pathname.slice("/cake/credit/".length));
-                return handleCreditByIP(request, env, ip);
+                return await handleCreditByIP(request, env, ip);
             }
             if (pathname === "/cake/users" && request.method === "GET") {
-                return handleUsers(request, env, ctx);
+                return await handleUsers(request, env, ctx);
             }
             if (pathname === "/cake/health") {
                 return json({ ok: true, service: "cake-worker" }, 200, {}, request);

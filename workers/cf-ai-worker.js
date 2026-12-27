@@ -15,8 +15,9 @@ import { createSharedKeyRateLimiter, hasServerKeyMarker, rateLimitExceededRespon
 // Shared env key: cap spend per IP (own-key requests are not counted).
 const sharedKeyRateLimiter = createSharedKeyRateLimiter();
 
-let cachedModels = null;
-let cachedModelsTimestamp = 0;
+// The list depends on the token: paid models are left out for the shared one.
+const modelsCache = new Map();
+const MODELS_CACHE_MAX = 100;
 const MODELS_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
 async function fetchCloudflareModels(request, env) {
@@ -37,7 +38,7 @@ async function fetchCloudflareModels(request, env) {
   });
 
   if (!response.ok) {
-    throw new Error(await response.text())
+    throw Object.assign(new Error(await response.text()), { status: response.status });
   }
 
   const result = (await response.json())?.result || [];
@@ -45,7 +46,7 @@ async function fetchCloudflareModels(request, env) {
     m.key = m.id;
     m.id = m.name;
     delete m.name;
-    m.properties = Object.fromEntries(m.properties.map(p=>[p.property_id, p.value]));
+    m.properties = Object.fromEntries((m.properties || []).map(p=>[p.property_id, p.value]));
     return m;
   });
 
@@ -58,19 +59,17 @@ async function fetchCloudflareModels(request, env) {
 
 async function getCfAiModels(request, env) {
   const now = Date.now();
-  if (cachedModels && now - cachedModelsTimestamp < MODELS_CACHE_TTL) {
-    return cachedModels;
+  const cacheKey = request.headers.get("Authorization") || "";
+  const cached = modelsCache.get(cacheKey);
+  if (cached && now - cached.time < MODELS_CACHE_TTL) {
+    return cached.models;
   }
-  let models = [];
-  try {
-    models = await fetchCloudflareModels(request, env);
-  } catch (error) {
-    return {error: error.message}
-    console.error("Failed to fetch Workers AI models:", error);
+  const models = await fetchCloudflareModels(request, env);
+  if (models.length) {
+    if (modelsCache.size >= MODELS_CACHE_MAX) modelsCache.delete(modelsCache.keys().next().value);
+    modelsCache.set(cacheKey, { time: now, models });
   }
-  cachedModels = models;
-  cachedModelsTimestamp = now;
-  return cachedModels;
+  return models;
 }
 
 function jsonResponse(data, status = 200, headers = {}) {
@@ -112,11 +111,14 @@ async function handlePost(request, env) {
 }
 
 async function handleModels(request, env) {
-  const data = {
-    object: "list",
-    data: await getCfAiModels(request, env)
-  };
-  return jsonResponse(data);
+  try {
+    return jsonResponse({ object: "list", data: await getCfAiModels(request, env) });
+  } catch (error) {
+    // An error is not a model list: say so instead of a 200 with {"data": {"error": ...}}.
+    console.error("Failed to fetch Workers AI models:", error);
+    const status = [401, 403, 429].includes(error.status) ? error.status : 502;
+    return jsonResponse({ error: { message: `Failed to load models: ${error.message}`, type: "upstream_error" } }, status);
+  }
 }
 
 export default {

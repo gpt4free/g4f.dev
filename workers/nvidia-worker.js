@@ -132,13 +132,13 @@ export default {
 
     try {
       if (pathname.endsWith("/models")) {
-        return handleModels(request, env);
+        return await handleModels(request, env);
       }
 
       if (pathname.endsWith("/chat/completions")) {
         const rate = sharedKeyRateLimiter.check(request, env, Boolean(getApiKey(env)));
         if (rate && !rate.allowed) return rateLimitExceededResponse(rate, getCorsHeaders(request));
-        return handleChatCompletions(request, env);
+        return await handleChatCompletions(request, env);
       }
 
       if (pathname === "/health" || pathname === "/nvidia/health") {
@@ -288,6 +288,7 @@ async function handleChatCompletions(request, env) {
 
   const stream = !!body.stream;
   let lastError = null;
+  let lastStatus = 502;
 
   for (const candidate of candidates) {
     const payload = { ...body, model: candidate.id };
@@ -304,6 +305,7 @@ async function handleChatCompletions(request, env) {
       });
     } catch (error) {
       lastError = error;
+      lastStatus = 502;
       continue;
     }
 
@@ -323,6 +325,7 @@ async function handleChatCompletions(request, env) {
 
     // Fall through to the next candidate on model-specific failures;
     // auth/quota errors are not retryable with another model.
+    lastStatus = response.status;
     lastError = new Error(`${response.status}: ${await response.text().catch(() => response.statusText)}`);
     if (response.status === 401 || response.status === 403) {
       break;
@@ -330,6 +333,7 @@ async function handleChatCompletions(request, env) {
   }
 
   const message = lastError?.message || "All candidate models failed";
-  const status = message.startsWith("401") || message.startsWith("403") ? 401 : 502;
+  // "Too many requests" or a bad request is not an error of the gateway.
+  const status = lastStatus === 403 ? 401 : lastStatus >= 400 && lastStatus < 500 ? lastStatus : 502;
   return jsonResponse({ error: { message, code: status } }, status, request);
 }

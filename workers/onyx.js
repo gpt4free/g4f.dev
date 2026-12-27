@@ -40,7 +40,7 @@ async function handleCreateSession(request, env) {
   if (sessionRes.ok) {
     try {
       const sessionBody = await sessionRes.json();
-      chat_session_id = sessionBody?.conversation?.chat_session_id;
+      chat_session_id = sessionBody?.chat_session_id ?? sessionBody?.conversation?.chat_session_id ?? null;
     } catch (e) {}
   }
   return new Response(JSON.stringify({ chat_session_id }), {
@@ -113,7 +113,10 @@ function convertMessages(messages) {
       break;
     }
   }
-  return lastUserMsg ? lastUserMsg.trim() : "";
+  if (Array.isArray(lastUserMsg)) {
+    lastUserMsg = lastUserMsg.map((part) => part?.text || "").filter(Boolean).join("\n");
+  }
+  return lastUserMsg ? String(lastUserMsg).trim() : "";
 }
 
 
@@ -279,17 +282,17 @@ async function handleOnyxNonStream(response, model, chat_session_id, parent_mess
   const text = await response.text();
   let content = "";
   let chunkCount = 0;
-  try {
-    // Onyx may return multiple JSON lines
-    for (const line of text.split("\n")) {
-      if (!line.trim()) continue;
+  // Onyx may return multiple JSON lines
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    try {
       const obj = JSON.parse(line);
       if (obj.obj?.type === "message_delta" && obj.obj.content) {
         content += obj.obj.content;
         chunkCount++;
       }
-    }
-  } catch (e) {}
+    } catch (e) {} // Not the rest of the answer as well.
+  }
   let newParentId = (typeof parent_message_id === 'number') ? parent_message_id + 2 : null;
   return new Response(JSON.stringify(createCompletionResponse(content, model, chat_session_id, newParentId, chunkCount)), {
     headers: { "Content-Type": "application/json" }
