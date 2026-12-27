@@ -101,3 +101,46 @@ test("Rust chat leaves linked images clickable and keeps the unlinked image ligh
     assert.equal(lightbox.hidden, false);
     assert.equal(lightboxImage.src, unlinked.src);
 });
+
+const md = (text) => window.G4FMarkdown.render(text);
+
+test("renders audio and video players", () => {
+    assert.equal(md("<audio controls></audio>"), "<p><audio controls></audio></p>");
+    assert.equal(md('<audio src="/media/a.mp3"></audio>'), '<p><audio controls src="/media/a.mp3"></audio></p>');
+    assert.equal(md("listen: <audio controls src='https://x.test/a.mp3?a=1&amp;b=2'>"),
+        '<p>listen: <audio controls src="https://x.test/a.mp3?a=1&amp;b=2"></audio></p>');
+    assert.equal(md('<audio controls src="data:audio/mpeg;base64,SUQz"></audio>\n\n\ntext'),
+        '<p><audio controls src="data:audio/mpeg;base64,SUQz"></audio></p><p>text</p>');
+    assert.equal(md('<video src="/media/a.mp4" poster="/media/a.jpg" width="320" loop autoplay></video>'),
+        '<p><video controls src="/media/a.mp4" loop poster="/media/a.jpg" playsinline width="320"></video></p>');
+    assert.equal(md('text\n<video controls>\n  <source src="a.webm" type="video/webm">\n  <source src="a.mp4">\n  Not supported\n</video>\nmore'),
+        '<p>text</p><p><video controls playsinline><source src="a.webm" type="video/webm"><source src="a.mp4"></video></p><p>more</p>');
+});
+
+test("embeds YouTube and links other pages", () => {
+    const youtube = md('<iframe type="text/html" src="https://www.youtube.com/embed/abc-1?start=5"></iframe>');
+    assert.match(youtube, /^<p><iframe class="g4f-embed" src="https:\/\/www\.youtube\.com\/embed\/abc-1\?start=5&amp;enablejsapi=1" [^<]*allowfullscreen><\/iframe><\/p>$/);
+    assert.match(md('<iframe src="https://g4f.dev/docs/"></iframe>'), /sandbox="allow-scripts allow-forms"/);
+    assert.doesNotMatch(md('<iframe src="/chat/" sandbox="allow-same-origin"></iframe>'), /allow-same-origin/);
+    for (const url of ["https://evil.test/", "https://www.youtube.com.evil.test/embed/a", "https://g4f.dev.evil.test/", "https://g4f.dev@evil.test/"]) {
+        assert.equal(md(`<iframe src="${url}"></iframe>`),
+            `<p><a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a></p>`);
+    }
+});
+
+test("media tags cannot carry scripts", () => {
+    for (const text of [
+        '<audio src="javascript:alert(1)"></audio>',
+        '<audio src="data:text/html,x"></audio>',
+        '<video><source src="java&#115;cript:alert(1)"></video>',
+        '<iframe src="javascript:alert(1)"></iframe>',
+        '<iframe src="data:text/html,<script>alert(1)</script>"></iframe>',
+        '<iframe srcdoc="<script>alert(1)</script>"></iframe>',
+        "<iframe></iframe>",
+        '<video src="a.mp4',
+    ]) assert.doesNotMatch(md(text), /<(audio|video|iframe|source|script)\b/, text);
+    const video = md('<video src="a.mp4" onerror="alert(1)" poster="javascript:x" width="1 onload=x" style="x"><img src=x onerror=alert(1)></video>');
+    assert.equal(video, '<p><video controls src="a.mp4" playsinline></video></p>');
+    assert.equal(md('<audio src="a&quot; onerror=&quot;alert(1)"></audio>').includes("<audio"), false);
+    assert.equal(md('`<audio controls></audio>`'), "<p><code>&lt;audio controls&gt;&lt;/audio&gt;</code></p>");
+});

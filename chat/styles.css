@@ -205,6 +205,10 @@ code { font-family: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, monos
 .g4f-md :not(pre) > code { background: var(--surface-2); padding: .12em .4em; border-radius: 6px; }
 .g4f-md hr { border: 0; border-top: 1px solid var(--border); margin: 1.2em 0; }
 .g4f-md img { max-width: 100%; border-radius: 14px; animation: fade .5s var(--ease); }
+.g4f-md audio, .g4f-md video, .g4f-md iframe.g4f-embed { display: block; max-width: 100%; }
+.g4f-md audio { width: 400px; }
+.g4f-md video { max-height: 480px; border-radius: 14px; }
+.g4f-md iframe.g4f-embed { width: 480px; aspect-ratio: 16 / 9; border: 0; border-radius: 14px; }
 .g4f-md table { border-collapse: collapse; margin: 0 0 .8em; display: block; overflow-x: auto; }
 .g4f-md th, .g4f-md td { border: 1px solid var(--border); padding: 6px 10px; vertical-align: top; }
 .g4f-md td code, .g4f-md th code { white-space: nowrap; }

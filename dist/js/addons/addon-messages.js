@@ -580,7 +580,7 @@ const requestWakeLock = async () => {
 async function play_last_message(response = null) {
     const last_message = Array.from(document.querySelectorAll(".message")).at(-1);
     const last_content = last_message ? last_message.querySelector(".content_inner") : null;
-    const last_media = last_message ? last_content.querySelector("audio, iframe, img") : null;
+    const last_media = last_message ? last_content.querySelector(`audio, iframe[src*="youtube"], img`) : null;
     if (last_media) {
         if (last_media.tagName == "IFRAME") {
             // The YouTube IFrame API is loaded on demand (chat/index.html

@@ -538,6 +538,23 @@ body.liquid:not(.no-animations):not(.white) {
     max-height: 400px;
 }
 
+.message .content audio,
+.message .content iframe.g4f-embed {
+    display: block;
+    max-width: 100%;
+}
+
+.message .content audio {
+    width: 400px;
+}
+
+.message .content iframe.g4f-embed {
+    width: 400px;
+    aspect-ratio: 16 / 9;
+    border: 0;
+    border-radius: 8px;
+}
+
 .message .content .audio{
     display: flex;
 }

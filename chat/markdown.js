@@ -1,4 +1,5 @@
-/* Small, safe Markdown renderer (no dependencies, HTML is always escaped). */
+/* Small, safe Markdown renderer (no dependencies). HTML is escaped, except for
+   linked images, reasoning blocks and media, which are rebuilt from an allowlist. */
 (function () {
   "use strict";
   const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -45,6 +46,80 @@
       if (/^[1-9]\d*$/.test(image[name] || "")) html += " " + name + '="' + image[name] + '"';
     }
     return html + ' loading="lazy"></a>';
+  }
+
+  // <audio>, <video> and <iframe>. Attributes are never copied from the text,
+  // only rebuilt from known names and checked values.
+  const ATTRS = "((?:[^>\"']|\"[^\"]*\"|'[^']*')*)";
+  const MEDIA = new RegExp("<(audio|video|iframe)\\b" + ATTRS + ">(?:((?:(?!<\\/?(?:audio|video|iframe)\\b)[\\s\\S])*)<\\/\\1\\s*>)?", "gi");
+  const SOURCE = new RegExp("<source\\b" + ATTRS + ">", "gi");
+  const MEDIA_START = /^\s*<(audio|video|iframe)\b/i;
+
+  function mediaUrl(value, tag) {
+    const url = (value || "").trim();
+    if (new RegExp("^data:" + tag + "\\/[\\w.+-]+[;,][^\\s\\\\]*$", "i").test(url)) return url;
+    const safe = safeUrl(url);
+    return !safe || safe === "#" || /^(mailto|data):/i.test(safe) ? null : safe;
+  }
+
+  function sizeAttributes(attrs) {
+    return ["width", "height"].map((name) => /^[1-9]\d{0,3}%?$/.test(attrs[name] || "")
+      ? " " + name + '="' + attrs[name] + '"' : "").join("");
+  }
+
+  function mediaElement(tag, attrText, inner) {
+    tag = tag.toLowerCase();
+    const attrs = htmlAttributes(attrText);
+    if (!attrs) return null;
+    if (tag === "iframe") return inner === undefined ? null : embed(attrs);
+    let html = "<" + tag + " controls";
+    const src = mediaUrl(attrs.src, tag);
+    if ("src" in attrs && !src) return null;
+    let sources = "";
+    for (const match of (inner || "").matchAll(SOURCE)) {
+      const source = htmlAttributes(match[1]);
+      const url = source && mediaUrl(source.src, tag);
+      if (!url) continue;
+      const type = /^(audio|video|application)\/[\w.+-]+$/i.test(source.type || "") ? ' type="' + source.type + '"' : "";
+      sources += '<source src="' + esc(url) + '"' + type + ">";
+    }
+    // An unclosed tag needs a source; an empty closed player gets its later.
+    if (!src && !sources && (inner === undefined || /<source\b/i.test(inner))) return null;
+    if (src) html += ' src="' + esc(src) + '"';
+    if ("loop" in attrs) html += " loop";
+    if ("muted" in attrs) html += " muted";
+    if (tag === "video") {
+      const poster = attrs.poster ? safeUrl(attrs.poster) : "#";
+      if (poster !== "#") html += ' poster="' + esc(poster) + '"';
+      html += " playsinline" + sizeAttributes(attrs);
+    }
+    return html + ">" + (src ? "" : sources) + "</" + tag + ">";
+  }
+
+  // Only YouTube, g4f.dev and this site are embedded (as in the page's
+  // frame-src policy). Any other page becomes a link.
+  function embed(attrs) {
+    let url = (attrs.src || "").trim();
+    if (url.startsWith("//")) url = "https:" + url;
+    url = safeUrl(url);
+    if (!url || url === "#" || /^(mailto|data):/i.test(url)) return null;
+    const title = attrs.title ? ' title="' + esc(attrs.title) + '"' : "";
+    const open = '<iframe class="g4f-embed"' + title + ' src="';
+    const rest = '" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"' + sizeAttributes(attrs);
+    if (/^https?:\/\/www\.youtube(-nocookie)?\.com\/embed\/[\w-]+([?#]|$)/i.test(url)) {
+      url = url.replace(/^http:/i, "https:");
+      // The chat controls the player, e.g. to play the last message.
+      if (!/[?&]enablejsapi=/.test(url)) {
+        const [, base, hash] = url.match(/^([^#]*)(.*)$/);
+        url = base + (base.includes("?") ? "&" : "?") + "enablejsapi=1" + hash;
+      }
+      return open + esc(url) + rest + ' allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+    }
+    // No allow-same-origin: the page must not reach the chat's data.
+    if (/^https:\/\/g4f\.dev(\/|$)/i.test(url) || !/^https?:/i.test(url)) {
+      return open + esc(url) + rest + ' sandbox="allow-scripts allow-forms" allowfullscreen></iframe>';
+    }
+    return '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(attrs.title || url) + "</a>";
   }
 
   const KEYWORDS = /\b(fn|let|mut|const|pub|impl|struct|enum|trait|use|mod|match|if|else|for|while|loop|return|async|await|def|class|import|from|function|var|new|this|self|true|false|None|null|undefined|in|of|try|catch|except|finally|with|as|type|interface|export|default|yield|break|continue|static|void|int|str|bool|public|private)\b/g;
@@ -136,6 +211,12 @@
         images.push(html);
         return "\u0002" + (images.length - 1) + "\u0002";
       });
+    s = s.replace(MEDIA, (match, tag, attrs, inner) => {
+      const html = mediaElement(tag, attrs, inner);
+      if (!html) return match;
+      images.push(html);
+      return "\u0002" + (images.length - 1) + "\u0002";
+    });
     // Preserve reasoning tags injected by the chat framework.
     const htmlTags = [];
     s = s.replace(REASONING_TAG, (m) => { htmlTags.push(m); return "\u0001" + (htmlTags.length - 1) + "\u0001"; });
@@ -198,8 +279,19 @@
         i = result.next;
         continue;
       }
+      // A player may span several lines, with one <source> on each.
+      const media = line.match(MEDIA_START);
+      if (media) {
+        const close = new RegExp("<\\/" + media[1] + "\\s*>", "i");
+        let end = i;
+        while (end < lines.length && end < i + 30 && lines[end].trim() && !close.test(lines[end])) end++;
+        const closed = end < lines.length && close.test(lines[end]);
+        html.push("<p>" + inline(lines.slice(i, closed ? end + 1 : i + 1).join("\n")) + "</p>");
+        i = closed ? end + 1 : i + 1;
+        continue;
+      }
       const para = [];
-      while (i < lines.length && lines[i].trim() && !/^(\s*(```|~~~)|#{1,6}\s|\s*>|\s*([-*+]|\d+[.)])\s)/.test(lines[i])) para.push(lines[i++]);
+      while (i < lines.length && lines[i].trim() && !MEDIA_START.test(lines[i]) && !/^(\s*(```|~~~)|#{1,6}\s|\s*>|\s*([-*+]|\d+[.)])\s)/.test(lines[i])) para.push(lines[i++]);
       if (!para.length) para.push(lines[i++]);
       html.push("<p>" + para.map(inline).join("<br>") + "</p>");
     }

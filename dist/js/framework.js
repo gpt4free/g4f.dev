@@ -919,7 +919,7 @@ framework.delete = async (bucketId) => {
 }
 const sanitizedConfig = () => {
     return {
-        allowedTags: window?.sanitizeHtml?.defaults.allowedTags.concat(['img', 'iframe', 'audio', 'video', 'details', 'summary', 'div', 'button']),
+        allowedTags: window?.sanitizeHtml?.defaults.allowedTags.concat(['img', 'iframe', 'audio', 'video', 'source', 'details', 'summary', 'div', 'button']),
         allowedAttributes: {
             a: [ 'href', 'title', 'target', 'rel', 'data-width', 'data-height', 'data-src' ],
             i: [ 'class' ],
@@ -927,12 +927,13 @@ const sanitizedConfig = () => {
             code: [ 'class' ],
             button: [ 'class', 'type' ],
             img: [ 'src', 'alt', 'width', 'height' ],
-            iframe: [ 'src', 'type', 'frameborder', 'allow', 'height', 'width' ],
-            audio: [ 'src', 'controls' ],
-            video: [ 'src', 'controls', 'loop', 'autoplay', 'muted' ],
+            iframe: [ 'src', 'type', 'title', 'frameborder', 'allow', 'allowfullscreen', 'height', 'width' ],
+            audio: [ 'src', 'controls', 'loop', 'muted' ],
+            video: [ 'src', 'controls', 'loop', 'autoplay', 'muted', 'poster', 'playsinline', 'width', 'height' ],
+            source: [ 'src', 'type' ],
             div: [ 'class' ]
         },
-        allowedIframeHostnames: ['www.youtube.com'],
+        allowedIframeHostnames: ['www.youtube.com', 'www.youtube-nocookie.com'],
         allowedSchemes: [ 'http', 'https', 'data' ]
     }
 };
@@ -1003,6 +1004,8 @@ const renderMarkdown = (content) => {
         .replaceAll('"></iframe>', `?enablejsapi=1"></iframe>`)
         .replaceAll('src="/media/', `src="${framework.backendUrl}/media/`)
         .replaceAll('src="/thumbnail/', `src="${framework.backendUrl}/thumbnail/`)
+        .replaceAll('poster="/media/', `poster="${framework.backendUrl}/media/`)
+        .replaceAll('poster="/thumbnail/', `poster="${framework.backendUrl}/thumbnail/`)
         .replaceAll('href="/media/', `href="${framework.backendUrl}/media/`)
         .replaceAll('data-src="/media/', `data-src="${framework.backendUrl}/media/`)
     } catch (e) {
