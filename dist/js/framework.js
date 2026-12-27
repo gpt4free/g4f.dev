@@ -1482,8 +1482,9 @@ function withStore(mode) {
 
 // Get one conversation by id
 async function get_conversation(id) {
-    // A private chat lives in memory only and has no id.
-    if (window.privateChat) {
+    // A private chat lives in memory only and has no id. Other chats can be
+    // starred, renamed or imported while it is open.
+    if (window.privateChat && (!id || id === window.conversation_id)) {
         return window.privateConversation;
     }
     if (!id) {
@@ -1507,7 +1508,7 @@ async function get_conversation(id) {
 
 // Save conversation (insert or update)
 async function save_conversation(conv) {
-    if (conv && window.privateChat) {
+    if (conv && window.privateChat && (!conv.id || conv.id === window.conversation_id)) {
         window.privateConversation = conv;
         return true;
     }

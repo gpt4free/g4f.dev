@@ -291,7 +291,8 @@ const set_conversation = async (conversation_id, pushHistory = true) => {
     window.suggestions = null;
     await clear_conversation();
     const conversation = await get_conversation(conversation_id);
-    if (conversation.id !== conversation_id) return;
+    // Another chat was opened while this one was loading.
+    if (window.conversation_id !== conversation_id) return;
     await load_conversation(conversation);
     play_last_message();
     load_conversations();
