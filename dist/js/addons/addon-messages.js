@@ -329,11 +329,11 @@ async function add_message_chunk(message, message_id, provider, finish_message=n
             && requested_provider != "AnyProvider"
             && requested_provider != "default";
         provider_el.innerHTML = `
-            <a href="${message.provider.url}" target="_blank">
-                ${message.provider.label ? message.provider.label : message.provider.name}
+            <a href="${escape_html(safe_link_url(message.provider.url))}" target="_blank" rel="noopener noreferrer">
+                ${escape_html(message.provider.label ? message.provider.label : message.provider.name)}
             </a>
-            ${message.provider.model ? ' ' + framework.translate('with') + ' ' + message.provider.model : ''}
-            ${routed ? `<span class="provider-routed" title="${framework.escape(`Requested: ${requested_label || requested_provider}`)}">↯ ${framework.translate('routed from')} ${framework.escape(requested_label || requested_provider)}</span>` : ''}
+            ${message.provider.model ? ' ' + framework.translate('with') + ' ' + escape_html(message.provider.model) : ''}
+            ${routed ? `<span class="provider-routed" title="${escape_html(`Requested: ${requested_label || requested_provider}`)}">↯ ${framework.translate('routed from')} ${escape_html(requested_label || requested_provider)}</span>` : ''}
         `;
     } else if (message.type == "message") {
         console.error(message.message)
@@ -460,30 +460,52 @@ async function add_message_chunk(message, message_id, provider, finish_message=n
     } 
 }
 
+// Provider/search results are remote data: their titles and URLs must never
+// reach innerHTML raw (a title like `"><img onerror=...>` or a
+// `javascript:` URL would run in the chat page). framework.escape only
+// escapes text nodes, not quotes, so attribute values need this too.
+function escape_html(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[char]));
+}
+
+function safe_link_url(value) {
+    const url = String(value ?? "").replace(/^[\s\u0000-\u0020]+/, "");
+    const scheme = url.match(/^([a-z][a-z0-9+.-]*):/i);
+    return url && (!scheme || ["http", "https"].includes(scheme[1].toLowerCase()))
+        ? url : "#";
+}
+
+function source_link_html(index, url, label) {
+    return `<p>[${index}] <a target="_blank" rel="noopener noreferrer" href="${escape_html(safe_link_url(url))}">${escape_html(label ?? url ?? "")}</a></p>`;
+}
+
+function source_links_html(data) {
+    if (data.sources) {
+        return data.sources.map((source, index) =>
+            source_link_html(index, source.link || source.url,
+                source.title || source.name)).join("");
+    }
+    if (data.citations) {
+        return data.citations.map((citation, index) =>
+            source_link_html(index + 1, citation,
+                String(citation).replace("https://www.", "").replace("https://", ""))).join("");
+    }
+    if (data.groundingChunks) {
+        return data.groundingChunks.map((chunk, index) =>
+            source_link_html(index, chunk.web?.uri, chunk.web?.title)).join("");
+    }
+    return "";
+}
+
 function add_sources(data, message_id) {
     console.debug("Adding sources for message", message_id, data);
     const blockquote = document.createElement("blockquote");
     if (data.webSearchQueries) {
         suggestions = data.webSearchQueries;
     }
-    if (data.groundingChunks) {
-        const links = data.groundingChunks.map((chunk, index) => {
-            return `<p>[${index}] <a target="_blank" href="${chunk.web.uri}">${chunk.web.title}</a></p>`;
-        }).join("");
-        blockquote.innerHTML = links;
-    }
-    if (data.citations) {
-        const links = data.citations.map((citation, index) => {
-            return `<p>[${index+1}] <a target="_blank" href="${citation}">${citation.replace("https://www.", "").replace("https://", "")}</a></p>`;
-        }).join("");
-        blockquote.innerHTML = links;
-    }
-    if (data.sources) {
-        const links = data.sources.map((source, index) => {
-            return `<p>[${index}] <a target="_blank" href="${source.link || source.url}">${source.title || source.name}</a></p>`;
-        }).join("");
-        blockquote.innerHTML = links;
-    }
+    blockquote.innerHTML = source_links_html(data);
     if (blockquote.innerHTML) {
         message_storage[message_id] += blockquote.outerHTML;
         content_storage[message_id].inner.innerHTML += blockquote.outerHTML;
@@ -634,6 +656,7 @@ export default {
     load_provider_parameters,
     add_message_chunk,
     add_sources,
+    source_links_html,
     create_message_stream,
     show_reasoning,
     renderer,
