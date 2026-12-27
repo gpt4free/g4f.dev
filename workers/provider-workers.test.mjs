@@ -3,6 +3,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import cakeWorker from "./cake-worker.js";
+import cfAiWorker from "./cf-ai-worker.js";
 import cohereWorker from "./cohere-worker.js";
 import nvidiaWorker from "./nvidia-worker.js";
 import ollamaWorker from "./ollama.js";
@@ -11,6 +13,7 @@ import openrouterWorker from "./openrouter.js";
 import perplexityWorker from "./perplexity.js";
 import promptWorker from "./prompt-worker.js";
 import puterWorker from "./puter-worker.js";
+import qwenWorker from "./qwen-worker.js";
 import router from "./g4f-space-router.js";
 import { LIVE_CHAT_LIMITS, LiveChatRoom } from "./live-chat.js";
 
@@ -282,4 +285,93 @@ test("live chat: closed connections and old reports are forgotten", async () => 
   assert.equal(room.connectionLimiter.hits.size, 1);
   room.dropSession(session);
   assert.equal(room.connectionLimiter.hits.size, 0);
+});
+
+// Qwen: a token, a new chat, then the answer.
+function mockQwen(t, answer) {
+  return mockFetch(t, ({ url }) => {
+    if (url.includes("wu.json")) return new Response("umx.wu('token')");
+    if (url.endsWith("/chats/new")) return Response.json({ success: true, data: { id: "c1" } });
+    return answer();
+  });
+}
+
+test("qwen: a new chat gets the history, a continued one only the new message", async (t) => {
+  const answer = [
+    { "response.created": { chat_id: "c1", response_id: "r1", parent_id: "p1" } },
+    { choices: [{ delta: { role: "assistant", content: "Hello", phase: "answer" } }] },
+  ].map((event) => `data: ${JSON.stringify(event)}`).join("\n\n"); // no line end after the last event
+  const calls = mockQwen(t, () => new Response(answer, { headers: { "content-type": "text/event-stream" } }));
+  const history = [
+    { role: "system", content: "Be brief." },
+    { role: "user", content: "I am Ada." },
+    { role: "assistant", content: "Hi Ada." },
+    { role: "user", content: [{ type: "text", text: "Who" }, { type: "text", text: "am I?" }] },
+  ];
+  const sent = () => calls.at(-1).body.messages[0].content;
+
+  const body = await (await qwenWorker.fetch(chat({ messages: history }), {}, ctx)).json();
+  assert.equal(sent(), "System: Be brief.\nUser: I am Ada.\nAssistant: Hi Ada.\nUser: Who\nam I?\nAssistant:");
+  assert.equal(body.choices[0].message.content, "Hello");
+  assert.equal(body.conversation.parent_id, "r1");
+
+  const parts = await readEvents(await qwenWorker.fetch(chat({ stream: true, messages: history, conversation: body.conversation }), {}, ctx));
+  assert.equal(sent(), "Who\nam I?");
+  assert.equal(calls.at(-1).body.parent_id, "r1");
+  assert.equal(parts.map((part) => part.choices[0]?.delta.content || "").join(""), "Hello");
+  assert.equal(parts.at(-1).conversation.chat_id, "c1");
+
+  await qwenWorker.fetch(chat(), {}, ctx);
+  assert.equal(sent(), "hi");
+});
+
+test("qwen: a refused request is an error, not an empty answer", async (t) => {
+  mockQwen(t, () => Response.json({ success: false, data: { code: "RateLimited", details: "Come back tomorrow" } }));
+  for (const stream of [false, true]) {
+    const response = await qwenWorker.fetch(chat({ stream }), {}, ctx);
+    assert.equal(response.status, 429);
+    assert.equal((await response.json()).error.message, "RateLimited: Come back tomorrow");
+  }
+});
+
+test("qwen: an error in the middle of a stream is passed on", async (t) => {
+  mockQwen(t, () => events([
+    { choices: [{ delta: { content: "Hel", phase: "answer" } }] },
+    { error: { code: "internal_error", details: "Model crashed" } },
+  ]));
+  const parts = await readEvents(await qwenWorker.fetch(chat({ stream: true }), {}, ctx));
+  assert.equal(parts[1].error.message, "internal_error: Model crashed");
+});
+
+test("workers answer unexpected errors with JSON and CORS headers", async (t) => {
+  mockFetch(t, () => { throw new Error("connection lost"); });
+  const response = await qwenWorker.fetch(chat(), {}, ctx);
+  assert.equal(response.status, 500);
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
+  assert.equal((await response.json()).error.message, "connection lost");
+
+  const CAKE_KV = new Proxy({}, { get: () => async () => { throw new Error("KV is down"); } });
+  const cake = await cakeWorker.fetch(new Request("https://cake.g4f.space/cake/status"), { CAKE_KV }, ctx);
+  assert.equal(cake.status, 500);
+  assert.equal((await cake.json()).error, "internal");
+});
+
+test("cloudflare ai: model lists are kept per key and errors are errors", async (t) => {
+  const model = (name, paid) => ({ id: name, name, properties: paid ? [{ property_id: "require_workers_paid", value: "true" }] : undefined });
+  let failing = true;
+  mockFetch(t, () => failing
+    ? Response.json({ errors: [{ message: "bad token" }] }, { status: 403 })
+    : Response.json({ result: [model("free"), model("paid", true)] }));
+  const env = { CLOUDFLARE_ACCOUNT_ID: "a", CLOUDFLARE_API_TOKEN: "shared" };
+  const models = async (headers = {}) => {
+    const response = await cfAiWorker.fetch(new Request("https://cf.example/v1/models", { headers }), env, ctx);
+    return { status: response.status, body: await response.json() };
+  };
+  const refused = await models();
+  assert.equal(refused.status, 403);
+  assert.match(refused.body.error.message, /bad token/);
+  failing = false;
+  const ids = (list) => list.body.data.map((entry) => entry.id);
+  assert.deepEqual(ids(await models({ Authorization: "Bearer own" })), ["free", "paid"]);
+  assert.deepEqual(ids(await models()), ["free"]);
 });

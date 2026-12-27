@@ -1240,29 +1240,29 @@ export default {
 
         try {
             if (pathname === "/cake/issue" && request.method === "GET") {
-                return handleIssue(request, env, ctx);
+                return await handleIssue(request, env, ctx);
             }
             if (pathname === "/cake/start" && request.method === "GET") {
-                return handleStartIssue(request, env, ctx);
+                return await handleStartIssue(request, env, ctx);
             }
             if (pathname === "/cake/start" && request.method === "POST") {
-                return handleStartClaim(request, env, ctx);
+                return await handleStartClaim(request, env, ctx);
             }
             if (pathname === "/cake/bake" && request.method === "POST") {
-                return handleBake(request, env, ctx);
+                return await handleBake(request, env, ctx);
             }
             if (pathname === "/cake/status" && request.method === "GET") {
-                return handleStatus(request, env);
+                return await handleStatus(request, env);
             }
             if (pathname === "/cake/redeem" && request.method === "POST") {
-                return handleChallengeRedeem(request, env, ctx);
+                return await handleChallengeRedeem(request, env, ctx);
             }
             if (pathname.startsWith("/cake/credit/") && request.method === "GET") {
                 const ip = decodeURIComponent(pathname.slice("/cake/credit/".length));
-                return handleCreditByIP(request, env, ip);
+                return await handleCreditByIP(request, env, ip);
             }
             if (pathname === "/cake/users" && request.method === "GET") {
-                return handleUsers(request, env, ctx);
+                return await handleUsers(request, env, ctx);
             }
             if (pathname === "/cake/health") {
                 return json({ ok: true, service: "cake-worker" }, 200, {}, request);

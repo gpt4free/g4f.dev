@@ -132,13 +132,13 @@ export default {
 
     try {
       if (pathname.endsWith("/models")) {
-        return handleModels(request, env);
+        return await handleModels(request, env);
       }
 
       if (pathname.endsWith("/chat/completions")) {
         const rate = sharedKeyRateLimiter.check(request, env, Boolean(getApiKey(env)));
         if (rate && !rate.allowed) return rateLimitExceededResponse(rate, getCorsHeaders(request));
-        return handleChatCompletions(request, env);
+        return await handleChatCompletions(request, env);
       }
 
       if (pathname === "/health" || pathname === "/nvidia/health") {

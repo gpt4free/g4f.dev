@@ -114,7 +114,7 @@ export default {
 
             // Models endpoint
             if (pathname.endsWith("/models")) {
-                return handleModels(request, env);
+                return await handleModels(request, env);
             }
 
             // Chat completions endpoint
@@ -123,7 +123,7 @@ export default {
                     (Boolean(env.COHERE_API_KEY) && getApiKey(request, env) === env.COHERE_API_KEY);
                 const rate = sharedKeyRateLimiter.check(request, env, usesSharedKey);
                 if (rate && !rate.allowed) return rateLimitExceededResponse(rate, getCorsHeaders(request));
-                return handleChatCompletions(request, env, ctx);
+                return await handleChatCompletions(request, env, ctx);
             }
 
             // Health check
