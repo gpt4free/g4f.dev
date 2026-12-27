@@ -41,10 +41,11 @@ const new_conversation = async (is_private = false) => {
     } else if (window.location.hash && window.location.hash !== "#new") {
         add_url_to_history(window.location.pathname);
     }
-    // When defer_id is set (startup), the random conversation id is generated
+    // Keep conversation_id null: the random id is generated
     // later by addon-load.js. Creating it up front made the initial load ask
     // the backend for an id it cannot know, which always 404'd.
     window.privateConversation = null;
+    window.conversation_id = null;
     window.privateChat = !!is_private;
     document.title = window.title || document.title;
     document.querySelector(".chat-top-panel .convo-title").innerText = is_private ? framework.translate("Private Conversation") : framework.translate("New Conversation");

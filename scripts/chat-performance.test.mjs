@@ -84,14 +84,14 @@ test("a brand-new chat does not ask the backend for its conversation id", () => 
     // On startup, on_load defers the random conversation id. The initial
     // /backend-api/v2/chat/<id> lookup is therefore skipped for a new chat,
     // since the backend cannot know a freshly generated id and would 404.
-    assert.match(addonLoad, /new_conversation\(locationHash === "private", true\)/);
+    assert.match(addonLoad, /await new_conversation\(locationHash === "private"\);/);
     const source = addonInit.match(
-        /const new_conversation = async \(is_private = false, defer_id = false\) => \{[\s\S]*?\n\};/
+        /const new_conversation = async \(is_private = false\) => \{[\s\S]*?\n\};/
     )?.[0];
     assert.ok(source, "new_conversation source found");
     assert.match(
         source,
-        /if \(!defer_id\) \{\s*window\.conversation_id = is_private \? null : generateUUID\(\);/
+        /window\.conversation_id = null;/); assert.doesNotMatch(source, /generateUUID/); assert.match(source, /window\.conversation_id = null/
     );
 });
 
