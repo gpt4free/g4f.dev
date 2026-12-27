@@ -1194,7 +1194,7 @@ var USER_TIER_LIMITS = {
                     if (index && index.length > 0) {
                         await env.MEMBERS_KV.put(
                             RECENT_USERS_CACHE_KEY,
-                            JSON.stringify({ users: index.slice(0, 20) }),
+                            JSON.stringify({ users: index }),
                             { expirationTtl: RECENT_USERS_CACHE_TTL }
                         );
                     } else if (env.MEMBERS_BUCKET) {
@@ -2834,7 +2834,7 @@ ${buttonsHtml}
               // Resolve as a temp login key and revoke it — per RFC 7009 §2.2 always return 200
               const resolved = await resolveTempLoginKey(env, token);
               if (resolved) {
-                  await env.MEMBERS_KV.delete(`api_key:${resolved.keyHash}`);
+                  await deleteApiKeyLookup(env, resolved.keyHash);
                   // Remove from user's api_keys list
                   const user = await getStoredUser(env, resolved.user.id) || resolved.user;
                   const keyIndex = (user.api_keys || []).findIndex(k => k.id === resolved.keyId);
@@ -4125,6 +4125,12 @@ ${buttonsHtml}
     authKvMemoryCache.delete(key);
   }
 
+  // A revoked key must not live on in this isolate's copy.
+  async function deleteApiKeyLookup(env, keyHash) {
+    await env.MEMBERS_KV.delete(`api_key:${keyHash}`);
+    invalidateAuthKv(`api_key:${keyHash}`);
+  }
+
   function memoizeUser(user) {
     if (!user || !user.id) return;
     if (userMemoryCache.size >= USER_CACHE_MAX && !userMemoryCache.has(user.id)) {
@@ -4363,7 +4369,7 @@ ${buttonsHtml}
     try {
       const cached = await env.MEMBERS_KV.get(RECENT_USERS_CACHE_KEY, { type: "json" });
       if (cached && Array.isArray(cached.users)) {
-        return jsonResponse(cached, 200, {
+        return jsonResponse({ users: cached.users.slice(0, limit) }, 200, {
           "Cache-Control": "public, max-age=60",
           ...getCorsHeaders(request)
         });
@@ -4374,24 +4380,23 @@ ${buttonsHtml}
     // every new signup); fall back to a full R2 scan when missing.
     const indexed = await readRecentUserIndex(env);
     if (indexed && indexed.length) {
-      const payload = { users: indexed.slice(0, limit) };
-      await env.MEMBERS_KV.put(RECENT_USERS_CACHE_KEY, JSON.stringify(payload), {
+      // The copy serves every limit, so it holds the whole index.
+      await env.MEMBERS_KV.put(RECENT_USERS_CACHE_KEY, JSON.stringify({ users: indexed }), {
         expirationTtl: RECENT_USERS_CACHE_TTL
       });
-      return jsonResponse(payload, 200, {
+      return jsonResponse({ users: indexed.slice(0, limit) }, 200, {
         "Cache-Control": "public, max-age=60",
         ...getCorsHeaders(request)
       });
     }
 
     // Rebuild synchronously on cache miss, then cache for next time
-    const users = await refreshRecentUsersCache(env, limit);
-    const payload = { users };
-    await env.MEMBERS_KV.put(RECENT_USERS_CACHE_KEY, JSON.stringify(payload), {
+    const users = await refreshRecentUsersCache(env, Math.max(limit, 20));
+    await env.MEMBERS_KV.put(RECENT_USERS_CACHE_KEY, JSON.stringify({ users }), {
       expirationTtl: RECENT_USERS_CACHE_TTL
     });
 
-    return jsonResponse(payload, 200, {
+    return jsonResponse({ users: users.slice(0, limit) }, 200, {
       "Cache-Control": "public, max-age=60",
       ...getCorsHeaders(request)
     });
@@ -4579,7 +4584,7 @@ ${buttonsHtml}
   
     // Delete all API keys
     for (const keyData of user.api_keys || []) {
-        await env.MEMBERS_KV.delete(`api_key:${keyData.key_hash}`);
+        await deleteApiKeyLookup(env, keyData.key_hash);
     }
 
     // Delete passkey login indexes; without these a deleted credential could
@@ -4731,6 +4736,8 @@ ${buttonsHtml}
     return jsonResponse({ api_keys: keys }, 200, getCorsHeaders(request));
   }
   
+  const MAX_API_KEY_DAYS = 3650;
+
   async function handleGenerateApiKey(request, env, ctx) {
     const user = await authenticateRequest(request, env);
     if (!user) {
@@ -4741,6 +4748,13 @@ ${buttonsHtml}
         return jsonResponse({ error: "Method not allowed" }, 405, getCorsHeaders(request));
     }
   
+    // Before a key is revoked for the new one.
+    const body = await request.json().catch(() => null) || {};
+    const expiresDays = body.expires_days || 90;
+    if (!(expiresDays >= 1 && expiresDays <= MAX_API_KEY_DAYS)) {
+        return jsonResponse({ error: `expires_days must be between 1 and ${MAX_API_KEY_DAYS}` }, 400, getCorsHeaders(request));
+    }
+
     const tierLimits = USER_TIERS[user.tier] || USER_TIERS.new;
     let revokedKey = null;
   
@@ -4754,7 +4768,7 @@ ${buttonsHtml}
   
         if (oldestKey) {
             // Remove from KV lookup
-            await env.MEMBERS_KV.delete(`api_key:${oldestKey.key_hash}`);
+            await deleteApiKeyLookup(env, oldestKey.key_hash);
   
             // Remove from user's keys
             const keyIndex = user.api_keys.findIndex(k => k.id === oldestKey.id);
@@ -4783,14 +4797,13 @@ ${buttonsHtml}
         }
     }
   
-    const body = await request.json().catch(() => ({}));
     const keyName = body.name || `API Key ${(user.api_keys || []).length + 1}`;
   
     // Generate unique API key
     const apiKey = await generateApiKey(env, user.id);
     const keyHash = await hashApiKey(apiKey);
     const keyPrefix = apiKey.substring(0, 8);
-    const expirationTtl = (body.expires_days || 90) * 24 * 60 * 60;
+    const expirationTtl = Math.round(expiresDays * 24 * 60 * 60);
     const expires = Date.now() + expirationTtl * 1000;
   
     const keyData = {
@@ -4884,7 +4897,7 @@ const body = await request.json().catch(() => ({}));
     const keyData = user.api_keys[keyIndex];
   
     // Remove from KV lookup
-    await env.MEMBERS_KV.delete(`api_key:${keyData.key_hash}`);
+    await deleteApiKeyLookup(env, keyData.key_hash);
   
     // Remove from user's keys
     user.api_keys.splice(keyIndex, 1);
@@ -4968,8 +4981,7 @@ const body = await request.json().catch(() => ({}));
     const keyIndex = (user.api_keys || []).findIndex(k => k.id === key_id);
     if (keyIndex === -1) {
       // Key mapping exists but not in user's list — clean up the orphaned mapping
-      await env.MEMBERS_KV.delete(`api_key:${keyHash}`);
-      invalidateAuthKv(`api_key:${keyHash}`);
+      await deleteApiKeyLookup(env, keyHash);
       return new Response(REVOKE_BY_KEY_RESULT_HTML("error", "API key mapping was orphaned — cleaned up"), {
         status: 404,
         headers: { "Content-Type": "text/html; charset=utf-8", ...getCorsHeaders(request) }
@@ -4979,8 +4991,7 @@ const body = await request.json().catch(() => ({}));
     const keyData = user.api_keys[keyIndex];
 
     // Remove from KV lookup
-    await env.MEMBERS_KV.delete(`api_key:${keyHash}`);
-    invalidateAuthKv(`api_key:${keyHash}`);
+    await deleteApiKeyLookup(env, keyHash);
 
     // Remove from user's keys
     user.api_keys.splice(keyIndex, 1);
@@ -5118,7 +5129,7 @@ const body = await request.json().catch(() => ({}));
     }
   
     const url = new URL(request.url);
-    const days = parseInt(url.searchParams.get("days") || "7");
+    const days = Math.min(parseInt(url.searchParams.get("days"), 10) || 7, 90);
     
     const history = [];
     const now = new Date();
@@ -6429,7 +6440,10 @@ const body = await request.json().catch(() => ({}));
         iat: Math.floor(Date.now() / 1000)
     };
 
-    const encode = (obj) => btoa(JSON.stringify(obj)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    // btoa() throws for a name like "Jürgen" or "Олена"; JSON can spell the
+    // letters as \u escapes.
+    const toAscii = (text) => text.replace(/[^\x00-\x7f]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
+    const encode = (obj) => btoa(toAscii(JSON.stringify(obj))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     
     const unsignedToken = `${encode(header)}.${encode(payload)}`;
     
