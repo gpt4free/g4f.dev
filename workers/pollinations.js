@@ -97,7 +97,7 @@ const POLLINATIONS_ACCOUNT_KEYS = "https://gen.pollinations.ai/account/keys";
 // id and budget can be overridden per deployment; the id below is the key the
 // worker is normally deployed with.
 const DEFAULT_POLLINATIONS_KEY_ID = "udAgkmDyDv1RhpHWrF2Az9insQWi0Q3X";
-const DEFAULT_MIN_POLLEN_BUDGET = 0.00001;
+const DEFAULT_MIN_POLLEN_BUDGET = 0.0001;
 
 // Statuses that mean the cron cannot update the key right now, rather than
 // that the Worker or Pollinations generation APIs are unhealthy. A 409 means
