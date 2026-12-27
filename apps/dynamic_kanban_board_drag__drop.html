@@ -554,10 +554,6 @@ Your changes persist locally on your browser.
     if (!container.classList.contains('cards')) return;
 
     container.classList.add('drag-over');
-
-    // Determine the position to insert before based on mouse Y
-    const afterElement = getDragAfterElement(container, e.clientY);
-    handleDragInsert(container, afterElement);
   }
 
   /** When leaving cards container */

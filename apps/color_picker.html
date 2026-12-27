@@ -661,9 +661,8 @@
                 colorEl.style.backgroundColor = color;
                 
                 // Convert to HEX for the tooltip
-                [_, h, s, l] = color.match(/hsl\((\d+), (\d+)%, (\d+)%\)/);
-                const rgb = hslToRgb(h, s, l);
-                colorEl.dataset.hex = rgb;
+                const [, h, s, l] = color.match(/hsl\((\d+), (\d+)%, (\d+)%\)/);
+                colorEl.dataset.hex = hslToRgb(h, s, l);
                 colorPalette.appendChild(colorEl);
             }
             
@@ -697,7 +696,10 @@
                 currentColor.l = Math.round(l * 100);
             }
             
+            // Without arguments: update the RGB values of the current color.
+            // With a color: only return it as HEX.
             function hslToRgb(h, s, l) {
+                const isCurrent = h === undefined;
                 h = (h || currentColor.h) / 360;
                 s = (s || currentColor.s) / 100;
                 l = (l || currentColor.l) / 100;
@@ -724,9 +726,12 @@
                     b = hue2rgb(p, q, h - 1/3);
                 }
                 
-                currentColor.r = r = Math.round(r * 255);
-                currentColor.g = g = Math.round(g * 255);
-                currentColor.b = b = Math.round(b * 255);
+                r = Math.round(r * 255);
+                g = Math.round(g * 255);
+                b = Math.round(b * 255);
+                if (isCurrent) {
+                    applyRgb({ r, g, b });
+                }
 
                 // Convert RGB to HEX
                 const toHex = (n) => {
@@ -762,19 +767,7 @@
                 const hex = c.toString(16);
                 return hex.length === 1 ? '0' + hex : hex;
             }
-            
-            // Helper function to convert any color format to RGB
-            function hexToRgb(hex) {
-                // Remove # if present
-                hex = hex.replace('#', '');
-                
-                // Parse r, g, b values
-                const r = parseInt(hex.substring(0, 2), 16);
-                const g = parseInt(hex.substring(2, 4), 16);
-                const b = parseInt(hex.substring(4, 6), 16);
-                
-                return { r, g, b };
-            }
+
         });
     </script>
 </body>
