@@ -255,7 +255,7 @@
         const body = new URLSearchParams(Object.entries(fields).filter(([, v]) => v != null && v !== ""));
         const r = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, body });
         const data = await r.json().catch(() => ({}));
-        if (!r.ok || !data.access_token) throw new Error(data.error_description || data.error || "Token request failed (" + r.status + ")");
+        if (!r.ok || !data.access_token) throw Object.assign(new Error(data.error_description || data.error || "Token request failed (" + r.status + ")"), { status: r.status });
         return data;
     }
     function oauthRecord(flow, data) {
@@ -277,27 +277,50 @@
 
     // ---- tokens stored under context.storageKey: keep them fresh
     const timers = {};
-    function scheduleRefresh(storageKey) {
+    const REFRESH_RETRY = 60000;
+    function readOauth(storageKey) {
+        try { return JSON.parse(localStorage.getItem(OAUTH_PREFIX + storageKey) || "null"); } catch (_) { return null; }
+    }
+    // Every tab has a timer for the same token, and a refresh token often
+    // works only once: one tab at a time.
+    function oneTabAtATime(name, run) {
+        return navigator.locks ? navigator.locks.request("g4f.provider_oauth:" + name, run) : run();
+    }
+    function showToken(storageKey, token) {
+        const input = document.getElementById(storageKey);
+        if (input && "value" in input) input.value = token;
+    }
+    function scheduleRefresh(storageKey, minWait) {
         clearTimeout(timers[storageKey]);
-        let oauth = null; try { oauth = JSON.parse(localStorage.getItem(OAUTH_PREFIX + storageKey) || "null"); } catch (_) {}
+        const oauth = readOauth(storageKey);
         if (!oauth || !oauth.refresh_token || !oauth.expires_at) return;
-        const wait = Math.max(0, oauth.expires_at - Date.now() - 60000);
-        timers[storageKey] = setTimeout(async () => {
+        const wait = Math.max(minWait || 0, oauth.expires_at - Date.now() - 60000);
+        timers[storageKey] = setTimeout(() => oneTabAtATime(storageKey, async () => {
+            const current = readOauth(storageKey);
+            if (!current || !current.refresh_token) return;
+            if (current.refresh_token !== oauth.refresh_token || current.expires_at !== oauth.expires_at) {
+                // Another tab was faster, or the user signed in again.
+                showToken(storageKey, current.token_value);
+                return scheduleRefresh(storageKey);
+            }
+            // A key typed in by hand replaces the OAuth token: stop refreshing.
+            if (localStorage.getItem(storageKey) !== current.token_value) { localStorage.removeItem(OAUTH_PREFIX + storageKey); return; }
             try {
-                // A key typed in by hand replaces the OAuth token: stop refreshing.
-                if (localStorage.getItem(storageKey) !== oauth.token_value) { localStorage.removeItem(OAUTH_PREFIX + storageKey); return; }
-                const res = await refresh(oauth);
+                const res = await refresh(current);
                 localStorage.setItem(storageKey, res.token);
                 res.oauth.token_value = res.token;
                 localStorage.setItem(OAUTH_PREFIX + storageKey, JSON.stringify(res.oauth));
-                const input = document.getElementById(storageKey);
-                if (input && "value" in input) input.value = res.token;
+                showToken(storageKey, res.token);
                 scheduleRefresh(storageKey);
             } catch (e) {
                 console.warn("[provider-oauth] refresh failed for " + storageKey, e);
-                localStorage.removeItem(OAUTH_PREFIX + storageKey);
+                // Only a refusal ends the sign-in. Without a network, for
+                // example right after waking up, or with a server error the
+                // refresh token is still good.
+                if (e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) localStorage.removeItem(OAUTH_PREFIX + storageKey);
+                else scheduleRefresh(storageKey, REFRESH_RETRY);
             }
-        }, Math.min(wait, 2147483647));
+        }), Math.min(wait, 2147483647));
     }
     function storeForContext(result) {
         const ctx = result.context || {};

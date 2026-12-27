@@ -5,6 +5,8 @@
 
 const MCP_TOOL_CACHE_KEY = 'mcp_tools_cache';
 const MCP_REQUEST_TIMEOUT_MS = 20000;
+// A tool may search the web, run a command or draw an image.
+const MCP_TOOL_TIMEOUT_MS = 120000;
 // OAuth access token per server URL (written by provider-oauth.js, which
 // also refreshes it before it expires).
 const MCP_AUTH_PREFIX = 'mcp_auth_token:';
@@ -26,6 +28,7 @@ class MCPClient {
         this.tools = this.loadToolCache(); // server -> tools mapping
         this.selectedTools = this.loadSelectedTools();
         this.requestTimeoutMs = options.requestTimeoutMs || MCP_REQUEST_TIMEOUT_MS;
+        this.toolTimeoutMs = options.toolTimeoutMs || options.requestTimeoutMs || MCP_TOOL_TIMEOUT_MS;
         this._fetchToolsPromises = new Map();
         this._fetchAllPromise = null;
         this._sessions = new Map();      // server URL -> { id, version } (id null: no session)
@@ -130,7 +133,7 @@ class MCPClient {
     async _wsRequest(serverUrl, method, params) {
         const conn = await this._wsConnect(serverUrl);
         const id = this._nextRequestId();
-        const timeoutMs = this.requestTimeoutMs;
+        const timeoutMs = method === 'tools/call' ? this.toolTimeoutMs : this.requestTimeoutMs;
         return await new Promise((resolve, reject) => {
             const timer = setTimeout(() => {
                 conn.pending.delete(String(id));
@@ -477,7 +480,7 @@ class MCPClient {
         }
         const id = this._nextRequestId();
         const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timeoutMs = this.requestTimeoutMs;
+        const timeoutMs = method === 'tools/call' ? this.toolTimeoutMs : this.requestTimeoutMs;
         const timer = controller
             ? setTimeout(() => controller.abort(), timeoutMs)
             : null;
@@ -555,6 +558,17 @@ class MCPClient {
         localStorage.setItem('mcp_selected_tools', JSON.stringify(this.selectedTools));
     }
 
+    /** The endpoint of a server: `/mcp` when only a host was entered; a
+     *  given path or query (`/sse`, `/v1/mcp?key=…`) is kept as it is. */
+    static normalizeServerUrl(value) {
+        const text = String(value).trim();
+        const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text);
+        const isLocal = /^(localhost|127\.|\[::1\])/i.test(text);
+        const url = new URL(hasScheme ? text : `${isLocal ? 'http' : 'https'}://${text}`);
+        if (url.pathname === '/' && !url.search) url.pathname = '/mcp';
+        return url.toString();
+    }
+
     /**
      * Add an MCP server
      * @param {Object} server - Server configuration { name, url }
@@ -564,8 +578,8 @@ class MCPClient {
             throw new Error('Server must have name and url');
         }
 
-        server.url = (new URL('/mcp', server.url)).toString();
-        
+        server.url = MCPClient.normalizeServerUrl(server.url);
+
         // Check if server already exists
         const exists = this.servers.some(s => s.url === server.url);
         if (exists) {
@@ -785,6 +799,11 @@ class MCPClient {
         }
     }
 
+    /** Whether a tool is sent to the model (see getSelectedToolsForAPI). */
+    _isOffered(tool) {
+        return tool.isDefaultServer ? MCPClient.codingModeEnabled() : this.selectedTools.includes(tool.toolId);
+    }
+
     /**
      * Get selected tools for chat completion. The default server's tools
      * are sent while coding mode is on, all of them, and never otherwise;
@@ -792,11 +811,8 @@ class MCPClient {
      * @returns {Array} OpenAI-compatible tools array
      */
     getSelectedToolsForAPI() {
-        const allTools = this.getAllTools();
-        const coding = MCPClient.codingModeEnabled();
-
-        return allTools
-            .filter(tool => tool.isDefaultServer ? coding : this.selectedTools.includes(tool.toolId))
+        return this.getAllTools()
+            .filter(tool => this._isOffered(tool))
             .map(tool => ({
                 type: 'function',
                 function: {
@@ -904,11 +920,33 @@ class MCPClient {
      */
     async executeToolCall(toolCall) {
         const toolName = toolCall.function.name;
-        const args = typeof toolCall.function.arguments === 'string' ? JSON.parse(toolCall.function.arguments) : toolCall.function.arguments;
-        
-        // Find which server has this tool
+        // The model must learn what went wrong, and the results of the other
+        // calls of the same turn must not get lost.
+        const failed = (message) => ({
+            tool_call_id: toolCall.id,
+            role: 'tool',
+            name: toolName,
+            content: JSON.stringify({ error: message })
+        });
+        let args = toolCall.function.arguments;
+        if (typeof args === 'string') {
+            try {
+                // Models send an empty string for a tool without parameters.
+                args = args.trim() ? JSON.parse(args) : {};
+            } catch (error) {
+                return failed(`Invalid JSON in the arguments: ${error.message}`);
+            }
+        }
+        args = args || {};
+
+        // Find which server has this tool. When several do, it is the one
+        // whose tool was offered to the model.
+        const findTool = (tools) => {
+            const matches = tools.filter(t => t.name === toolName);
+            return matches.find(t => this._isOffered(t)) || matches[0];
+        };
         let allTools = this.getAllTools();
-        let tool = allTools.find(t => t.name === toolName);
+        let tool = findTool(allTools);
 
         // Tools may not have been fetched yet (e.g. the workspace addon scan
         // runs before refreshMCPTools() finishes). Refresh the tool list once
@@ -916,11 +954,11 @@ class MCPClient {
         if (!tool && typeof this.fetchAllTools === 'function') {
             await this.fetchAllTools();
             allTools = this.getAllTools();
-            tool = allTools.find(t => t.name === toolName);
+            tool = findTool(allTools);
         }
 
         if (!tool) {
-            throw new Error(`Tool ${toolName} not found`);
+            return failed(`Tool ${toolName} not found`);
         }
 
         // Handle WebMCP browser native tool execution

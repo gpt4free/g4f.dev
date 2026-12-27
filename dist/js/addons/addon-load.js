@@ -319,17 +319,21 @@ document.addEventListener("visibilitychange", () => {
     refreshOnHidden = !document.hidden;
 });
 
-let lastUpdated = null;;
-addonsLoaded.then(() => {
-    setInterval(async () => {
-        if (!refreshOnHidden || !window.conversation_id) {
-            return;
-        }
+let lastUpdated = null;
+let isPollingShare = false;
+// Get the changes others made in the open shared conversation.
+async function poll_shared_conversation() {
+    if (isPollingShare || !refreshOnHidden || !window.conversation_id) {
+        return;
+    }
+    isPollingShare = true;
+    try {
         let conversation = await get_conversation(window.conversation_id);
         if (!conversation || !conversation.share) {
-            return
+            return;
         }
-        refreshOnHidden = false;
+        // The user may open another chat while a request is running.
+        const isOpen = () => conversation.id === window.conversation_id;
         const now = Math.floor(Date.now() / 1000);
         const response = await fetch(`${framework.backendUrl}/backend-api/v2/chat/${conversation.id}?now=${now - now % 5}`, {
             headers: {
@@ -337,20 +341,27 @@ addonsLoaded.then(() => {
                 'if-none-match': conversation.updated,
             },
         });
-        refreshOnHidden = true;
         if (response.status == 200) {
             const new_conversation = await response.json();
-            if (conversation.id == window.conversation_id && new_conversation.updated != conversation.updated) {
+            if (isOpen() && new_conversation.updated != conversation.updated) {
                 conversation = new_conversation;
                 await save_conversation(conversation);
             }
         }
-        if (lastUpdated != conversation.updated) {
+        if (isOpen() && lastUpdated != conversation.updated) {
             lastUpdated = conversation.updated;
             await load_conversations();
-            await load_conversation(conversation);
+            if (isOpen()) await load_conversation(conversation);
         }
-    }, 5000);
+    } catch (e) {
+        // Offline or the server is down: the next round tries again.
+        console.debug("Shared conversation was not refreshed:", e);
+    } finally {
+        isPollingShare = false;
+    }
+}
+addonsLoaded.then(() => {
+    setInterval(poll_shared_conversation, 5000);
 });
 
 window.addEventListener("load", (event) => {
