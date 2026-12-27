@@ -118,6 +118,11 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
         }
         parent_message.after(message_el);
     }
+    // For the Stop button, which also works before the request is sent.
+    controller_storage[message_id] = new AbortController();
+    const { signal } = controller_storage[message_id];
+    // An earlier attempt of this message can have failed.
+    delete error_storage[message_id];
 
     const content_el = message_el.querySelector('.content');
     const content_map = content_storage[message_id] = {
@@ -372,6 +377,13 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
         const modelSeed = selectedOption?.dataset.seed;
         let providerLabel = route?.label || providerSelectOption?.dataset.label || provider;
         const isAudio = selectedOption?.dataset.audio == "true";
+        // Not every client can cancel its work, like the download of a model.
+        const stopped = new Promise((_, reject) => {
+            const stop = () => reject(signal.reason);
+            signal.aborted ? stop() : signal.addEventListener("abort", stop, { once: true });
+        });
+        stopped.catch(() => {});
+        const until_stopped = (promise) => Promise.race([stopped, promise]);
         try {
             // Conditionally call the correct client method based on model type.
             if (['image', 'image-edit', 'video'].includes(modelType)) {
@@ -381,7 +393,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                 const isAutomaticOrientation = appStorage.getItem("automaticOrientation") != "false";
                 const imageHeight = isAutomaticOrientation ? (window.innerHeight > window.innerWidth ? 832 : 480) : undefined;
                 const imageWidth = isAutomaticOrientation ? (window.innerHeight > window.innerWidth ? 480 : 832) : undefined;
-                const response = await activeClient.images[method]({
+                const response = await until_stopped(activeClient.images[method]({
                     model: selectedModel,
                     prompt: get_message_text(message),
                     ...(modelSeed && regenerate ? { seed: Math.floor(Date.now() / 1000) } : {}),
@@ -389,7 +401,8 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                     ...(image && image.url ? { image: image.url } : {}),
                     height: imageHeight,
                     width: imageWidth,
-                });
+                    signal,
+                }));
                 if (!response.data) {
                     throw new Error(framework.translate("No image URL returned from the API."));
                 }
@@ -409,10 +422,11 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                 });
             } else if (isAudio) {
                 // Handle audio generation
-                const response = await activeClient.chat.completions.create({
+                const response = await until_stopped(activeClient.chat.completions.create({
                     model: selectedModel,
                     messages,
-                });
+                    signal,
+                }));
                 message_storage[message_id] = response.choices[0].message.content;
                 if (response.usage) {
                     add_message_chunk({type: "usage", usage: response.usage}, message_id);
@@ -427,7 +441,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                     const query = get_search_query(message);
                     const searchUrl = `${framework.backendUrl}/backend-api/v2/create?provider=CachedSearch&prompt=${encodeURIComponent(query)}`;
                     // Without results the model still answers.
-                    const response = query && await fetch(searchUrl).catch(() => null);
+                    const response = query && await fetch(searchUrl, { signal }).catch(() => null);
                     if (response?.ok) {
                         const result = await response.text();
                         if (result) {
@@ -439,8 +453,6 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                     }
                 }
 
-                controller_storage[message_id] = new AbortController();
-
                 // Get MCP tools if available
                 const mcpTools = mcpClient ? mcpClient.getSelectedToolsForAPI() : undefined;
 
@@ -450,7 +462,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                     model: selectedModel,
                     messages,
                     stream: true,
-                    signal: controller_storage[message_id].signal,
+                    signal,
                     ...(searchButton?.classList.contains("active") ? { web_search: true } : {}),
                     ...(mcpTools && mcpTools.length > 0 ? { tools: mcpTools, tool_choice: "auto" } : {}),
                     ...(conversation.data ? { conversation: conversation.data[provider] } : {}),
@@ -459,7 +471,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                     // setting, so it overrides a saved provider-form value.
                     ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {})
                 };
-                const response = await activeClient.chat.completions.create(body);
+                const response = await until_stopped(activeClient.chat.completions.create(body));
 
                 add_message_chunk({type: "provider", provider: {name: provider, model: selectedModel, label: providerLabel}}, message_id);
 
@@ -514,6 +526,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                 let sources = null;
 
                 for await (const chunk of response) {
+                    signal.throwIfAborted();
                     if (chunk.usage) {
                         add_message_chunk({type: "usage", usage: chunk.usage}, message_id);
                     }
@@ -575,6 +588,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                         suggestions = chunk.data;
                     }
                 }
+                signal.throwIfAborted();
                 if (sources) {
                     add_sources(sources, message_id);
                 }
@@ -590,6 +604,7 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                     || !provider
                     || ["auto", "default", "none"].includes(String(selectedModel).toLowerCase());
                 if (autoSelection
+                    && !controller_storage[message_id]?.signal.aborted
                     && !message_storage[message_id]
                     && !reasoning_storage[message_id]
                     && !tool_calls_storage[message_id]
@@ -600,6 +615,13 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
                 }
             }
         } catch (err) {
+            if (signal.aborted) {
+                // Keep what arrived, but run no half-received tool calls, and
+                // ask no other provider: this is not an error.
+                delete tool_calls_storage[message_id];
+                await finish_message();
+                return;
+            }
             add_error(err, true);
             safe_remove_cancel_button();
             error_storage[message_id] = framework.describeFetchError?.(err, activeClient.baseUrl) || `${err.message || err}`;
@@ -635,7 +657,6 @@ const ask_gpt = async (message_id, message_index = -1, regenerate = false, provi
         } else if (provider && conversation.data && provider in conversation.data) {
             conversationData = conversation.data[provider];
         }
-        controller_storage[message_id] = new AbortController();
         // Get MCP tools if available
         const mcpTools = mcpClient ? mcpClient.getSelectedToolsForAPI() : undefined;
         const reasoningEffort = window.getReasoningEffort?.() || "";

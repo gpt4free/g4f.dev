@@ -1914,7 +1914,11 @@ async function handleToolCalls(toolCalls, messages, model, provider, message_id,
         
         // Execute tool calls
         const toolResults = await mcpClient.executeToolCalls(toolCalls);
-        
+        // Stopped while the tools were running.
+        if (controller_storage[message_id]?.signal.aborted) {
+            return;
+        }
+
         // Display tool results
         for (const result of toolResults) {
             const resultContent = typeof result.content === 'string'
@@ -1952,16 +1956,18 @@ async function handleToolCalls(toolCalls, messages, model, provider, message_id,
 
         // Make another API call with tool results
         controller_storage[message_id] = new AbortController();
+        const { signal } = controller_storage[message_id];
         if (window.client) {
             const stream = await window.client.chat.completions.create({
                 model: model,
                 messages: updatedMessages,
                 stream: true,
-                signal: controller_storage[message_id].signal,
+                signal,
                 ...toolRequest
             });
             
             for await (const chunk of stream) {
+                signal.throwIfAborted();
                 if (chunk.error) {
                     add_message_chunk({type: "error", ...chunk.error}, message_id);
                     return;
@@ -2019,6 +2025,10 @@ async function handleToolCalls(toolCalls, messages, model, provider, message_id,
             }, [], message_id, finish_message);
         }
     } catch (error) {
+        if (controller_storage[message_id]?.signal.aborted) {
+            delete tool_calls_storage[message_id];
+            return;
+        }
         console.error('Error handling tool calls:', error);
         const errorMessage = `\n❌ **Tool Execution Error:** ${error.message}`;
         await add_message_chunk({type: "reasoning", token: errorMessage}, message_id);

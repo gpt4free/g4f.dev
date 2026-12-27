@@ -445,8 +445,8 @@ const load_conversation = async (conversation, append = false) => {
             // Has a stop or error token at the end
             if (lastLine.endsWith("[aborted]") || lastLine.endsWith("[error]")) {
                 reason = "error";
-            // Has an even number of start or end code tags
-            } else if (reason == "stop" && buffer.split("```").length - 1 % 2 === 1) {
+            // Has a code block without an end
+            } else if (reason == "stop" && (buffer.split("```").length - 1) % 2 === 1) {
                 reason = "length";
             }
             if (reason != "stop") {
