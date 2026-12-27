@@ -70,5 +70,5 @@ test("changed assets are cache-busted and the service worker recaches", () => {
         assert.match(read(loader), /\/chat\/live-chat\.js\?v=2026\.12\.27-addon/, loader);
     }
     assert.match(read("chat/rust.html"), /\.\/styles\.css\?v=2026\.12\.27\.1"/);
-    assert.match(read("chat/sw.js"), /const VERSION = 'v13';/);
+    assert.match(read("chat/sw.js"), /const VERSION = 'v14';/);
 });
