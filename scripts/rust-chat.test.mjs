@@ -107,3 +107,56 @@ test("rust chat carries i18n markers and a working translator", () => {
     // Picking a language must not delete the selection before reload.
     assert.doesNotMatch(features, /deleteTranslations = \(\) => \{\s*Object\.keys\(localStorage\)\.filter\(\(k\) => \/translat\/i/);
 });
+
+test("provider health panel uses the health/fallback endpoints, gracefully absent", () => {
+    const app = read("chat/app.js");
+    const rust = read("chat/rust.html");
+    assert.match(rust, /id="provider-health-btn"/);
+    assert.match(rust, /id="provider-health-panel"[^>]*hidden/);
+    assert.match(app, /"\/v1\/providers\/health"/);
+    assert.match(app, /"\/v1\/models\/" \+ modelPath \+ "\/fallback"/);
+    // Model ids with slashes keep them (route is {model:path}).
+    assert.match(app, /model\.split\("\/"\)\.map\(encodeURIComponent\)\.join\("\/"\)/);
+    // Disabled providers / tools are part of the explanation request.
+    assert.match(app, /query\.set\("ignored", settings\.disabled_providers\.join\(","\)\)/);
+    // Absent endpoints (old server, proxy error) are a panel note, and
+    // server text never goes through innerHTML.
+    assert.match(app, /does not expose provider health or fallback info yet/);
+    const block = app.slice(app.indexOf("function renderProviderHealth"),
+        app.indexOf("async function fetchHealthJson"));
+    assert.doesNotMatch(block, /innerHTML/);
+});
+
+test("provider health rendering explains the chain and survives absent data", async () => {
+    const { createContext, runInContext } = await import("node:vm");
+    const app = read("chat/app.js");
+    const start = app.indexOf("const healthPct");
+    const end = app.indexOf("async function fetchHealthJson");
+    assert.ok(start > 0 && end > start);
+    const makeEl = (tag) => ({
+        tag, children: [], className: "", _text: "",
+        set textContent(v) { this._text = String(v); this.children = []; },
+        get textContent() { return this._text + this.children.map((c) => c.textContent).join(" "); },
+        appendChild(c) { this.children.push(c); return c; },
+    });
+    const ctx = createContext({ document: { createElement: makeEl } });
+    runInContext(app.slice(start, end) + "\nthis.render = renderProviderHealth;", ctx);
+
+    const panel = makeEl("div");
+    ctx.render(panel, null, null);
+    assert.match(panel.textContent, /does not expose provider health/);
+
+    ctx.render(panel, {
+        resolved_model: "auto", summary: "Pollinations is tried first.",
+        chain: [{ provider: "<img src=x>", status: "selected", provider_model: "openai",
+            reasons: ["healthy"], health: { score: 0.9, success_rate: 0.5, latency_ms: 200, attempts: 2 },
+            circuit_breaker: { available: true } }],
+        skipped: [{ provider: "ChatGPT", reasons: ["needs auth"] }],
+    }, { data: [] });
+    const text = panel.textContent;
+    assert.match(text, /Pollinations is tried first/);
+    assert.match(text, /<img src=x> \(selected\)/); // kept as text, not markup
+    assert.match(text, /score 0\.90 · 50% success · 200 ms · 2 attempts/);
+    assert.match(text, /ChatGPT — needs auth/);
+    assert.match(text, /No measured provider traffic yet/);
+});
