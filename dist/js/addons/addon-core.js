@@ -266,6 +266,9 @@ function register(descriptor) {
         author: descriptor.author || 'unknown',
         source: descriptor.source || '',
         builtin: !!descriptor.builtin,
+        // Opt-in builtins (e.g. live chat) stay hidden/disabled until the
+        // user enables them in the Addon Manager.
+        defaultEnabled: descriptor.defaultEnabled !== false,
         permissions: Array.isArray(descriptor.permissions) ? descriptor.permissions : [],
         allowedOrigins: Array.isArray(descriptor.allowedOrigins) ? descriptor.allowedOrigins : [],
         load: typeof descriptor.load === 'function' ? descriptor.load : null,
@@ -338,16 +341,18 @@ async function enableAll() {
     // any migration performed during workspace discovery.
     // First run: auto-enable all built-in addons. Later runs keep
     // the user's choices from localStorage, but newly added built-in
-    // addons are always merged in so they show up for existing users.
+    // addons are merged in so they show up for existing users —
+    // except opt-in addons (defaultEnabled: false), which stay off
+    // until enabled in the Addon Manager.
     if (state.enabled.size === 0) {
         for (const addon of registry.values()) {
-            if (addon.builtin) state.enabled.add(addon.id);
+            if (addon.builtin && addon.defaultEnabled) state.enabled.add(addon.id);
         }
         persistState();
     } else {
         let changed = false;
         for (const addon of registry.values()) {
-            if (addon.builtin && !state.enabled.has(addon.id)) {
+            if (addon.builtin && addon.defaultEnabled && !state.enabled.has(addon.id)) {
                 state.enabled.add(addon.id);
                 changed = true;
             }
@@ -473,16 +478,18 @@ async function boot() {
         loadState();
         // First run: auto-enable all built-in addons. Later runs keep
         // the user's choices from localStorage, but newly added built-in
-        // addons are always merged in so they show up for existing users.
+        // addons are merged in so they show up for existing users —
+    // except opt-in addons (defaultEnabled: false), which stay off
+    // until enabled in the Addon Manager.
         if (state.enabled.size === 0) {
             for (const addon of registry.values()) {
-                if (addon.builtin) state.enabled.add(addon.id);
+                if (addon.builtin && addon.defaultEnabled) state.enabled.add(addon.id);
             }
             persistState();
         } else {
             let changed = false;
             for (const addon of registry.values()) {
-                if (addon.builtin && !state.enabled.has(addon.id)) {
+                if (addon.builtin && addon.defaultEnabled && !state.enabled.has(addon.id)) {
                     state.enabled.add(addon.id);
                     changed = true;
                 }

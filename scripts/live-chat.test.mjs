@@ -1,0 +1,81 @@
+// Live chat addon: opt-in/hidden, local STT, multi-bot, websocket kept.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import test from "node:test";
+
+const ROOT = join(import.meta.dirname, "..");
+const read = (path) => readFileSync(join(ROOT, path), "utf8");
+const live = read("dist/js/addons/addon-live-chat.js");
+const core = read("dist/js/addons/addon-core.js");
+const v2 = read("dist/js/v2.js");
+const framework = read("dist/js/framework.js");
+
+test("live chat is hidden until enabled in the addon manager", () => {
+    assert.match(live, /id: LIVE_CHAT_ID/);
+    assert.match(live, /builtin:live-chat/);
+    assert.match(live, /defaultEnabled: false/);
+    // Core must not auto-enable opt-in builtins on first run or merge-in.
+    assert.match(core, /defaultEnabled: descriptor\.defaultEnabled !== false/);
+    assert.equal((core.match(/addon\.builtin && addon\.defaultEnabled/g) || []).length, 4);
+    assert.doesNotMatch(core, /if \(addon\.builtin\) state\.enabled\.add/);
+    // Registered through the normal addon loader, UI only built on load().
+    assert.match(v2, /"live-chat"/);
+    assert.match(live, /sidebar\.register\(\{\s*\n?\s*id: 'live-chat-btn'/);
+    assert.match(live, /function unload\(\)/);
+});
+
+test("speech input: local Whisper WebGPU with browser fallback", async () => {
+    assert.match(live, /automatic-speech-recognition/);
+    assert.match(live, /onnx-community\/whisper-tiny/);
+    assert.match(live, /navigator\.gpu \? 'webgpu' : 'wasm'/);
+    assert.match(live, /getUserMedia\(\{ audio: true \}\)/);
+    assert.match(live, /SpeechRecognition \|\| window\.webkitSpeechRecognition/);
+    assert.match(live, /interimResults = true/);
+    // Honest labelling: browser speech may leave the device.
+    assert.match(live, /browser speech may use your browser vendor service/);
+});
+
+test("multiple bots talk together, replies over backend websocket", async () => {
+    const { buildBotMessages, sseContent, clampBots } =
+        await import("../dist/js/addons/addon-live-chat.js");
+    const bots = clampBots([
+        { name: "Ada", persona: "Curious" },
+        { name: "Ben", persona: "Dry" },
+        { name: "Cleo" }, { name: "Dario" }, { name: "Extra" },
+    ]);
+    assert.equal(bots.length, 4); // capped
+    assert.equal(bots[0].model, "auto");
+
+    const transcript = [
+        { speaker: "You", content: "Talk about space" },
+        { speaker: "Ada", content: "Space is big." },
+        { speaker: "Ben", content: "Understatement." },
+    ];
+    const forBen = buildBotMessages(bots[1], transcript, "space");
+    assert.equal(forBen[0].role, "system");
+    assert.match(forBen[0].content, /You are Ben/);
+    assert.deepEqual(forBen.slice(1), [
+        { role: "user", content: "You: Talk about space" },
+        { role: "user", content: "Ada: Space is big." },
+        { role: "assistant", content: "Understatement." },
+    ]);
+    // Empty transcript still seeds a first turn from the topic.
+    assert.match(buildBotMessages(bots[0], [], "robots").at(-1).content, /robots/);
+
+    assert.equal(sseContent({ type: "content", content: "hi" }), "hi");
+    assert.equal(sseContent({ type: "provider", provider: {} }), "");
+    assert.throws(() => sseContent({ type: "error", message: "boom" }), /boom/);
+
+    // Bot turns stream via framework.backendFetch (websocket when up),
+    // and the websocket implementation itself is untouched.
+    assert.match(live, /framework\.backendFetch/);
+    assert.match(live, /framework\?\.backendSocket\?\.connect/);
+    assert.match(live, /backend-api\/v2\/conversation/);
+    assert.match(framework, /backendSocket/);
+    assert.match(framework, /new WebSocket\(socketUrl\(base\)\)/);
+    // Sequential rounds + spoken replies with per-bot voice.
+    assert.match(live, /for \(let round = 0; round < rounds/);
+    assert.match(live, /SpeechSynthesisUtterance/);
+    assert.match(live, /utterance\.pitch = bot\.pitch/);
+});
