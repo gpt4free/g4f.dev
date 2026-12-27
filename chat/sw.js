@@ -4,7 +4,7 @@
    Scope is limited to /chat/ because the worker lives in this directory.
    ========================================================================== */
 
-const VERSION = 'v13';
+const VERSION = 'v14';
 const CORE_CACHE = `g4f-chat-core-${VERSION}`;
 const STATIC_CACHE = `g4f-chat-static-${VERSION}`;
 const OFFLINE_URL = new URL('/chat/', self.location.origin).href;
@@ -88,12 +88,21 @@ function isCacheableStatic(request) {
   return STATIC_DESTINATIONS.includes(request.destination);
 }
 
+/**
+ * One copy per file is kept, but a page that asks for another ?v= than the
+ * stored copy has must get the new file: it was updated.
+ */
+function isOtherVersion(request, cached) {
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || !url.searchParams.has('v')) return false;
+  return !cached.url || new URL(cached.url).searchParams.get('v') !== url.searchParams.get('v');
+}
+
 async function staleWhileRevalidate(event, request) {
   const cache = await caches.open(STATIC_CACHE);
   const key = cacheKey(request);
-  // Precached shell assets live in CORE_CACHE; runtime copies land in
-  // STATIC_CACHE. Match across both or the precache is never served.
-  const cached = await caches.match(key);
+  // Runtime copies (STATIC_CACHE) are newer than the precached shell.
+  const cached = await cache.match(key) || await caches.match(key);
 
   const network = fetch(request)
     .then(async (response) => {
@@ -104,12 +113,14 @@ async function staleWhileRevalidate(event, request) {
     })
     .catch(() => null);
 
-  if (cached) {
+  if (cached && !isOtherVersion(request, cached)) {
     event.waitUntil(network);
     return cached;
   }
 
   const response = await network;
+  // Offline or a server error: an old version is better than none.
+  if (cached && !response?.ok) return cached;
   if (response) return response;
 
   return new Response('', { status: 504, statusText: 'Offline' });

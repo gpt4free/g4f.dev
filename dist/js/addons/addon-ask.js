@@ -33,6 +33,25 @@ const handle_ask = async (do_ask_gpt = true, message = null) => {
         userInput.value = "";
         window.resizeUserInput?.();
         await count_input()
+        // Set by the Magic Input addon while it is enabled.
+        if (typeof window.transformUserInput === "function") {
+            const original = message;
+            const conversation_id = window.conversation_id;
+            paperclip?.classList.add("blink");
+            try {
+                message = await window.transformUserInput(original);
+            } catch (e) {
+                console.error("Magic input failed:", e);
+            }
+            paperclip?.classList.remove("blink");
+            if (window.conversation_id !== conversation_id) {
+                // Another chat was opened while a linked page was loading:
+                // do not send the message there.
+                userInput.value = original + (userInput.value ? `\n${userInput.value}` : "");
+                window.resizeUserInput?.();
+                return;
+            }
+        }
     }
 
     // Is message a url?
