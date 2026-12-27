@@ -375,6 +375,47 @@ async function rewriteSubdomain(request, provider, hop, env) {
   return new Request(rewritten, { headers });
 }
 
+// /api/headers is a public diagnostic echo. It must never reflect credential
+// material back: the response carries CORS headers (credentialed for
+// allowlisted origins, wildcard otherwise), so echoing Authorization,
+// Cookie, API keys or the signed worker-hop header would hand secrets to
+// any script able to read the response, and to logs/proxies in between.
+// Redact by name pattern (so a future secret header is covered without
+// updating a denylist) plus the internal/secret-store headers whose names
+// carry no tell-tale substring. Presence stays visible for debugging.
+const SENSITIVE_HEADER_NAMES = new Set([
+  "x-raw-blob",
+  LOOP_HEADER,
+  LOOP_SIGNATURE_HEADER
+]);
+const SENSITIVE_HEADER_PATTERN = /authorization|cookie|credential|password|passwd|secret|token|api[-_]?key/i;
+
+function isSensitiveHeader(name) {
+  const normalized = name.toLowerCase();
+  return SENSITIVE_HEADER_NAMES.has(normalized) || SENSITIVE_HEADER_PATTERN.test(normalized);
+}
+
+// Only the geo/network fields of request.cf are diagnostic. The rest
+// (botManagement scores and JA3/JA4 fingerprints, tlsClientAuth certificate
+// fields, clientTrustScore) must not be reflected to callers.
+const CF_DIAGNOSTIC_FIELDS = [
+  "asn", "asOrganization", "city", "colo", "continent", "country",
+  "httpProtocol", "latitude", "longitude", "metroCode", "postalCode",
+  "region", "regionCode", "timezone", "tlsCipher", "tlsVersion"
+];
+
+function headersDiagnosticResponse(request) {
+  const headers = {};
+  for (const [name, value] of request.headers.entries()) {
+    headers[name] = isSensitiveHeader(name) ? "[redacted]" : value;
+  }
+  const cf = {};
+  for (const field of CF_DIAGNOSTIC_FIELDS) {
+    if (request.cf && request.cf[field] !== undefined) cf[field] = request.cf[field];
+  }
+  return Response.json({ ...headers, cf }, { headers: { "Cache-Control": "no-store" } });
+}
+
 function versionResponse(env, version) {
   return Response.json({
     worker: "g4f.space-router",
@@ -446,10 +487,7 @@ export default {
     const pathname = url.pathname;
     const version = getWorkerVersion();
     if (pathname === "/api/headers") {
-        function plain(headers) {
-          return Object.fromEntries(headers.entries ? headers.entries() : Object.entries(headers));
-        }
-        return withVersion(request, Response.json({...plain(request.headers), cf: plain(request.cf || {})}, {headers: {"Cache-Control": "no-store"}}), version);
+        return withVersion(request, headersDiagnosticResponse(request), version);
     }
     if (pathname === "/country-ip") {
         return withVersion(request, Response.json({country: request.cf?.country ?? null, colo: request.cf?.colo ?? null}, {headers: {"Cache-Control": "no-store"}}), version);
