@@ -23,6 +23,14 @@
 // Storage keys
 // ------------------------------------------------------------------
 const ENABLED_KEY = 'chat.addons.enabled.v1';
+// Built-ins the user has already seen: merge-in auto-enable applies only
+// to never-seen defaultEnabled addons, so an addon the user disabled (or
+// an opt-in addon) is never silently re-enabled on the next boot.
+const SEEN_KEY = 'chat.addons.seen.v1';
+// One-time default-off resets (descriptor.defaultOffReset): an addon that
+// shipped visible-by-default can force itself off once for existing
+// users; enabling it afterwards in the Addon Manager sticks.
+const MIGRATIONS_KEY = 'chat.addons.migrations.v1';
 
 // ------------------------------------------------------------------
 // Permission model
@@ -58,17 +66,58 @@ const PERMISSIONS = {
 const registry = new Map();        // id -> addon descriptor
 const state = {
     enabled: new Set(),
+    seen: new Set(),
+    migrations: new Set(),
+    legacy: false,
+    loaded: false,
     ready: false,
     bootPromise: null,
 };
 
 function loadState() {
+    if (state.loaded) return;
+    state.loaded = true;
     try {
         const raw = localStorage.getItem(ENABLED_KEY);
         if (raw) state.enabled = new Set(JSON.parse(raw));
+        const seen = localStorage.getItem(SEEN_KEY);
+        // Returning user from before seen-tracking: we cannot tell a
+        // disabled addon from a newly added one, so this session merges
+        // nothing in automatically (choices win); seen is recorded for
+        // everything registered, so later new addons merge normally.
+        state.legacy = !!raw && !seen;
+        if (seen) state.seen = new Set(JSON.parse(seen));
+        const migrations = localStorage.getItem(MIGRATIONS_KEY);
+        if (migrations) state.migrations = new Set(JSON.parse(migrations));
     } catch (e) {
         console.error('[addons] failed to load state', e);
     }
+}
+
+function persistSeen() {
+    try {
+        localStorage.setItem(SEEN_KEY, JSON.stringify([...state.seen]));
+    } catch (e) { /* storage unavailable */ }
+}
+
+function persistMigrations() {
+    try {
+        localStorage.setItem(MIGRATIONS_KEY, JSON.stringify([...state.migrations]));
+    } catch (e) { /* storage unavailable */ }
+}
+
+// Apply a descriptor's one-time default-off reset at registration time:
+// registration order vs. boot()/enableAll() is racy (host boots before
+// later addon groups import), but an addon cannot be loaded before it
+// registers, so removing it from the enabled set here is race-free.
+function applyDefaultOffReset(addon) {
+    if (!addon.defaultOffReset) return;
+    loadState();
+    if (state.migrations.has(addon.defaultOffReset)) return;
+    state.migrations.add(addon.defaultOffReset);
+    state.enabled.delete(addon.id);
+    persistMigrations();
+    persistState();
 }
 
 function persistState() {
@@ -269,6 +318,7 @@ function register(descriptor) {
         // Opt-in builtins (e.g. live chat) stay hidden/disabled until the
         // user enables them in the Addon Manager.
         defaultEnabled: descriptor.defaultEnabled !== false,
+        defaultOffReset: descriptor.defaultOffReset || null,
         permissions: Array.isArray(descriptor.permissions) ? descriptor.permissions : [],
         allowedOrigins: Array.isArray(descriptor.allowedOrigins) ? descriptor.allowedOrigins : [],
         load: typeof descriptor.load === 'function' ? descriptor.load : null,
@@ -277,6 +327,7 @@ function register(descriptor) {
         _active: false,
     };
     registry.set(id, addon);
+    applyDefaultOffReset(addon);
     return addon;
 }
 
@@ -336,6 +387,24 @@ async function disable(id) {
     setEnabled(id, false);
 }
 
+// First run: auto-enable defaultEnabled built-ins. Later runs keep the
+// user's choices: only never-seen built-ins merge in (opt-in addons with
+// defaultEnabled: false stay off, and an addon the user disabled is
+// never silently re-enabled).
+function mergeDefaults() {
+    loadState();
+    let changed = false;
+    for (const addon of registry.values()) {
+        if (!addon.builtin || state.seen.has(addon.id)) continue;
+        state.seen.add(addon.id);
+        changed = true;
+        if (!state.legacy && addon.defaultEnabled && !state.enabled.has(addon.id)) {
+            state.enabled.add(addon.id);
+        }
+    }
+    if (changed) { persistState(); persistSeen(); }
+}
+
 async function enableAll() {
     // State is already loaded by boot(). Re-loading here would overwrite
     // any migration performed during workspace discovery.
@@ -344,21 +413,7 @@ async function enableAll() {
     // addons are merged in so they show up for existing users —
     // except opt-in addons (defaultEnabled: false), which stay off
     // until enabled in the Addon Manager.
-    if (state.enabled.size === 0) {
-        for (const addon of registry.values()) {
-            if (addon.builtin && addon.defaultEnabled) state.enabled.add(addon.id);
-        }
-        persistState();
-    } else {
-        let changed = false;
-        for (const addon of registry.values()) {
-            if (addon.builtin && addon.defaultEnabled && !state.enabled.has(addon.id)) {
-                state.enabled.add(addon.id);
-                changed = true;
-            }
-        }
-        if (changed) persistState();
-    }
+    mergeDefaults();
     for (const addon of registry.values()) {
         // Guard with _active so re-running enableAll() (e.g. after
         // workspace discovery registers new addons) never double-loads
@@ -481,21 +536,7 @@ async function boot() {
         // addons are merged in so they show up for existing users —
     // except opt-in addons (defaultEnabled: false), which stay off
     // until enabled in the Addon Manager.
-        if (state.enabled.size === 0) {
-            for (const addon of registry.values()) {
-                if (addon.builtin && addon.defaultEnabled) state.enabled.add(addon.id);
-            }
-            persistState();
-        } else {
-            let changed = false;
-            for (const addon of registry.values()) {
-                if (addon.builtin && addon.defaultEnabled && !state.enabled.has(addon.id)) {
-                    state.enabled.add(addon.id);
-                    changed = true;
-                }
-            }
-            if (changed) persistState();
-        }
+        mergeDefaults();
         if (window.ChatAddonHost && typeof window.ChatAddonHost.onAddonRegistered === 'function') {
             window.ChatAddonHost.onAddonRegistered((addon) => {
                 // Called when host registers built-ins.

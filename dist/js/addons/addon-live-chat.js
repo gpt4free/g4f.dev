@@ -580,28 +580,20 @@ function togglePanel(force) {
 
 function load() {
     loadSettings();
-    // Hidden by default: nothing is injected until the user enables this
-    // addon in the Addon Manager; then only a sidebar entry appears.
-    if (window.ChatAddonHost?.sidebar) {
-        window.ChatAddonHost.sidebar.register({
-            id: 'live-chat-btn',
-            title: 'Live chat',
-            label: 'Live chat',
-            ariaLabel: 'Open live chat with bots',
-            icon: 'fa-solid fa-microphone-lines',
-            order: 90,
-            onClick: () => togglePanel(),
-        });
-    } else {
-        buildPanel();
-        const btn = el('button', null, '🎙 Live chat');
-        btn.id = 'live-chat-btn';
-        btn.type = 'button';
-        btn.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:9400;border-radius:999px;padding:8px 14px;cursor:pointer';
-        btn.addEventListener('click', () => togglePanel());
-        document.body.append(btn);
-        state.els.fallbackBtn = btn;
-    }
+    // Enableable addon only, off by default (defaultEnabled: false +
+    // one-time defaultOffReset for existing users): no widget, no panel,
+    // no floating button is injected by default. Only after the user
+    // enables it in the Addon Manager does a sidebar entry appear; on
+    // pages without a sidebar host it stays completely invisible.
+    window.ChatAddonHost?.sidebar?.register({
+        id: 'live-chat-btn',
+        title: 'Live chat',
+        label: 'Live chat',
+        ariaLabel: 'Open live chat with bots',
+        icon: 'fa-solid fa-microphone-lines',
+        order: 90,
+        onClick: () => togglePanel(),
+    });
 }
 
 function unload() {
@@ -623,6 +615,9 @@ if (typeof window !== 'undefined' && window.ChatAddons) {
         author: 'g4f',
         builtin: true,
         defaultEnabled: false,
+        // Force off once for users who had it enabled before it became
+        // opt-in-only; re-enabling in the Addon Manager sticks.
+        defaultOffReset: 'live-chat-default-off-2026-12-27',
         permissions: ['ui:sidebar', 'net:fetch', 'storage:local'],
         load,
         unload,
