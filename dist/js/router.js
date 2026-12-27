@@ -133,8 +133,8 @@ const MembersAuth = (() => {
         applyAuthResult(null, data.user || getUser(), data.expires);
       }
     } catch (e) {
+      // Offline or the server is down: the stored login stays as it is.
       console.error('Error refreshing session:', e);
-      updateAuthButton(getUser());
     }
   }
 
