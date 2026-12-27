@@ -25,6 +25,8 @@ on:
       - "etc/**"
       - "*.html"
       - "**/*.html"
+      - "sitemap.xml"
+      - "sitemap.py"
       - "package.json"
       - ".github/workflows/tests.yml"
   workflow_dispatch:
