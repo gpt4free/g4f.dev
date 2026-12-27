@@ -235,6 +235,9 @@ export class LiveChatRoom {
 
   dropSession(session) {
     if (!this.sessions.delete(session)) return;
+    // These count by session: a closed one would stay in memory.
+    this.connectionLimiter.hits.delete(session);
+    this.botConnectionLimiter.hits.delete(session);
     clearTimeout(session.joinTimer);
     try {
       session.socket.close(1001, "closed");
@@ -428,7 +431,9 @@ export class LiveChatRoom {
       const history = await this.loadHistory();
       history.push({ id: message.id, nick: message.nick, role, text: message.text, ts: message.ts });
       if (history.length > LIVE_CHAT_LIMITS.historySize) {
-        history.splice(0, history.length - LIVE_CHAT_LIMITS.historySize);
+        for (const { id } of history.splice(0, history.length - LIVE_CHAT_LIMITS.historySize)) {
+          this.reports.delete(id);
+        }
       }
       await this.saveHistory();
       this.broadcast(message);

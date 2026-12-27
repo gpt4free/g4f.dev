@@ -125,7 +125,7 @@ function _activitySource(entry) {
         const url = entry.titleUrl || "";
         return /udm=50|ai.?mode|ai.?overview/i.test(`${url} ${header}`) ? "google_ai" : "google_search";
     }
-    if (header.includes("ai")) return "google_ai";
+    if (/\bai\b/.test(header)) return "google_ai";
     return null;
 }
 

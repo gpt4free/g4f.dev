@@ -293,6 +293,8 @@ async function selectAutoModels(headers, body, limit = MAX_AUTO_ATTEMPTS) {
 }
 
 function isValidChatResponse(data) {
+  // An answer with tool calls has no text.
+  if (data?.choices?.[0]?.message?.tool_calls?.length) return true;
   const content = data?.choices?.[0]?.message?.content;
   if (Array.isArray(content)) {
     const text = content
@@ -321,16 +323,25 @@ async function handleAutoCompletion(body, headers) {
   }
 
   if (body.stream) {
-    const response = await fetch(`${OPENROUTER_API}/chat/completions`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ ...body, model: candidates[0] })
-    });
-    recordHealth(candidates[0], response.ok);
-    const wrapped = new Response(response.body, response);
-    wrapped.headers.set("X-G4F-Model", candidates[0]);
-    wrapped.headers.set("X-G4F-Auto-Candidates", candidates.join(","));
-    return wrapped;
+    // Free models are often busy: as without a stream, try the next one.
+    for (const [index, candidate] of candidates.entries()) {
+      const response = await fetch(`${OPENROUTER_API}/chat/completions`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ ...body, model: candidate })
+      });
+      recordHealth(candidate, response.ok);
+      const final = response.ok || [401, 402, 403].includes(response.status) ||
+        index === candidates.length - 1;
+      if (!final) {
+        await response.body?.cancel();
+        continue;
+      }
+      const wrapped = new Response(response.body, response);
+      wrapped.headers.set("X-G4F-Model", candidate);
+      wrapped.headers.set("X-G4F-Auto-Candidates", candidates.join(","));
+      return wrapped;
+    }
   }
 
   let lastResponse = null;
@@ -361,10 +372,14 @@ async function handleAutoCompletion(body, headers) {
     const success = response.ok && isValidChatResponse(lastData);
     recordHealth(candidate, success);
     if (success) {
+      // The body is written again, with another length and not compressed.
+      const selectedHeaders = new Headers(response.headers);
+      selectedHeaders.delete("Content-Length");
+      selectedHeaders.delete("Content-Encoding");
       const selected = Response.json(lastData, {
         status: response.status,
         statusText: response.statusText,
-        headers: response.headers
+        headers: selectedHeaders
       });
       selected.headers.set("X-G4F-Model", candidate);
       selected.headers.set("X-G4F-Auto-Candidates", candidates.join(","));

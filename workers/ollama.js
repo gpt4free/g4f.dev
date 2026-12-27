@@ -42,13 +42,54 @@ async function getError(response) {
  * Convert OpenAI messages format to Ollama format
  */
 function convertMessages(messages) {
-  return messages.filter(msg=>msg.content).map(msg => {
-    const converted = {...msg};
-    if (msg.role == "tool") {
-      converted.tool_name = msg.name;
+  const toolNames = {};
+  // A message with tool calls has no content. Without it the results that
+  // follow have no question.
+  return messages.filter(msg => msg.content || msg.tool_calls?.length || msg.role === "tool").map(msg => {
+    const converted = {...msg, content: msg.content ?? ""};
+    if (Array.isArray(msg.content)) {
+      converted.content = msg.content.map(part => part?.text || "").filter(Boolean).join("\n");
+      const images = msg.content.filter(part => part?.type === "image_url")
+        .map(part => String(part.image_url?.url ?? part.image_url ?? ""));
+      if (images.some(url => !/^data:[^,]*;base64,/.test(url))) {
+        throw Object.assign(new Error("Images must be sent as base64 data URLs"), { status: 400 });
+      }
+      if (images.length) converted.images = images.map(url => url.slice(url.indexOf(",") + 1));
+    }
+    if (Array.isArray(msg.tool_calls)) {
+      converted.tool_calls = msg.tool_calls.map(call => {
+        let args = call.function?.arguments;
+        if (typeof args === "string") {
+          try { args = JSON.parse(args || "{}"); } catch { args = {}; }
+        }
+        toolNames[call.id] = call.function?.name;
+        return {...call, function: {...call.function, arguments: args ?? {}}};
+      });
+    }
+    if (msg.role === "tool") {
+      converted.tool_name = msg.name || toolNames[msg.tool_call_id];
     }
     return converted;
   });
+}
+
+/**
+ * The key of the caller. "g4f_" and "gfs_" keys are for this site.
+ */
+function getProviderKey(request) {
+  const authHeader = request.headers.get("Authorization") || "";
+  if (!authHeader.startsWith("Bearer ")) return null;
+  return authHeader.substring(7).split(/\s+/)
+    .find(t => t && !t.startsWith("g4f_") && !t.startsWith("gfs_")) || null;
+}
+
+/**
+ * OpenAI parameters that have another name in Ollama
+ */
+function convertOptions({ max_tokens, max_completion_tokens, ...options }) {
+  const limit = max_completion_tokens ?? max_tokens;
+  if (limit != null) options.num_predict = limit;
+  return options;
 }
 
 /**
@@ -78,8 +119,7 @@ async function handleListModels(request, env) {
   const models = [];
 
   // Extract API key from Authorization header or env
-  const authHeader = request.headers.get("Authorization");
-  const apiKey = authHeader ? authHeader.replace("Bearer ", "").trim() : env.OLLAMA_API_KEY;
+  const apiKey = getProviderKey(request) || env.OLLAMA_API_KEY;
 
   try {
     const response = await fetch(OLLAMA_COM_TAGS, {
@@ -122,16 +162,7 @@ async function handleChatCompletion(request, env, ctx) {
   stream = stream || false;
 
   // Extract API key from Authorization header or env
-  const authHeader = request.headers.get("Authorization");
-  // Handle space-separated keys - extract non-g4f key for provider auth
-  let apiKey = env.OLLAMA_API_KEY;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const tokens = authHeader.substring(7).split(/\s+/);
-    const providerKey = tokens.find(t => t && !t.startsWith('g4f_')&& !t.startsWith('gfs_'));
-    if (providerKey) {
-      apiKey = providerKey;
-    }
-  }
+  const apiKey = getProviderKey(request) || env.OLLAMA_API_KEY;
 
   if (!apiKey) {
     return new Response(JSON.stringify({
@@ -165,16 +196,19 @@ async function handleOllamaComRequest(env, ctx, clientIP, model, messages, strea
   }
 
   if (options) {
-    requestBody.options = options;
+    requestBody.options = convertOptions(options);
   }
 
   // Convert OpenAI response_format to Ollama format
   if (body.response_format?.type === "json_object") {
     requestBody.format = "json";
+  } else if (body.response_format?.json_schema?.schema) {
+    requestBody.format = body.response_format.json_schema.schema;
   }
 
   if (body.reasoning_effort) {
-    requestBody.think = body.reasoning_effort;
+    // Ollama knows "low", "medium" and "high", or no thinking.
+    requestBody.think = { none: false, minimal: "low" }[body.reasoning_effort] ?? body.reasoning_effort;
   }
 
   // Add tools if provided
@@ -223,6 +257,7 @@ function handleOllamaComStream(env, ctx, clientIP, response, model) {
     const decoder = new TextDecoder();
     let buffer = "";
     let lastData = {};
+    let toolCallCount = 0;
 
     try {
       while (true) {
@@ -239,7 +274,8 @@ function handleOllamaComStream(env, ctx, clientIP, response, model) {
           try {
             const data = JSON.parse(line);
             lastData = data;
-            const chunk = createStreamChunk(data, model);
+            const chunk = createStreamChunk(data, model, toolCallCount);
+            toolCallCount += data.message?.tool_calls?.length || 0;
             await writer.write(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
           } catch (e) {
             await writer.write(encoder.encode(`data: ${JSON.stringify({error: {message: e.message}})}\n\n`));
@@ -287,34 +323,28 @@ function handleOllamaComStream(env, ctx, clientIP, response, model) {
  * Handle non-streaming response from ollama.com
  */
 async function handleOllamaComNonStream(env, ctx, clientIP, response, model) {
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
   let fullContent = "";
   let thinkingContent = "";
   let toolCalls = null;
   let lastData = {};
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-
-    const lines = decoder.decode(value).split("\n");
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      try {
-        const data = JSON.parse(line);
-        lastData = data;
-        if (data.message?.thinking) {
-          thinkingContent += data.message.thinking;
-        }
-        if (data.message?.content) {
-          fullContent += data.message.content;
-        }
-        if (data.message?.tool_calls) {
-          toolCalls = data.message.tool_calls;
-        }
-      } catch (e) {}
-    }
+  // Read all of it first: a long answer comes in several pieces, and none of
+  // them is JSON on its own.
+  for (const line of (await response.text()).split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      const data = JSON.parse(line);
+      lastData = data;
+      if (data.message?.thinking) {
+        thinkingContent += data.message.thinking;
+      }
+      if (data.message?.content) {
+        fullContent += data.message.content;
+      }
+      if (data.message?.tool_calls) {
+        toolCalls = [...(toolCalls || []), ...data.message.tool_calls];
+      }
+    } catch (e) {}
   }
 
   return new Response(JSON.stringify(createCompletionResponse(
@@ -327,7 +357,7 @@ async function handleOllamaComNonStream(env, ctx, clientIP, response, model) {
 /**
  * Create a streaming chunk in OpenAI format
  */
-function createStreamChunk(data, model) {
+function createStreamChunk(data, model, toolCallCount = 0) {
   const delta = {};
   
   if (data.message?.thinking) {
@@ -342,7 +372,8 @@ function createStreamChunk(data, model) {
   }
   if (data.message?.tool_calls) {
     delta.tool_calls = data.message.tool_calls.map((tc, index) => ({
-      index: tc.function?.index || index,
+      // Counted over all chunks: calls with the same index are one call.
+      index: toolCallCount + index,
       id: tc.id || `call_${Date.now()}_${Math.random().toString(36).substr(2, 9)}_${index}`,
       type: "function",
       function: {
@@ -357,7 +388,9 @@ function createStreamChunk(data, model) {
   // Determine finish_reason
   let finishReason = null;
   if (data.done) {
-    finishReason = data.message?.tool_calls ? "tool_calls" : "stop";
+    // The calls come before the last chunk.
+    finishReason = data.message?.tool_calls || toolCallCount ? "tool_calls"
+      : data.done_reason === "length" ? "length" : "stop";
   }
 
   return {
@@ -403,7 +436,8 @@ function createCompletionResponse(env, ctx, clientIP, model, content, thinkingCo
   }
 
   // Determine finish_reason
-  const finishReason = (toolCalls && toolCalls.length > 0) ? "tool_calls" : "stop";
+  const finishReason = (toolCalls && toolCalls.length > 0) ? "tool_calls"
+    : lastData.done_reason === "length" ? "length" : "stop";
 
   return {
     id: `chatcmpl-${Date.now()}`,
@@ -519,11 +553,11 @@ export default {
       response = new Response(JSON.stringify({
         error: {
           message: error.message,
-          type: "internal_error",
-          code: 500
+          type: error.status ? "invalid_request_error" : "internal_error",
+          code: error.status || 500
         }
       }), {
-        status: 500,
+        status: error.status || 500,
         headers: { "Content-Type": "application/json" }
       });
     }

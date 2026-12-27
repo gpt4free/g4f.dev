@@ -72,6 +72,19 @@ export function clampBots(bots) {
     }));
 }
 
+// The parts of a speech event that are new. `results` has everything since
+// the start, so reading all of it would send every sentence again and again.
+export function newSpeech(event) {
+    const final = [];
+    let interim = '';
+    for (let i = event.resultIndex || 0; i < event.results.length; i++) {
+        const text = event.results[i][0].transcript;
+        if (event.results[i].isFinal) final.push(text.trim());
+        else interim += text;
+    }
+    return { final: final.filter(Boolean), interim };
+}
+
 // ------------------------------------------------------------------
 // State
 // ------------------------------------------------------------------
@@ -87,6 +100,7 @@ const state = {
     autoSend: true,
     speakReplies: true,
     abort: null,
+    pending: [],          // what the user said while a bot was answering
     recognition: null,
     recorder: null,
     whisper: null,        // lazy transformers pipeline
@@ -150,10 +164,10 @@ async function botReply(bot, onToken) {
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = '';
     let text = '';
-    for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += value;
+    for (let done = false; !done;) {
+        const part = await reader.read();
+        done = part.done;
+        buffer += done ? '\n' : part.value; // The last line can have no end.
         const lines = buffer.split('\n');
         buffer = lines.pop();
         for (const line of lines) {
@@ -193,6 +207,7 @@ async function runTurns(rounds) {
         for (let round = 0; round < rounds && state.running; round++) {
             for (const bot of bots) {
                 if (!state.running) break;
+                addPendingSpeech();
                 setStatus(`${bot.name} is thinking…`);
                 const bubble = addBubble(bot.name, '…');
                 try {
@@ -211,14 +226,18 @@ async function runTurns(rounds) {
             }
         }
     } finally {
+        // Not running any more: stopped by the user.
+        const again = addPendingSpeech() && state.running && state.autoSend;
         state.running = false;
         setStatus(state.listening ? 'Listening…' : 'Ready.');
         renderControls();
+        if (again) runTurns(1);
     }
 }
 
 function stopAll() {
     state.running = false;
+    if (state.recorder) state.recorder.discard = true;
     state.abort?.abort();
     window.speechSynthesis?.cancel();
     stopListening();
@@ -269,6 +288,7 @@ async function startWhisperRecording() {
         stream.getTracks().forEach((t) => t.stop());
         state.listening = false;
         renderControls();
+        if (recorder.discard) return; // Stopped or closed, not finished.
         try {
             setStatus('Transcribing locally with Whisper…');
             const text = await transcribeBlob(new Blob(chunks, { type: recorder.mimeType }));
@@ -297,11 +317,8 @@ function startBrowserRecognition() {
     recognition.interimResults = true;
     recognition.lang = document.getElementById('recognition-language')?.value || navigator.language || '';
     recognition.onresult = (event) => {
-        let interim = '';
-        for (const result of event.results) {
-            if (result.isFinal) handleSpeechText(result[0].transcript.trim());
-            else interim += result[0].transcript;
-        }
+        const { final, interim } = newSpeech(event);
+        final.forEach(handleSpeechText);
         if (interim) setStatus(`Listening: ${interim}`);
     };
     recognition.onerror = (e) => {
@@ -346,10 +363,19 @@ function stopListening() {
     renderControls();
 }
 
+// After the current reply: the last message is the one to answer.
+function addPendingSpeech() {
+    const texts = state.pending.splice(0);
+    for (const content of texts) state.transcript.push({ speaker: 'You', content });
+    return texts.length > 0;
+}
+
 function handleSpeechText(text) {
     if (!text) return;
-    state.transcript.push({ speaker: 'You', content: text });
     addBubble('You', text);
+    state.pending.push(text);
+    if (state.running) return; // For the next bot, or one more round.
+    addPendingSpeech();
     if (state.autoSend) runTurns(1);
 }
 
@@ -483,7 +509,10 @@ function buildPanel() {
         if (state.bots.length >= MAX_BOTS) { setStatus(`Max ${MAX_BOTS} bots.`); return; }
         const names = ['Cleo', 'Dario', 'Mina', 'Otto'];
         state.bots.push({
-            name: names[state.bots.length % names.length], provider: '', model: 'auto',
+            // Bots are told apart by their names.
+            name: names.find((name) => !state.bots.some((bot) => bot.name === name))
+                || `Bot ${state.bots.length + 1}`,
+            provider: '', model: 'auto',
             persona: '', pitch: 0.9 + state.bots.length * 0.15, rate: 1, enabled: true,
         });
         saveSettings();
@@ -624,4 +653,4 @@ if (typeof window !== 'undefined' && window.ChatAddons) {
     });
 }
 
-export default { buildBotMessages, sseContent, clampBots, toggleLiveChat: togglePanel };
+export default { buildBotMessages, sseContent, clampBots, newSpeech, toggleLiveChat: togglePanel };

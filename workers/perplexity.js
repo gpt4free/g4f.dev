@@ -94,6 +94,9 @@ class PerplexityWorker {
     for (let i = messages.length - 1; i >= 0; i--) {
       if (messages[i].role === "user") {
         query = messages[i].content;
+        if (Array.isArray(query)) {
+          query = query.map((part) => part?.text || "").filter(Boolean).join("\n");
+        }
         break;
       }
     }
@@ -199,7 +202,17 @@ class PerplexityWorker {
 
             // Detect auth wall / upsell
             if (jsonData.upsell_information?.upsell_type === "LOGIN") {
-              throw new Error(`Authentication required: ${jsonData.upsell_information.title || "Sign in to continue using Perplexity"}`);
+              const error = new Error(`Authentication required: ${jsonData.upsell_information.title || "Sign in to continue using Perplexity"}`);
+              error.fatal = true;
+              throw error;
+            }
+
+            // Needed for the next message of this conversation
+            if (jsonData.backend_uuid) {
+              conversation.last_backend_uuid = jsonData.backend_uuid;
+            }
+            if (jsonData.read_write_token) {
+              conversation.read_write_token ??= jsonData.read_write_token;
             }
 
             // Process blocks
@@ -341,10 +354,15 @@ class PerplexityWorker {
               yield { type: "followups", data: followups };
             }
           } catch (e) {
+            if (e.fatal) throw e; // It was an empty answer.
             console.error("Error parsing JSON:", e);
           }
         }
       }
+    }
+
+    if (conversation.last_backend_uuid) {
+      yield { type: "conversation", data: conversation };
     }
 
     // Calculate completion tokens and yield usage
@@ -562,12 +580,12 @@ export default {
             await writer.write(encoder.encode("data: " + JSON.stringify(chunk) + "\n\n"));
           }
         } catch (error) {
-          await writer.write(encoder.encode("data: " + JSON.stringify({ error: error }) + "\n\n"));
+          await writer.write(encoder.encode("data: " + JSON.stringify({ error: { message: error.message || String(error) } }) + "\n\n"));
         } finally {
           await writer.write(encoder.encode("data: [DONE]\n\n"));
           await writer.close();
         }
-      })();
+      })().catch(() => {}); // The client has left.
 
       return new Response(readable, {
         headers: {

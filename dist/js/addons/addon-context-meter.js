@@ -198,9 +198,19 @@ function refresh() {
     els.summary = summaryText(stats, usage);
 }
 
+// At most every 400 ms, also while an answer keeps streaming in.
 function scheduleRefresh() {
-    clearTimeout(refreshTimer);
-    refreshTimer = setTimeout(() => { if (open) refresh(); }, 400);
+    if (!open || refreshTimer) return;
+    refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        if (open) refresh();
+    }, 400);
+}
+
+// The panel is a part of the page too: its own updates must not start the
+// next one, or it would never stop.
+function onMutations(records) {
+    if (records.some((record) => !els.panel?.contains(record.target))) scheduleRefresh();
 }
 
 function buildPanel() {
@@ -303,7 +313,7 @@ function load() {
         document.body.append(btn);
     }
     // Keep an open panel current while messages stream in.
-    observer = new MutationObserver(scheduleRefresh);
+    observer = new MutationObserver(onMutations);
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     document.getElementById('userInput')?.addEventListener('input', scheduleRefresh);
 }
@@ -312,6 +322,7 @@ function unload() {
     observer?.disconnect();
     observer = null;
     clearTimeout(refreshTimer);
+    refreshTimer = null;
     document.getElementById('userInput')?.removeEventListener('input', scheduleRefresh);
     window.ChatAddonHost?.sidebar?.unregister?.('context-meter-btn');
     document.getElementById('context-meter-panel')?.remove();
