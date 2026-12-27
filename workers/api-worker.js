@@ -3212,7 +3212,7 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
     if (totalTokens > 0 || (response.ok && requestModel)) {
       const geoLocation = request.cf?.asOrganization || request.cf?.country || null;
       const userAgent = request.headers.get("user-agent") || null;
-      ctx.waitUntil(persistUsageToDb(env, clientIP, `custom:${server.id}`, requestModel, totalTokens, usage.prompt_tokens, usage.completion_tokens, pathname, firstMessage, user, geoLocation, userAgent, userProvidedKey));
+      ctx.waitUntil(persistUsageToDb(env, clientIP, `custom:${server.id}`, requestModel, totalTokens, usage.prompt_tokens, usage.completion_tokens, pathname, firstMessage, user, geoLocation, userAgent, userProvidedKey, rateCheck));
       if (totalTokens > 0) {
         ctx.waitUntil(updateServerUsage(env, server, totalTokens, requestModel));
       }
@@ -3386,7 +3386,7 @@ async function createUsageTrackingStream(response, usagePromise, env, ctx, serve
   }
   parseInt(response.headers.get("x-pollen-cost") || "0") * 5e7;
   const totalUsage = pollenCost > 0 ? (pollenCost * 1e7) : (usage.total_tokens || (usage.prompt_tokens + usage.completion_tokens) || 0);
-  ctx.waitUntil(persistUsageToDb(env, clientIP, `custom:${serverId}`, requestModel, totalUsage, usage.prompt_tokens, usage.completion_tokens, pathname, firstMessage, user, geoLocation, userAgent, userProvidedKey));
+  ctx.waitUntil(persistUsageToDb(env, clientIP, `custom:${serverId}`, requestModel, totalUsage, usage.prompt_tokens, usage.completion_tokens, pathname, firstMessage, user, geoLocation, userAgent, userProvidedKey, rateCheck=null));
   ctx.waitUntil(updateServerUsage(env, server, totalUsage, requestModel));
   if (user) {
     ctx.waitUntil(updateUserDailyUsage(env, user.id, totalUsage, `custom:${serverId}`, requestModel));
@@ -3415,7 +3415,7 @@ function getFirstMessage(messages, fallback = "") {
 function getClientIP(request) {
   return request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
 }
-async function persistUsageToDb(env, clientIP, provider, model, tokensUsed, promptTokens, completionTokens, pathname = null, firstMessage = null, userInfo = null, geoLocation = null, userAgent = null, userProvidedKey = null) {
+async function persistUsageToDb(env, clientIP, provider, model, tokensUsed, promptTokens, completionTokens, pathname = null, firstMessage = null, userInfo = null, geoLocation = null, userAgent = null, userProvidedKey = null, rateCheck = null) {
   if (!env.USAGE_DB) return;
   try {
     await env.USAGE_DB.prepare(
@@ -3431,7 +3431,7 @@ async function persistUsageToDb(env, clientIP, provider, model, tokensUsed, prom
       pathname || "unknown",
       firstMessage ? firstMessage.substring(0, 1000) : null,
       userInfo?.user_id || userInfo?.id || null,
-      userInfo?.tier || null,
+      userInfo ? userInfo.tier : (rateCheck ? `${rateCheck.centsToCharge}/${rateCheck.cakeCreditCents}` : userProvidedKey ? userProvidedKey.substring(0, 8) : null),
       userInfo?.provider || null,
       userInfo?.username || String(userProvidedKey).substring(0, 16),
       geoLocation || null,
