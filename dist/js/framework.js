@@ -399,10 +399,68 @@ framework.clearTranslations = (language = null, clearLocal = false) => {
     return cleared;
 };
 
+// Head metadata (title, description, Open Graph/Twitter) sits outside the
+// body text nodes translateElements() walks, so it used to stay English
+// while the page body translated, and <html lang> stayed "en" — assistive
+// tech then read e.g. German text with English pronunciation. Originals
+// are remembered so a language switch re-translates from the English
+// source, not from the previously applied language.
+const headOriginals = new WeakMap();
+framework.translateHead = function (language = null) {
+    if (!framework.translations ||
+            Object.keys(framework.translations).length === 0) {
+        return;
+    }
+    const base = String(language ||
+        (framework.getSelectedLanguage && framework.getSelectedLanguage()) ||
+        "").split(/[-_]/)[0].toLowerCase();
+    if (base && base !== "en" && document.documentElement) {
+        document.documentElement.lang = base;
+        // og:locale follows the applied language ("de" → "de_DE"); locales
+        // without a territory are left alone rather than guessed.
+        const locale = framework.language;
+        const ogLocale = document.querySelector &&
+            document.querySelector('meta[property="og:locale"]');
+        if (ogLocale && locale && locale.includes("-") &&
+                !locale.startsWith("en")) {
+            ogLocale.content = locale.replace("-", "_");
+        }
+    }
+    const translateValue = (element, get, set) => {
+        if (!element) {
+            return;
+        }
+        if (!headOriginals.has(element)) {
+            headOriginals.set(element, get());
+        }
+        const original = headOriginals.get(element);
+        if (original && hasWords(original)) {
+            set(framework.translate(original, false));
+        }
+    };
+    if (document.querySelector) {
+        translateValue(document.querySelector("title"),
+            () => document.title, (value) => { document.title = value; });
+    }
+    if (document.querySelectorAll) {
+        document.querySelectorAll(
+            'meta[name="description"], meta[property="og:title"], ' +
+            'meta[property="og:description"], ' +
+            'meta[property="og:image:alt"], meta[name="twitter:title"], ' +
+            'meta[name="twitter:description"], ' +
+            'meta[name="twitter:image:alt"]'
+        ).forEach((meta) => translateValue(meta,
+            () => meta.content, (value) => { meta.content = value; }));
+    }
+};
+
 framework.translateElements = function (elements = null) {
     if (!framework.translations) {
         return;
     }
+    // Before the element walk, which also reaches the <title> text node:
+    // translateHead must capture the English original first.
+    framework.translateHead();
     elements = elements || document.querySelectorAll("*");
     elements.forEach(function (element) {
         let parent = element.parentElement;
@@ -820,6 +878,10 @@ framework.translateAll = async () => {
     // dashboard, activity lists or Discord status text) calls
     // framework.translate() later and would otherwise fall back to English.
     framework.translations = {...community, ...translations};
+    // Explicit target: the chat translate button reaches translateAll()
+    // via navigator.language without a stored selection, and <html lang>
+    // must still follow the language actually applied.
+    framework.translateHead(targetLanguage);
     framework.translateElements();
     return translations;
 }
