@@ -201,7 +201,7 @@ body:not(.white) a:link, body:not(.white) a:visited { color: inherit; }
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
 }
-.sidebar-container { padding: 12px 10px 10px; gap: 2px; }
+.sidebar-container { padding: 12px 4px 10px; gap: 2px; }
 .sidebar-header { padding: 4px 6px 12px; margin-bottom: 6px; border-bottom: 0; }
 .sidebar-logo, .sidebar-header .sidebar-logo {
     display: inline-flex; align-items: center; gap: 10px;
