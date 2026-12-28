@@ -688,6 +688,47 @@ async function loadCustomProvidersFromAPI(customOptgroup, providersContainer = n
         // Store servers globally for client creation
         window.customServers = data;
 
+        // Disabled custom providers stay out of the provider selection
+        // menu (they keep their settings toggle below so they can be
+        // re-enabled, which adds the option back).
+        const createCustomOption = (server) => {
+            const option = document.createElement("option");
+            option.value = `custom:${server.id}`;
+            option.dataset.live = "true";
+            option.dataset.custom = "true";
+            option.dataset.serverId = server.id;
+            option.dataset.baseUrl = server.base_url;
+            if (server.default_model) {
+                option.dataset.defaultModel = server.default_model;
+            }
+            option.dataset.label = server.label;
+
+            // Build label with model count if available
+            let label = server.label || server.id;
+            if (server.allowed_models && server.allowed_models.length > 0) {
+                label += ` (${server.allowed_models.length} models)`;
+            }
+            option.text = `${label} 🌐`;
+            option.dataset.providerDisabled = "false";
+            return option;
+        };
+        const syncCustomOption = (server, isEnabled) => {
+            const existingOption = providerSelect.querySelector(`option[data-server-id="${server.id}"]`);
+            if (!isEnabled) {
+                if (existingOption) {
+                    const wasSelected = providerSelect.value === existingOption.value;
+                    existingOption.remove();
+                    if (wasSelected) {
+                        providerSelect.dispatchEvent(new Event("change", { bubbles: true }));
+                    }
+                }
+                return;
+            }
+            if (!existingOption) {
+                customOptgroup.appendChild(createCustomOption(server));
+            }
+        };
+
         data.forEach(server => {
             let isEnabled = appStorage.getItem(`enableCustomServer_${server.id}`);
             if (isEnabled === null) {
@@ -695,30 +736,7 @@ async function loadCustomProvidersFromAPI(customOptgroup, providersContainer = n
             } else {
                 isEnabled = isEnabled === "true";
             }
-            // Check if this server already exists in dropdown
-            const existingOption = providerSelect.querySelector(`option[data-server-id="${server.id}"]`);
-            if (!existingOption) {
-                const option = document.createElement("option");
-                option.value = `custom:${server.id}`;
-                option.dataset.live = "true";
-                option.dataset.custom = "true";
-                option.dataset.serverId = server.id;
-                option.dataset.baseUrl = server.base_url;
-                if (server.default_model) {
-                    option.dataset.defaultModel = server.default_model;
-                }
-                option.dataset.label = server.label;
-
-                // Build label with model count if available
-                let label = server.label || server.id;
-                if (server.allowed_models && server.allowed_models.length > 0) {
-                    label += ` (${server.allowed_models.length} models)`;
-                }
-                option.text = `${label} 🌐`;
-                option.dataset.providerDisabled = String(!isEnabled);
-
-                customOptgroup.appendChild(option);
-            }
+            syncCustomOption(server, isEnabled);
             // Add to providers toggle list if container provided
             if (providersContainer) {
                 const toggleContent = providersContainer.querySelector(".collapsible-content");
@@ -739,8 +757,7 @@ async function loadCustomProvidersFromAPI(customOptgroup, providersContainer = n
                     `;
                     providerItem.querySelector("input").addEventListener("change", (event) => {
                         appStorage.setItem(`enableCustomServer_${server.id}`, event.target.checked ? "true" : "false");
-                        const option = customOptgroup.querySelector(`option[data-server-id="${server.id}"]`);
-                        if (option) option.dataset.providerDisabled = String(!event.target.checked);
+                        syncCustomOption(server, event.target.checked);
                     });
                     toggleContent.appendChild(providerItem);
                 }

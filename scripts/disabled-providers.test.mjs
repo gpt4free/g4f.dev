@@ -10,6 +10,7 @@ const read = (path) => readFileSync(join(ROOT, path), "utf8");
 const selectMenu = read("dist/js/addons/addon-select-menu.js");
 const picker = read("dist/js/addons/addon-picker.js");
 const providersModels = read("dist/js/addons/addon-providers-models.js");
+const init = read("dist/js/addons/addon-init.js");
 
 test("provider dropdown shows disabled providers greyed with a badge", () => {
     assert.match(selectMenu, /row\.classList\.add\('disabled'\)/);
@@ -39,6 +40,18 @@ test("a saved disabled provider is restored, not replaced by auto", () => {
     // WebSocket backend integration must stay.
     assert.match(providersModels, /framework\.backendSocket/);
     assert.match(providersModels, /framework\.backendFetch/);
+});
+
+test("disabled custom providers are hidden from the provider selection menu", () => {
+    // Enabled state defaults to hidden/offline/Ollama servers being disabled.
+    assert.match(init, /isEnabled = !server\.is_hidden && !server\.is_ollama && !server\.is_offline/);
+    // The option is only added while enabled, and removed when disabled.
+    assert.match(init, /const syncCustomOption = \(server, isEnabled\) => \{[\s\S]*?if \(!isEnabled\) \{[\s\S]*?existingOption\.remove\(\)/);
+    assert.match(init, /if \(!existingOption\) \{\s+customOptgroup\.appendChild\(createCustomOption\(server\)\)/);
+    // The settings toggle keeps working: enabling re-adds the option.
+    assert.match(init, /syncCustomOption\(server, event\.target\.checked\)/);
+    // Models are not filtered here.
+    assert.doesNotMatch(init, /models\.filter/);
 });
 
 test("custom select menu runs on touch (tap toggles, hover handlers gated)", () => {

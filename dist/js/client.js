@@ -98,6 +98,25 @@ async function getErrorMessage(response) {
     return text;
 }
 
+/**
+ * g4f's own session keys (g4f_/gfs_) authenticate against g4f, not against
+ * an upstream provider: mirrors is_provider_api_key in g4f/tools/auth.py.
+ * They must not be sent along when fetching a provider's model list.
+ */
+function isG4fApiKey(key) {
+    return typeof key === 'string' && (key.startsWith('g4f_') || key.startsWith('gfs_'));
+}
+
+function bearerToken(headers) {
+    if (!headers) return null;
+    for (const [name, value] of Object.entries(headers)) {
+        if (name.toLowerCase() === 'authorization' && typeof value === 'string') {
+            return value.replace(/^Bearer\s+/i, '');
+        }
+    }
+    return null;
+}
+
 function applyCakeCostHeaders(headers, usage) {
     if (!headers) return usage || {};
     const cents = parseFloat(headers.get('x-cake-cost-cents') || '0');
@@ -337,6 +356,13 @@ class Client {
           const listHeaders = { ...this.extraHeaders };
           for (const key of Object.keys(listHeaders)) {
             if (key.toLowerCase() === 'content-type') delete listHeaders[key];
+          }
+          // Never send g4f's own session keys (g4f_/gfs_) to a provider's
+          // model list: they are not provider credentials.
+          if (isG4fApiKey(this.apiKey) || isG4fApiKey(bearerToken(listHeaders))) {
+            for (const key of Object.keys(listHeaders)) {
+              if (key.toLowerCase() === 'authorization') delete listHeaders[key];
+            }
           }
           const response = await this._fetchWithFallback(this._route(this.modelsEndpoint.replace('{model}', 'auto')), {
             method: 'GET',

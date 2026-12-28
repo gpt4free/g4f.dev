@@ -152,6 +152,31 @@ test("image requests: one retry, and only when it can help", async () => {
     assert.ok(Date.now() - start < 1500);
 });
 
+test("model lists: no g4f_/gfs_ keys, models are not filtered", async () => {
+    const payload = JSON.stringify({ data: [
+        { id: "kept" },
+        { id: "off", disabled: true },
+        { id: "ollama-custom", is_ollama: true },
+    ] });
+    for (const key of ["g4f_secret", "gfs_secret"]) {
+        send("application/json", payload);
+        const models = await client({ apiKey: key }).models.list();
+        assert.deepEqual(models.map((m) => m.id), ["kept", "off", "ollama-custom"], key);
+        assert.equal(requests[0].headers.authorization, undefined, key);
+    }
+    // A real provider key is still sent, and a key passed only via headers too.
+    send("application/json", payload);
+    await client({ apiKey: "sk-provider" }).models.list();
+    assert.equal(requests[0].headers.authorization, "Bearer sk-provider");
+    send("application/json", payload);
+    await client({ extraHeaders: { Authorization: "Bearer g4f_secret" } }).models.list();
+    assert.equal(requests[0].headers.authorization, undefined);
+    // Chat requests keep the key: only model lists drop g4f_/gfs_ keys.
+    send("application/json", JSON.stringify({ choices: [{ message: { content: "Hello" } }] }));
+    await client({ apiKey: "g4f_secret" }).chat.completions.create({ model: "m", messages: [] });
+    assert.equal(requests[0].headers.authorization, "Bearer g4f_secret");
+});
+
 test("edited images can arrive as JSON", async () => {
     send("application/json", JSON.stringify({ data: [{ b64_json: "AAAA" }] }));
     const result = await client().images.edit({ prompt: "cat" });
