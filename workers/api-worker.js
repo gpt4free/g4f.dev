@@ -4797,7 +4797,7 @@ async function applyAnonymousCreditGate(env, ctx, request, user, requestBody, ra
   // Charge the estimated prompt tokens against the IP's credit (1 token =
   // 1/CAKE_CREDIT_TOKENS_PER_CENT cent). Done in the background so the
   // response isn't delayed; non-fatal if it fails.
-  const centsToCharge = promptTokens / CAKE_CREDIT_TOKENS_PER_CENT;
+  const centsToCharge = Math.max(promptTokens / CAKE_CREDIT_TOKENS_PER_CENT, 5);
   ctx.waitUntil(chargeCakeCreditCents(env, clientIP, centsToCharge));
   // Derive the OpenAI-style ratelimit headers from the credit budget so
   // clients can display remaining quota. The token limit is the full
@@ -5354,7 +5354,7 @@ async function generatePostBodyHash(body) {
       : '';
     if ([
       "hi", "test", "ping", "hello",
-      "hola", "gola", "Чао",
+      "hola", "gola", "Чао", "holaa",
       "say only okay",
       'say "ok" exactly. no other text.',
       "1+1=? one word",
@@ -5366,7 +5366,7 @@ async function generatePostBodyHash(body) {
       "respond with exactly the single word: ready",
       "hello, are you gpt 3.5?",
       "what is 1 + 1? reply with only the number",
-      "reply with exactly: pong"
+      "responde solo: ok"
     ].includes(lastContent)
     || lastContent.endsWith("reply with the result only")
     || lastContent.startsWith("reply with just:")
