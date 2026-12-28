@@ -1279,6 +1279,7 @@ async function safe(request, env, ctx) {
     let userProvidedKey = null;
     try {
       user = await authenticateRequest(request, env);
+      countUserUrl(user, pathname);
       if (user && BLOCKED_USERS.includes(user.username)) {
         return jsonResponse({
           error: {
@@ -1832,6 +1833,29 @@ var KV_CACHE_TTL = 6e5; // 10min
 var KV_CACHE_MAX = 500;
 var kvMemoryCache = new Map();
 var membersKvUsageStats = new Map();
+
+// Requests per user and URL since this isolate started, like the KV counters
+// above: user name -> path -> count. Shown to admins in /api/stats.
+var userUrlStats = new Map();
+var USER_URL_STATS_MAX_USERS = 500;
+var USER_URL_STATS_MAX_URLS = 100;
+
+function countUserUrl(user, pathname) {
+  let name = user ? user.username || user.id : "anonymous";
+  if (!userUrlStats.has(name) && userUrlStats.size >= USER_URL_STATS_MAX_USERS) name = "(other)";
+  let urls = userUrlStats.get(name);
+  if (!urls) userUrlStats.set(name, urls = new Map());
+  // Prompts and proxied URLs are part of these paths: keep only the route.
+  let path = pathname.replace(/\/(audio|image|prompt|proxy|text|video)\/(?!(?:models|speech|transcriptions)(?:\/|$)).*/, "/$1/*");
+  if (path.length > 100 || (!urls.has(path) && urls.size >= USER_URL_STATS_MAX_URLS)) path = "(other)";
+  urls.set(path, (urls.get(path) || 0) + 1);
+}
+
+function userUrlMetrics() {
+  return Object.fromEntries(Array.from(userUrlStats, ([name, urls]) => [
+    name, Object.fromEntries(Array.from(urls).sort((a, b) => b[1] - a[1]))
+  ]));
+}
 
 function getMembersKvStats(key) {
   const keyType = key.split(":")[0] || "unknown";
@@ -3670,12 +3694,17 @@ async function handleApiStats(request, env, user, ctx) {
   // Aggregated usage/error statistics are public and edge-cached. The
   // per-isolate MEMBERS_KV operation counters are operational detail: they
   // are only attached for signed-in callers and are never cached.
-  const withKvMetrics = (data) => jsonResponse({ ...data, kv: membersKvMetrics() }, 200, {
+  const isAdmin = user?.tier == "admin" || isAdminApiKeyRequest(request, env);
+  const withKvMetrics = (data) => jsonResponse({
+    ...data,
+    kv: membersKvMetrics(),
+    ...(isAdmin ? { users: userUrlMetrics() } : {})
+  }, 200, {
     "Cache-Control": "private, no-store"
   });
   const cachedResponse = await getCachedResponse(request, cacheKey);
   if (cachedResponse) {
-    if (!user) return cachedResponse;
+    if (!user && !isAdmin) return cachedResponse;
     return withKvMetrics(await cachedResponse.json());
   }
 
@@ -3748,7 +3777,7 @@ async function handleApiStats(request, env, user, ctx) {
   if (ctx) {
     ctx.waitUntil(setCachedResponse(request, response.clone(), `public, max-age=${API_STATS_CACHE_TTL}`, cacheKey, ctx));
   }
-  return user ? withKvMetrics(payload) : response;
+  return user || isAdmin ? withKvMetrics(payload) : response;
 }
 function membersKvMetrics() {
   return Array.from(membersKvUsageStats, ([key_type, stats]) => ({

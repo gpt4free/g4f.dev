@@ -371,6 +371,11 @@ from whichever Worker currently owns them before switching modes.
 
 ## Configuration reference
 
+Signed-in callers also get `kv`: KV gets (`kv_reads`), puts (`kv_writes`) and
+deletes per key type. Admins also get `users`: user -> path -> request count.
+Both cover the API worker only, are kept in memory and count since the
+answering isolate started.
+
 ### API worker — `wrangler-custom.toml`
 
 | Binding | Type | Purpose |
@@ -422,7 +427,7 @@ The dedicated hosts accept bare paths (`https://cake.g4f.space/status`,
 `/cake/*` and `/challenge/*` paths on `g4f.space` for compatibility.
 
 Admin endpoints (`GET /cake/credit/:ip`, `DELETE /challenge/translations`,
-`GET /challenge/translations/check`, `GET /api/errors`) accept
+`GET /challenge/translations/check`, `GET /api/errors`, `GET /api/stats`) accept
 `ADMIN_API_KEY` as `Authorization: Bearer <key>` — preferred — or as
 `?admin_api_key=<key>` for tools that cannot set headers. URL parameters
 land in logs and browser history, so prefer the header; the parameter is

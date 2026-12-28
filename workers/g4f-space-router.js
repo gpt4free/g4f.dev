@@ -278,6 +278,7 @@ async function verifiedWorkerHop(request, env) {
 // becomes a bypass of the API auth/credit gate (the signed hop is unchanged).
 function isAdminParamPath(pathname) {
   return pathname === "/api/errors" ||
+    pathname === "/api/stats" ||
     /^\/(cake\/)?credit\//.test(pathname) ||
     pathname === "/challenge/translations" ||
     pathname === "/translations" ||

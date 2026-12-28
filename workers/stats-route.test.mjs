@@ -254,3 +254,46 @@ assert.equal(kvRows.server.kv_deletes, 1);
 assert.equal(calls.find(([operation, key]) => operation === "put" && key.startsWith("user:"))[3].expirationTtl, 3600);
 assert.doesNotMatch(JSON.stringify(body.kv), /gfs_|user_kv_metrics_secret|server_kv_secret/);
 console.log("PASS: /api/stats reports MEMBERS_KV operations by key prefix");
+
+// 6. Admins see the requests per user and URL; other callers do not.
+const { default: urlWorker } = await import("./api-worker.js?user-url-test");
+const urlEnv = makeEnv([], []);
+const url = (path) => getStats(path, urlEnv, undefined, urlWorker);
+await url("/api/stats?hours=3");
+await url("/api/stats?hours=3&secret=1");
+await getStats("/api/stats?hours=3", urlEnv, {}, urlWorker);
+await getStats("/audio/my%20private%20text", urlEnv, {}, urlWorker);
+body = await (await url("/api/stats?hours=3")).json();
+assert.equal(body.users, undefined, "only admins may see what users requested");
+USER.tier = "admin";
+const { default: adminWorker } = await import("./api-worker.js?user-url-admin-test");
+await getStats("/api/stats?hours=3", urlEnv, {}, adminWorker);
+await getStats("/audio/my%20private%20text", urlEnv, {}, adminWorker);
+await getStats("/api/stats?hours=3&secret=1", urlEnv, undefined, adminWorker);
+body = await (await getStats("/api/stats?hours=3", urlEnv, undefined, adminWorker)).json();
+assert.deepEqual(body.users.tester, { "/api/stats": 2 });
+assert.equal(body.users.anonymous["/api/stats"], 1);
+assert.equal(body.users.anonymous["/audio/*"], 1);
+assert.doesNotMatch(JSON.stringify(body.users), /private|secret/);
+console.log("PASS: /api/stats reports requests per user and URL to admins only");
+
+// 7. ADMIN_API_KEY counts as admin, as a parameter too, also through the router
+// and also when the aggregation is already cached for the public.
+urlEnv.ADMIN_API_KEY = "admin-secret-key";
+const { default: router } = await import("./g4f-space-router.js");
+for (const [path, headers, admin] of [
+  ["/api/stats?hours=4", {}, false],
+  ["/api/stats?hours=4&admin_api_key=admin-secret-key", {}, true],
+  ["/api/stats?hours=4&admin_api_key=wrong", {}, false],
+  ["/api/stats?hours=4", { Authorization: "Bearer admin-secret-key" }, true],
+  ["/api/stats?hours=4", {}, false]
+]) {
+  response = await getStats(path, urlEnv, headers, router);
+  assert.equal(response.status, 200);
+  body = await response.json();
+  assert.equal(body.users !== undefined, admin, path);
+  assert.equal(body.kv !== undefined, admin, path);
+  if (admin) assert.match(response.headers.get("Cache-Control"), /no-store|no-cache/);
+}
+assert.ok(![...cacheStore.keys()].some((key) => key.includes("admin")), "the key must not become a cache key");
+console.log("PASS: /api/stats accepts ADMIN_API_KEY as header and parameter");
