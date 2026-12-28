@@ -5678,6 +5678,9 @@ function isWebSocketUpgrade(request) {
 // and resends those (they never ran).
 var BACKEND_WS_MAX_REQUESTS = 25;
 var BACKEND_WS_MAX_PARALLEL = 8;
+// An idle socket keeps its invocation open until Cloudflare kills it with an
+// "internal error". Close it first; the client reconnects on its next request.
+var BACKEND_WS_IDLE_MS = 5 * 60 * 1000;
 var BACKEND_WS_TEXT_TYPES = ["text/", "application/json", "application/javascript", "application/xml", "application/x-ndjson", "+json", "+xml"];
 // Headers taken from the WebSocket handshake for every request on it (the
 // caller's IP and country, and what the browser sent with the upgrade).
@@ -5733,8 +5736,19 @@ function handleBackendWebSocket(request, env, ctx, dispatch = (req) => custom_wo
   const close = (code, reason) => {
     if (state.closed) return;
     state.closed = true;
+    clearTimeout(idleTimer);
     try { server.close(code, reason); } catch (e) { /* already closed */ }
   };
+  let idleTimer;
+  const restartIdleTimer = () => {
+    clearTimeout(idleTimer);
+    if (state.closed) return;
+    idleTimer = setTimeout(() => {
+      // A running request restarts the timer when it ends.
+      if (state.active.size === 0) close(4000, "idle: reconnect");
+    }, BACKEND_WS_IDLE_MS);
+  };
+  restartIdleTimer();
   const closeWhenSpent = () => {
     if (state.served >= BACKEND_WS_MAX_REQUESTS && state.active.size === 0) {
       close(4000, "request budget used: reconnect");
@@ -5790,6 +5804,7 @@ function handleBackendWebSocket(request, env, ctx, dispatch = (req) => custom_wo
     } finally {
       if (!collect) {
         state.active.delete(id);
+        restartIdleTimer();
         closeWhenSpent();
       }
     }
@@ -5811,6 +5826,10 @@ function handleBackendWebSocket(request, env, ctx, dispatch = (req) => custom_wo
     send({ type: "hello", version, user });
   };
   const onMessage = async (event) => {
+    // After close(4000) the client resends what was not answered: running a
+    // late frame here too would execute it twice.
+    if (state.closed) return;
+    restartIdleTimer();
     let message;
     try {
       message = JSON.parse(typeof event.data === "string" ? event.data : new TextDecoder().decode(event.data));
@@ -5852,7 +5871,8 @@ function handleBackendWebSocket(request, env, ctx, dispatch = (req) => custom_wo
     ctx.waitUntil(onMessage(event).catch((error) => console.error("backend ws:", error)));
   });
   const onClose = () => {
-    state.closed = true;
+    // Answer the close, or the socket (and this invocation) stays half open.
+    close(1000, "");
     for (const controller of state.active.values()) controller.abort();
     state.active.clear();
   };

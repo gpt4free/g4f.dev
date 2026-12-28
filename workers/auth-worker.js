@@ -1264,6 +1264,20 @@ var USER_TIER_LIMITS = {
   // OAuth Handlers
   // ============================================
   
+  // The state saved when the login started, or null when it is missing: it
+  // expires after 10 minutes and is deleted by the first callback, so a slow
+  // login, a reload or the back button all end up here without one.
+  async function readOAuthState(env, state) {
+    const stored = await env.MEMBERS_KV.get(`oauth_state:${state}`);
+    if (!stored) return null;
+    try {
+        return JSON.parse(stored);
+    } catch {
+        // Legacy format: just the provider string
+        return { provider: stored, redirect: null };
+    }
+  }
+
   async function handleGitHubAuth(request, env, url) {
     const state = generateState();
     const scope = "user:email read:user";
@@ -1302,13 +1316,9 @@ var USER_TIER_LIMITS = {
     }
   
     // Verify state and get redirect URL if present
-    const storedStateData = await env.MEMBERS_KV.get(`oauth_state:${state}`);
-    let stateData;
-    try {
-        stateData = JSON.parse(storedStateData);
-    } catch {
-        // Legacy format: just the provider string
-        stateData = { provider: storedStateData, redirect: null };
+    const stateData = await readOAuthState(env, state);
+    if (!stateData) {
+        return redirectWithError("Your sign-in has expired or was already used. Please try again.");
     }
     if (stateData.provider !== "github") {
         return redirectWithError("Invalid state parameter");
@@ -1450,12 +1460,9 @@ var USER_TIER_LIMITS = {
         return redirectWithError("Missing code or state parameter");
     }
   
-    const storedStateData = await env.MEMBERS_KV.get(`oauth_state:${state}`);
-    let stateData;
-    try {
-        stateData = JSON.parse(storedStateData);
-    } catch {
-        stateData = { provider: storedStateData, redirect: null };
+    const stateData = await readOAuthState(env, state);
+    if (!stateData) {
+        return redirectWithError("Your sign-in has expired or was already used. Please try again.");
     }
     if (stateData.provider !== "discord") {
         return redirectWithError("Invalid state parameter");
@@ -1587,12 +1594,9 @@ var USER_TIER_LIMITS = {
         return redirectWithError("Missing code or state parameter");
     }
   
-    const storedStateData = await env.MEMBERS_KV.get(`oauth_state:${state}`);
-    let stateData;
-    try {
-        stateData = JSON.parse(storedStateData);
-    } catch {
-        stateData = { provider: storedStateData, redirect: null };
+    const stateData = await readOAuthState(env, state);
+    if (!stateData) {
+        return redirectWithError("Your sign-in has expired or was already used. Please try again.");
     }
     if (stateData.provider !== "huggingface") {
         return redirectWithError("Invalid state parameter");
@@ -1706,12 +1710,9 @@ var USER_TIER_LIMITS = {
         return redirectWithError("Missing code or state parameter");
     }
 
-    const storedStateData = await env.MEMBERS_KV.get(`oauth_state:${state}`);
-    let stateData;
-    try {
-        stateData = JSON.parse(storedStateData);
-    } catch {
-        stateData = { provider: storedStateData, redirect: null };
+    const stateData = await readOAuthState(env, state);
+    if (!stateData) {
+        return redirectWithError("Your sign-in has expired or was already used. Please try again.");
     }
     if (stateData.provider !== "airforce" || !stateData.codeVerifier) {
         return redirectWithError("Invalid state parameter");
@@ -2018,12 +2019,9 @@ var USER_TIER_LIMITS = {
           return redirectWithError("Missing code or state parameter");
       }
 
-      const storedStateData = await env.MEMBERS_KV.get(`oauth_state:${state}`);
-      let stateData;
-      try {
-          stateData = JSON.parse(storedStateData);
-      } catch {
-          stateData = { provider: storedStateData, redirect: null };
+      const stateData = await readOAuthState(env, state);
+      if (!stateData) {
+          return redirectWithError("Your sign-in has expired or was already used. Please try again.");
       }
       if (stateData.provider !== "pollinations" || !stateData.codeVerifier) {
           return redirectWithError("Invalid state parameter");

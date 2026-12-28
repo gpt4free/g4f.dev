@@ -2769,22 +2769,10 @@ async function syncConversationsToSecret() {
                 alert("No private secret available. Please log out and log in again.");
                 return;
             }
-            conversations = await Promise.all(conversations.map(c => encryptConversationForUpload(c, target.secret)));
         }
-        const response = await fetchSecretStorage(`${target.baseUrl}/v1/secret/conversations/sync`, {
-            method: "POST",
-            headers: target.headers,
-            body: JSON.stringify({ conversations })
-        });
+        await uploadConversationsToSecret(target, conversations);
         hideCloudSyncLoading();
-        if (response.ok) {
-            const data = await response.json();
-            console.log("Conversations synced to secret storage:", data);
-            alert(`${conversations.length} conversations uploaded to Secret Storage!`);
-        } else {
-            const error = await response.json().catch(() => ({}));
-            throw new Error(error.detail || error.error || "Sync failed");
-        }
+        alert(`${conversations.length} conversations uploaded to Secret Storage!`);
     } catch (e) {
         hideCloudSyncLoading();
         console.error("Secret storage upload failed:", e);
@@ -2853,8 +2841,63 @@ async function syncConversationsFromSecret() {
 }
 
 let _secretStartupSyncPromise = null;
-function fetchSecretStorage(url, options) {
-    return (window.fetchFn || fetch)(url, options);
+
+// Cloudflare answers its edge rate limit (error 1015) without CORS headers, so
+// fetch() only reports a TypeError ("blocked by CORS policy"). Space the cloud
+// requests out, and wait for Retry-After (10 s) once before giving up.
+const SECRET_CLOUD_GAP_MS = 500;
+const SECRET_CLOUD_RETRY_MS = 10000;
+let _secretCloudNextSlot = 0;
+
+async function fetchSecretStorage(url, options) {
+    const send = () => (window.fetchFn || fetch)(url, options);
+    if (!url.startsWith(`${SECRET_API}/`)) return send();
+    const now = Date.now();
+    const slot = Math.max(now, _secretCloudNextSlot);
+    _secretCloudNextSlot = slot + SECRET_CLOUD_GAP_MS;
+    if (slot > now) await new Promise(resolve => setTimeout(resolve, slot - now));
+    try {
+        return await send();
+    } catch (e) {
+        if (e?.name !== "TypeError" || navigator.onLine === false) throw e;
+        console.warn(`Secret storage request failed (${e.message}); possibly Cloudflare's rate limit, retrying in ${SECRET_CLOUD_RETRY_MS / 1000} s`);
+        _secretCloudNextSlot = Date.now() + SECRET_CLOUD_RETRY_MS + SECRET_CLOUD_GAP_MS;
+        await new Promise(resolve => setTimeout(resolve, SECRET_CLOUD_RETRY_MS));
+        return send();
+    }
+}
+
+// One request with the whole history can exceed the worker's body and memory
+// limits, which also fails without CORS headers. Upload in batches instead.
+const SECRET_UPLOAD_MAX_CHARS = 5 * 1000 * 1000;
+const SECRET_UPLOAD_MAX_ITEMS = 100;
+
+async function uploadConversationsToSecret(target, conversations) {
+    let batch = [];
+    let size = 0;
+    const flush = async () => {
+        if (batch.length === 0) return;
+        const body = `{"conversations":[${batch.join(",")}]}`;
+        batch = [];
+        size = 0;
+        const response = await fetchSecretStorage(`${target.baseUrl}/v1/secret/conversations/sync`, {
+            method: "POST",
+            headers: target.headers,
+            body
+        });
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.detail || error.error || `Sync failed (HTTP ${response.status})`);
+        }
+    };
+    for (const conversation of conversations) {
+        // Cloud mode: encrypt client-side with the private account secret
+        const item = JSON.stringify(target.cloud ? await encryptConversationForUpload(conversation, target.secret) : conversation);
+        if (batch.length >= SECRET_UPLOAD_MAX_ITEMS || size + item.length > SECRET_UPLOAD_MAX_CHARS) await flush();
+        batch.push(item);
+        size += item.length;
+    }
+    await flush();
 }
 
 async function syncSecretStorageDiff() {
@@ -2901,15 +2944,7 @@ async function syncSecretStorageDiff() {
                     console.warn("Cloud sync skipped: no private secret available for encryption.");
                     return;
                 }
-                const payload = target.cloud
-                    ? await Promise.all(toUpload.map(c => encryptConversationForUpload(c, target.secret)))
-                    : toUpload;
-                const uploadResponse = await fetchSecretStorage(`${target.baseUrl}/v1/secret/conversations/sync`, {
-                    method: "POST",
-                    headers: target.headers,
-                    body: JSON.stringify({ conversations: payload })
-                });
-                if (!uploadResponse.ok) return;
+                await uploadConversationsToSecret(target, toUpload);
             }
 
             let downloaded = 0;

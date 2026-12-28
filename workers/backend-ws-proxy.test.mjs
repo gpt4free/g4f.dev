@@ -8,6 +8,14 @@ import assert from "node:assert/strict";
 
 import router from "./g4f-space-router.js";
 
+// The idle timers of open sockets must not keep this process running.
+const nodeSetTimeout = globalThis.setTimeout;
+globalThis.setTimeout = (fn, ms, ...args) => {
+  const timer = nodeSetTimeout(fn, ms, ...args);
+  if (ms >= 60_000) timer.unref();
+  return timer;
+};
+
 globalThis.caches = {
   default: {
     async match() { return undefined; },
@@ -231,3 +239,43 @@ for (const [name, stop] of Object.entries(stops)) {
   assert.deepEqual(serverEnd.sent, []);
 }
 console.log("PASS: cancel and disconnect stop the backend request");
+
+// Idle sockets are closed with the code that makes the client reconnect, a
+// running request keeps its socket, and a disconnect is answered.
+{
+  const realSetTimeout = globalThis.setTimeout;
+  let idle = null;
+  globalThis.setTimeout = (fn, ms, ...args) => {
+    if (ms !== 5 * 60 * 1000) return realSetTimeout(fn, ms, ...args);
+    idle = fn;
+    return undefined;
+  };
+  try {
+    hang = null;
+    await openSocket();
+    let finish;
+    hang = () => new Promise((resolve) => { finish = resolve; });
+    serverEnd.deliver({ type: "request", id: "slow", path: "/backend-api/v2/providers?idle=1" });
+    await new Promise((r) => realSetTimeout(r, 20));
+    assert.ok(finish, "the request is running");
+    idle();
+    assert.equal(serverEnd.closed, null, "a running request keeps the socket open");
+    finish(Response.json([]));
+    await settle();
+    idle();
+    assert.equal(serverEnd.closed.code, 4000);
+
+    upstream.length = 0;
+    hang = null;
+    serverEnd.deliver({ type: "request", id: "late", path: "/backend-api/v2/providers?idle=2" });
+    await settle();
+    assert.equal(upstream.length, 0, "a frame after the close does not run");
+
+    await openSocket();
+    serverEnd.disconnect();
+    assert.ok(serverEnd.closed, "the worker closes its end after a disconnect");
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+  }
+}
+console.log("PASS: idle and disconnected sockets are closed");

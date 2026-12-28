@@ -129,8 +129,9 @@ function isForbiddenPath(pathname) {
   return pathname.startsWith("/.") || pathname.startsWith("/_")
     || pathname.endsWith(".py") || pathname.endsWith(".php")
     || pathname.endsWith(".sql") || pathname.endsWith(".bak")
-    || pathname.endsWith("/env") || pathname.endsWith(".env")
+    || pathname.endsWith("/env") || pathname.includes(".env")
     || pathname.includes("_profiler") || pathname.includes("debug")
+    || pathname.includes(".git") || pathname.includes("heapdump")
     || ["/robots.txt", "/sitemap.xml"].includes(pathname)
 }
 
