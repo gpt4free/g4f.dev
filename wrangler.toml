@@ -100,7 +100,7 @@ GEMINI_WORKER_URL = "https://gemini.g4f.space"
 # Set POLLINATIONS_ACCOUNT_KEY to a separate sk_ secret with account:keys:
 #   npx wrangler secret put POLLINATIONS_ACCOUNT_KEY
 POLLINATIONS_KEY_ID = "udAgkmDyDv1RhpHWrF2Az9insQWi0Q3X"
-POLLINATIONS_MIN_POLLEN_BUDGET = "0.0001"
+POLLINATIONS_MIN_POLLEN_BUDGET = "0.001"
 # Passkeys are verified against this relying party and these allowed origins.
 WEBAUTHN_RP_ID = "g4f.space"
 WEBAUTHN_RP_NAME = "GPT4Free"

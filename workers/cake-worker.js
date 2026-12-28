@@ -38,7 +38,7 @@
  *   CAKE_DIFFICULTY_STEP — cakes per IP/day after which the difficulty rises
  *                          by one bit (default: 20); each extra bit doubles
  *                          both the work and the credit of a cake
- *   CAKE_DIFFICULTY_MAX_EXTRA — most extra bits (default: 4)
+ *   CAKE_DIFFICULTY_MAX_EXTRA — most extra bits (default: 10)
  *   CAKE_ISSUE_BATCH     — number of UUIDs issued per /cake/issue call (default: 5)
  *   CAKE_ISSUE_TTL_SEC   — seconds before an issued UUID expires (default: 600)
  *   CAKE_START_CREDIT_CENTS — starter credit per IP/day (default: 10 = $0.10)
@@ -833,8 +833,8 @@ async function handleStartClaim(request, env, ctx) {
 function cakeTier(env, bakedToday = 0) {
     const base = Number(env.CAKE_DIFFICULTY || 16);
     const baseCredit = Number(env.CAKE_CREDIT_CENTS || 5);
-    const step = Math.max(1, Number(env.CAKE_DIFFICULTY_STEP || 20));
-    const maxExtra = Math.max(0, Number(env.CAKE_DIFFICULTY_MAX_EXTRA ?? 4));
+    const step = Math.max(1, Number(env.CAKE_DIFFICULTY_STEP || 10));
+    const maxExtra = Math.max(0, Number(env.CAKE_DIFFICULTY_MAX_EXTRA ?? 10));
     const extra = Math.min(maxExtra, Math.floor(Math.max(0, bakedToday) / step));
     return { difficulty: base + extra, creditCents: baseCredit * 2 ** extra };
 }
