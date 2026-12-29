@@ -105,6 +105,7 @@ function browserRequest(url, init = {}) {
 }
 
 const env = {
+  CAKE_CREDITS_GATE: "1",
   CAKE_KV: new MemoryKv(),
 };
 
@@ -192,6 +193,7 @@ test("challenge redemption calls the cake module without a network hop", async (
       }),
       {
         CAKE_KV: kv,
+        CAKE_CREDITS_GATE: "1",
         CAKE_KV_BUFFER_FLUSH_MS: "0",
         CHALLENGE_JWT_SECRET: secret,
         CAKE_CREDIT_CENTS: "5",
@@ -242,6 +244,7 @@ test("cake credits are buffered into one KV write per key", async () => {
     }),
     {
       CAKE_KV: kv,
+      CAKE_CREDITS_GATE: "1",
       CHALLENGE_JWT_SECRET: secret,
       CAKE_CREDIT_CENTS: "5",
       CAKE_KV_BUFFER_FLUSH_MS: "50",
@@ -263,6 +266,7 @@ test("the router preserves cf metadata for dedicated-host bare paths", async () 
   });
   const response = await router.fetch(request, {
     CAKE_KV: kv,
+    CAKE_CREDITS_GATE: "1",
     CAKE_KV_BUFFER_FLUSH_MS: "0",
     CAKE_START_MIN_DELAY_MS: "0",
     CAKE_START_CREDIT_CENTS: "10",
@@ -275,6 +279,7 @@ test("the starter challenge awards one small credit per IP per day", async () =>
   const kv = new MemoryKv();
   const env = {
     CAKE_KV: kv,
+    CAKE_CREDITS_GATE: "1",
     CAKE_KV_BUFFER_FLUSH_MS: "0",
     CAKE_START_MIN_DELAY_MS: "0",
     CAKE_START_CREDIT_CENTS: "10",
@@ -352,6 +357,7 @@ test("the starter challenge rejects obvious automation", async () => {
   const kv = new MemoryKv();
   const env = {
     CAKE_KV: kv,
+    CAKE_CREDITS_GATE: "1",
     CAKE_KV_BUFFER_FLUSH_MS: "0",
     CAKE_START_MIN_DELAY_MS: "0",
     CAKE_START_CREDIT_CENTS: "10",
@@ -401,6 +407,7 @@ test("the starter challenge enforces the human delay", async () => {
   const kv = new MemoryKv();
   const env = {
     CAKE_KV: kv,
+    CAKE_CREDITS_GATE: "1",
     CAKE_KV_BUFFER_FLUSH_MS: "0",
     CAKE_START_MIN_DELAY_MS: "1200",
     CAKE_START_CREDIT_CENTS: "10",
@@ -430,4 +437,27 @@ test("the starter challenge enforces the human delay", async () => {
   );
   assert.equal(claimResponse.status, 425);
   assert.equal((await claimResponse.json()).error, "too_fast");
+});
+
+test("no credits can be earned while cake credits are disabled (default)", async () => {
+  const kv = new MemoryKv();
+  await kv.put("cakes:credit:198.51.100.40", "7");
+  const headers = { "CF-Connecting-IP": "198.51.100.40", "Content-Type": "application/json" };
+  for (const flag of [undefined, "0"]) {
+    const off = { CAKE_KV: kv, CAKE_CREDITS_GATE: flag, CHALLENGE_JWT_SECRET: "s" };
+    for (const [method, url] of [
+      ["GET", "https://cake.g4f.space/issue?n=1"],
+      ["GET", "https://g4f.space/cake/start"],
+      ["POST", "https://cake.g4f.space/start"],
+      ["POST", "https://cake.g4f.space/bake"],
+      ["POST", "https://g4f.space/cake/redeem"],
+    ]) {
+      const response = await router.fetch(new Request(url, { method, headers, ...(method === "POST" ? { body: "{}" } : {}) }), off, ctx);
+      assert.equal(response.status, 410, `${method} ${url}`);
+      assert.equal((await response.json()).error, "cake_credits_disabled");
+    }
+    const status = await router.fetch(new Request("https://cake.g4f.space/status", { headers }), off, ctx);
+    assert.equal(status.status, 200, "the balance stays readable");
+  }
+  assert.equal(await kv.get("cakes:credit:198.51.100.40"), "7");
 });

@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 
 import worker from "./api-worker.js";
+import { LOGIN, signedIn } from "./test-login.mjs";
 
 const cacheStore = new Map();
 globalThis.caches = {
@@ -116,9 +117,10 @@ try {
   ]));
 
   for (let i = 1; i <= 205; i++) {
-    const res = await callWorker("/custom/srv_test/chat/completions", env, {
+    const res = await callWorker("/custom/srv_test/chat/completions", signedIn(env), {
       method: "POST",
       headers: {
+        ...LOGIN,
         Authorization: "Bearer g4f-local-free",
         "Content-Type": "application/json"
       },

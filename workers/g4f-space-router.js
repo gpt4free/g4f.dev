@@ -352,8 +352,11 @@ function directProviderRequest(request, provider) {
 
 // Give the API worker direct access to the provider modules. Spreading keeps
 // the normal Cloudflare bindings (KV, D1, R2, vars) intact.
-function apiEnv(env) {
-  return { ...env, PROVIDER_WORKERS };
+// `internal` marks a pass with a verified hop signature: its first pass was
+// authenticated already, so the API worker does not ask for a login again.
+// It travels in env, where no client can set it.
+function apiEnv(env, internal = false) {
+  return { ...env, PROVIDER_WORKERS, INTERNAL_PASS: internal };
 }
 
 // Map a provider subdomain request onto the shared-host /api/<provider> route
@@ -536,9 +539,9 @@ export default {
     }
     const provider = PROVIDERS.find((entry) => entry.hosts.has(host));
     if (provider && !MAIN_HOSTS.has(host)) {
-      return withVersion(request, await apiWorker.fetch(await rewriteSubdomain(request, provider, hop, env), apiEnv(env), ctx), version);
+      return withVersion(request, await apiWorker.fetch(await rewriteSubdomain(request, provider, hop, env), apiEnv(env, hop > 0), ctx), version);
     }
-    return withVersion(request, await apiWorker.fetch(request, apiEnv(env), ctx), version);
+    return withVersion(request, await apiWorker.fetch(request, apiEnv(env, hop > 0), ctx), version);
   },
 
   async scheduled(event, env, ctx) {

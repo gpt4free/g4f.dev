@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import worker from "./api-worker.js";
+import { LOGIN, signedIn } from "./test-login.mjs";
 
 globalThis.caches = { default: { async match() { return undefined; }, async put() {} } };
 const ctx = { waitUntil() {} };
@@ -25,19 +26,19 @@ globalThis.fetch = async (url, init) => {
 
 const server = { id: "srv_groq_fixture", label: "groq-fixture", base_url: "https://api.groq.example/openai/v1",
   api_key: "server-key", allowed_models: [], is_public: true, is_valid: true };
-const env = {
+const env = signedIn({
   MEMBERS_KV: {
     async get(key) { return key === "public_servers_index" ? JSON.stringify([server]) : null; },
     async put() {},
     async delete() {}
   },
   HUGGINGFACE_API_KEY: "hf_server_key"
-};
+});
 
 function chat(label, body = {}, headers = {}) {
   return worker.fetch(new Request(`https://g4f.space/api/${label}/chat/completions`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...headers },
+    headers: { "Content-Type": "application/json", ...LOGIN, ...headers },
     body: JSON.stringify({ model: "m", messages: [{ role: "user", content: "hi" }], ...body })
   }), env, ctx);
 }
@@ -75,7 +76,7 @@ test("/api/huggingface/* goes to router.huggingface.co", async () => {
   calls.length = 0;
   response = await worker.fetch(new Request("https://g4f.space/api/huggingface/v1/chat/completions", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer hf_AbCdEfGhIjKlMnOpQrStUvWxYz0123456" },
+    headers: { ...LOGIN, "Content-Type": "application/json", Authorization: "Bearer hf_AbCdEfGhIjKlMnOpQrStUvWxYz0123456" },
     body: JSON.stringify({ model: "m", messages: [{ role: "user", content: "hi" }] })
   }), env, ctx);
   assert.equal(response.status, 200);

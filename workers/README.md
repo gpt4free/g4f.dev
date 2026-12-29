@@ -393,6 +393,15 @@ answering isolate started.
 The scheduled trigger runs every 15 minutes to refresh the public server
 index; hourly runs also prune the D1 tables.
 
+### Anonymous access
+
+The API worker answers `401 authentication_required` to requests without a valid
+g4f session or `g4f_` API key. Open to everyone are only `/audio/{text}` and the
+read-only paths in `PUBLIC_READ_PATHS` (`api-worker.js`): model/provider listings,
+status, stored media, shared conversations. Shared keys such as `g4f-local-free`
+and a caller's own upstream key are no account. The pass server's own calls to
+`g4f.space` (`backup_url`) need a `g4f_` key too.
+
 ### Cake and challenge workers
 
 Both modules are bundled into the root router or can be deployed separately
@@ -406,7 +415,7 @@ Both modules are bundled into the root router or can be deployed separately
 | `ADMIN_API_KEY` | secret (optional) | Admin endpoints: `Authorization: Bearer` (preferred) or `?admin_api_key=` |
 | `CAKE_DIFFICULTY` | var | Leading zero bits required for a proof-of-work cake |
 | `CAKE_CREDIT_CENTS` | var | Credit per accepted cake/challenge |
-| `CAKE_CREDITS_GATE` | var | Anonymous cake-credits gate: disabled unless `1`/`true`/`on`/`yes` (default off, abuse) |
+| `CAKE_CREDITS_GATE` | var | Cake credits: disabled unless `1`/`true`/`on`/`yes`. Off (default), nothing can be earned (`410`) and nothing is charged |
 | `CAKE_PER_IP_PER_DAY` | var | Daily bake limit per IP |
 | `CAKE_START_CREDIT_CENTS` | var | One starter credit per IP/day after the browser check |
 | `CAKE_START_MIN_DELAY_MS` | var | Minimum delay between starter nonce issue and claim |

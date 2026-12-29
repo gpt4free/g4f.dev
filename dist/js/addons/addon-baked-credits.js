@@ -22,124 +22,13 @@
     });
 })();
 
-// --- Baked credits (proof-of-work cakes) ---------------------------
-const cakeCreditsText = document.getElementById('cake-credits-text');
 const tierLimitsRow = document.getElementById('tier-limits-row');
-
-function formatCakeCredits(cents, bakedToday) {
-    return `<i class="fa-solid fa-cake-candles" aria-hidden="true"></i> ${formatCakeDollars(cents)}`;
-}
-
-/** Format cents as dollars, keeping sub-cent amounts visible:
- *  >= $0.01 → two decimals, below → four decimals (e.g. $0.0019). */
-function formatCakeDollars(cents) {
-    const dollars = (cents || 0) / 100;
-    if (!(dollars > 0)) return "$0.00";
-    // Never print long zero runs such as $0.0000 / $0.0000000 for tiny
-    // balances; a bound is shorter and clearer.
-    if (dollars < 0.0001) return "<$0.0001";
-    const formatted = dollars < 0.01
-        ? dollars.toFixed(4)
-        : dollars.toFixed(2);
-    return `$${formatted.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "")}`;
-}
-
-function updateCakeCredits(cents, bakedToday) {
-    if (!cakeCreditsText) return;
-    cakeCreditsText.innerHTML = formatCakeCredits(cents || 0, bakedToday);
-    cakeCreditsText.title = `Baked credits: ${formatCakeDollars(cents)}${bakedToday != null ? ` · ${bakedToday} baked today` : ''}`;
-    if (tierLimitsRow) tierLimitsRow.classList.remove('hidden');
-}
-
-let lastCakeCredits = null;
-let repetitionCount = 0;
-let cakeStatusInterval = null;
-// Cross-tab sync: the cake-baker tab (lock holder) fetches /cake/status and
-// broadcasts snapshots; this tab consumes them instead of polling itself.
-const CAKE_STATUS_CHANNEL = 'g4f_cake_baker';
-const CAKE_STATUS_MSG = 'g4f-cake-status';
-const CAKE_STATUS_REQ = 'g4f-cake-status-request';
-const CAKE_STATUS_KEY = 'g4f_cake_status';
-// Freshness window: while snapshots arrive, polling is paused entirely.
-const CAKE_SNAPSHOT_TTL = 45000;
-let lastSnapshotTs = 0;
-
-function applyCakeSnapshot(credits, bakedToday) {
-    if (typeof credits !== 'number') return;
-    lastCakeCredits = credits;
-    repetitionCount = 0;
-    updateCakeCredits(credits, bakedToday);
-}
-
-function onCakeStatusMessage(msg) {
-    if (!msg || typeof msg !== 'object' || msg.type !== CAKE_STATUS_MSG) return;
-    lastSnapshotTs = msg.ts || Date.now();
-    applyCakeSnapshot(msg.credits, msg.dailyBaked);
-}
-
-function listenForCakeStatus() {
-    if (typeof BroadcastChannel === 'function') {
-        try {
-            const channel = new BroadcastChannel(CAKE_STATUS_CHANNEL);
-            channel.onmessage = (event) => onCakeStatusMessage(event.data);
-            // Ask the baking tab for its latest snapshot right away.
-            channel.postMessage({ type: CAKE_STATUS_REQ });
-            return;
-        } catch (e) { /* fall through to storage fallback */ }
-    }
-    // Fallback: read the last persisted snapshot from localStorage.
-    try {
-        const saved = JSON.parse(localStorage.getItem(CAKE_STATUS_KEY) || 'null');
-        if (saved && Date.now() - (saved.ts || 0) < CAKE_SNAPSHOT_TTL) {
-            applyCakeSnapshot(saved.credits, saved.dailyBaked);
-        }
-    } catch (e) { /* no snapshot yet */ }
-}
-
-// Immediate UI update when a bake is accepted in any tab (cake-baker.js
-// dispatches this in the baking tab; other tabs get it via the snapshot).
-window.addEventListener('g4f:cake:accepted', (event) => {
-    const detail = event.detail || {};
-    if (typeof detail.total === 'number') {
-        applyCakeSnapshot(detail.total, detail.baked_today);
-    }
-});
-
-// Poll the cake worker /status endpoint for baked credits.
-// Skipped while fresh cross-tab snapshots are arriving — only the
-// lock-holding baking tab fetches /cake/status; everyone else listens.
-async function refreshCakeStatus() {
-    if (Date.now() - lastSnapshotTs < CAKE_SNAPSHOT_TTL) return;
-    try {
-        const res = await fetch('https://cake.g4f.space/status', { credentials: 'include' });
-        if (res.ok) {
-            const data = await res.json();
-            if (data.credit_cents === lastCakeCredits) {
-                repetitionCount++;
-                clearInterval(cakeStatusInterval);
-                const nextInterval = Math.max(30000, 5000 + repetitionCount * 5000);
-                cakeStatusInterval = setInterval(refreshCakeStatus, nextInterval);
-            } else {
-                repetitionCount = 0;
-                lastCakeCredits = data.credit_cents;
-            }
-            updateCakeCredits(data.credit_cents, data.baked_today);
-        }
-    } catch (e) { /* network blocked — ignore */ }
-}
-
-listenForCakeStatus();
-refreshCakeStatus();
-cakeStatusInterval = setInterval(refreshCakeStatus, 30000);
 
 function formatNumber(num) {
     if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
     if (num >= 1000) return (num / 1000).toFixed(0) + 'K';
     return (Math.round(num * 10) / 10).toString();
 }
-
-// Shared DOM refs used by tier/cake UI below (tierLimitsRow is declared
-// at module scope above so updateCakeCredits can unhide it)
 
 // Listen for user tier updates from API responses
 window.addEventListener('userTierUpdate', (event) => {
@@ -217,9 +106,4 @@ if (savedTab) {
     }
 }
 
-export default {
-    formatCakeCredits,
-    formatCakeDollars,
-    updateCakeCredits,
-    refreshCakeStatus,
-};
+export default {};

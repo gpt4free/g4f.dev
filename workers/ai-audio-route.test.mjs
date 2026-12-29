@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 
 import worker from "./api-worker.js";
+import { LOGIN, signedIn } from "./test-login.mjs";
 
 globalThis.caches = {
   default: {
@@ -153,7 +154,7 @@ console.log("PASS: CAKE_CREDITS_GATE=1 re-enables the cake credit gate");
 
 // 6. The old generic /ai/{provider}/{prompt} gateway no longer handles text.
 calls = [];
-response = await getAudio("/ai/auto/hello");
+response = await getAudio("/ai/auto/hello", { headers: LOGIN }, signedIn(cakeEnv));
 assert.equal(calls.filter((call) => call.url.includes("gen.pollinations.ai/audio/")).length, 0);
 assert.equal(
   calls.some((call) => call.url.startsWith("https://pass.g4f.space/ai/auto/hello")),

@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 
 import worker from "./api-worker.js";
+import { LOGIN, signedIn } from "./test-login.mjs";
 
 globalThis.caches = {
   default: {
@@ -29,10 +30,23 @@ async function getProxyResponse(url, init = {}, env = {}) {
   calls = [];
   return worker.fetch(new Request(url, init), env, ctx);
 }
+// /proxy needs an account like the rest of the API.
+function getSignedIn(url, init = {}) {
+  return getProxyResponse(url, { ...init, headers: { ...LOGIN, ...init.headers } }, signedIn());
+}
+
+// 0. Anonymous callers are refused, also with their own upstream key and for
+// targets that look like a model list.
+for (const headers of [{}, { Authorization: "Bearer upstream-key" }]) {
+  const refused = await getProxyResponse("https://g4f.space/proxy/https://api.kilo.ai/v1/models", { headers });
+  assert.equal(refused.status, 401);
+  assert.equal(calls.length, 0, "nothing is fetched for an anonymous caller");
+}
+console.log("PASS: anonymous /proxy requests get a 401");
 
 // 1. Path form. The target URL (including the outer query string) is fetched
 // server-side and the response gets permissive CORS headers.
-let response = await getProxyResponse(
+let response = await getSignedIn(
   "https://g4f.space/proxy/https://api.kilo.ai/api/gateway/v1/models?fresh=1"
 );
 assert.equal(response.status, 200);
@@ -46,7 +60,7 @@ assert.deepEqual(body, { ok: true });
 console.log("PASS: /proxy/<url> forwards GET and returns CORS headers");
 
 // 2. Query form and percent-encoded target.
-response = await getProxyResponse(
+response = await getSignedIn(
   "https://g4f.space/proxy?url=" + encodeURIComponent("https://example.com/v1/chat?x=1") + "&y=2"
 );
 assert.equal(response.status, 200);
@@ -54,14 +68,13 @@ assert.equal(calls[0].url, "https://example.com/v1/chat?x=1&y=2");
 console.log("PASS: /proxy?url= accepts encoded targets and extra query params");
 
 // 3. POST JSON is forwarded, identity headers are dropped, auth is kept.
-response = await getProxyResponse(
+response = await getSignedIn(
   "https://g4f.space/proxy/https://api.kilo.ai/api/gateway/v1/chat/completions",
   {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "Authorization": "Bearer upstream-key",
-      "Cookie": "g4f_session=secret",
       "Origin": "https://evil.example"
     },
     body: JSON.stringify({ model: "kilo-auto/free", messages: [] })
@@ -89,14 +102,14 @@ for (const target of [
   "file:///etc/passwd",
   "https://g4f.space/v1/models"
 ]) {
-  response = await getProxyResponse("https://g4f.space/proxy/" + target);
+  response = await getSignedIn("https://g4f.space/proxy/" + target);
   assert.equal(response.status, 400, `${target} should be rejected`);
   assert.equal(calls.length, 0, `${target} must not be fetched`);
 }
 console.log("PASS: private, loopback, self and non-http targets are blocked");
 
 // 5. Only JSON request bodies are proxied.
-response = await getProxyResponse(
+response = await getSignedIn(
   "https://g4f.space/proxy/https://example.com/upload",
   { method: "POST", headers: { "Content-Type": "text/plain" }, body: "hello" }
 );

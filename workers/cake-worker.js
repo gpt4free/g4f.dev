@@ -1211,6 +1211,14 @@ async function handleUsers(request, env, ctx) {
 // Entrypoint
 // ---------------------------------------------------------------------------
 
+// Cake credits are off unless CAKE_CREDITS_GATE is 1/true/on/yes (the flag
+// the API worker reads too). While off nothing new can be earned; balances
+// stay readable for their owner and for admins.
+function cakeCreditsEnabled(env) {
+    return ["1", "true", "on", "yes"].includes(String(env?.CAKE_CREDITS_GATE ?? "").trim().toLowerCase());
+}
+const CREDIT_EARNING_PATHS = new Set(["/cake/issue", "/cake/start", "/cake/bake", "/cake/redeem"]);
+
 export default {
     async fetch(request, env, ctx) {
         const url = new URL(request.url);
@@ -1236,6 +1244,13 @@ export default {
 
         if (request.method === "OPTIONS") {
             return new Response(null, { headers: corsHeaders(request) });
+        }
+
+        if (CREDIT_EARNING_PATHS.has(pathname) && !cakeCreditsEnabled(env)) {
+            return json({
+                error: "cake_credits_disabled",
+                message: "Cake credits are disabled. Sign in at https://g4f.dev/members.html to use the API.",
+            }, 410, {}, request);
         }
 
         try {

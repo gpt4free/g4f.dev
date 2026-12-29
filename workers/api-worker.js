@@ -1228,6 +1228,42 @@ async function getCachedBodyRequest(request, pathname, bodyHash, rateCheck, user
     // Stash the body hash so handleProxyToServer can cache the response
     request._postBodyHash = bodyHash;
 }
+// The API needs an account: requests without a valid session or g4f_ API key
+// get a 401. Open to everyone are only /audio/{text} and the read-only paths
+// below, which the pages need before (and for) signing in: listings, status,
+// stored media and shared conversations. None of them runs a model
+// (/custom/api/servers answers with its own 401). The patterns are anchored
+// on purpose: "/api/pollinations/text/x/models" is a generation, not a list.
+var PUBLIC_READ_PATHS = [
+  /^\/(?:v1\/)?models$/,
+  /^\/(?:api|custom)\/[^/]+\/(?:(?:v1|free|community)\/)?(?:models|quota|health)$/,
+  /^\/api\/[^/]+(?:\/(?:free|community))?\/?$/,
+  /^\/(?:quota|health|openapi\.json)$/,
+  /^\/custom\/[^/]+\/status$/,
+  /^\/custom\/api\/servers(?:\/(?:public|[^/]+\/models))?$/,
+  /^\/backend-api\/v2\/(?:version|providers|models|public-key)$/,
+  /^\/backend-api\/v2\/(?:models|quota|health|chat)\/[^/]+$/,
+  /^\/pa\/(?:providers(?:\/[^/]+)?|files\/.+)$/,
+  /^\/(?:media|images|thumbnail|logo|dist)\/.+$/,
+  /^\/chat\/$/
+];
+function isAnonymousAllowed(request, pathname) {
+  if (pathname.startsWith(AI_AUDIO_PREFIX)) return true;
+  if (request.method !== "GET" && request.method !== "HEAD") return false;
+  return PUBLIC_READ_PATHS.some((pattern) => pattern.test(pathname));
+}
+function signInRequiredResponse(request) {
+  // Expected for every anonymous caller: keep it out of the error index.
+  if (currentRequestContext) currentRequestContext.skipErrorLog = true;
+  return jsonResponse({
+    error: {
+      message: "Sign in required: anonymous API access is disabled. Create a free account and an API key at https://g4f.dev/members.html and send it as \"Authorization: Bearer g4f_...\".",
+      type: "authentication_required",
+      code: 401,
+      upgrade_url: "https://g4f.dev/members.html"
+    }
+  }, 401, { "Cache-Control": "no-store", ...getCorsHeaders(request) });
+}
 async function safe(request, env, ctx) {
     const url = new URL(request.url);
     let pathname = url.pathname;
@@ -1314,6 +1350,12 @@ async function safe(request, env, ctx) {
     if (pathname === "/api/stats" && request.method === "GET") {
       return handleApiStats(request, env, user, ctx);
     }
+    // Before the rate check, the response caches and /proxy. Shared keys
+    // (userProvidedKey) are no account. INTERNAL_PASS is set by the router
+    // for its own signed passes, whose first pass was checked here already.
+    if (!user && !env.INTERNAL_PASS && !isAnonymousAllowed(request, pathname)) {
+      return signInRequiredResponse(request);
+    }
     if ((userProvidedKey || (user && user.pollinations?.api_key)) && pathname == "/api/pollinations/models") {
       const pollinationsBase = env.POLLINATIONS_WORKER_URL || "https://pollinations.g4f.space";
       return fetch(`${pollinationsBase}/models`, {headers: {"Authorization": `Bearer ${userProvidedKey || user.pollinations?.api_key}`}});
@@ -1357,10 +1399,8 @@ async function safe(request, env, ctx) {
             return newResponse;
           }
         } else {
-          // Anonymous requests are not capped by a fixed daily rate limit
-          // here. The baked-cake-credits gate inside
-          // handleV1ChatCompletions is disabled by default
-          // (CAKE_CREDITS_GATE, see applyAnonymousCreditGate).
+          // Only /audio/, the public read paths and internal passes get
+          // here without a user (see isAnonymousAllowed).
           rateCheck = { allowed: true };
         }
       } catch (error) {
@@ -1420,6 +1460,11 @@ async function safe(request, env, ctx) {
       }
       if (waitForProviders && await waitForProviders(env)) waitForProviders = null;
       const serverLabel = url.hostname.split(".")[0];
+      // Anonymous audio is only ever the text-to-speech route: on a server's
+      // own subdomain, /audio/... would reach that server with its key.
+      if (!user && pathname.startsWith(AI_AUDIO_PREFIX)) {
+        return await handleAiAudioRoute(request, pathname, cacheKey, rateCheck, user, env, ctx);
+      }
       try {
         if (serverLabel in SERVER_MAP) {
           const server = await getServerById(env, SERVER_MAP[serverLabel], user);
@@ -4461,9 +4506,9 @@ async function handleAiAudioRoute(request, pathname, cacheKey, rateCheck, user, 
   const apiKey = getPollinationsAudioKey(request, env);
   if (apiKey) params.set("key", apiKey);
 
-  // Anonymous callers pay with baked cake credits, and signed-in callers hit
-  // their tier limits in safe(). Audio never reaches handleProxyToServer, so
-  // the gate has to run here or the route bypasses quota entirely.
+  // Audio is open to anonymous callers; signed-in callers hit their tier
+  // limits in safe(). The credit gate only charges when cake credits are
+  // enabled (CAKE_CREDITS_GATE, off by default).
   if (!user) {
     const gateBody = {
       model: params.get("model"),
@@ -4775,8 +4820,8 @@ function estimatePromptTokens(requestBody) {
 // credit system, so anonymous usage must not depend on (or drain) baked
 // cake credits. Only an explicit CAKE_CREDITS_GATE=1/true/on/yes in the
 // worker env re-enables it; unset, "0", "false" and anything else keep it
-// off. Baking/challenge credits themselves are untouched — balances stay
-// in CAKE_KV and are simply not consulted or charged while disabled.
+// off. The cake worker reads the same flag and issues no credits while it is
+// off. Balances stay in CAKE_KV and are not consulted or charged.
 function cakeCreditsGateEnabled(env) {
   const value = String((env && env.CAKE_CREDITS_GATE) ?? "").trim().toLowerCase();
   return value === "1" || value === "true" || value === "on" || value === "yes";
@@ -5600,7 +5645,7 @@ async function passCreditHeaders(request, env, user, rateCheck) {
       "x-credits-unit": "tokens"
     };
   }
-  if (!user && request.method === "POST") {
+  if (!user && request.method === "POST" && cakeCreditsGateEnabled(env)) {
     // Ungated anonymous request: report the balance, nothing charged.
     try {
       return {
@@ -5687,7 +5732,7 @@ function isWebSocketUpgrade(request) {
 // The chat's backend-api over one WebSocket (same frames as the g4f server's
 // g4f/api/backend_ws.py). The Worker serves the socket itself: each request
 // frame becomes an ordinary Request that runs through this Worker's own fetch
-// handler, so authentication, the anonymous cake-credit gate, usage tracking
+// handler, so authentication, the sign-in requirement, usage tracking
 // and the proxy to pass.g4f.space apply to it exactly as over HTTP. What the
 // socket saves is the per-request edge overhead: TLS/HTTP round trips, CORS
 // preflights and the edge rate limit per HTTP request.

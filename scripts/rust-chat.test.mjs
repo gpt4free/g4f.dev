@@ -48,12 +48,6 @@ test("provider lists fall back to the static catalog", () => {
     assert.match(features, /providers = await R\(\)\.fallbackProviders\(\);/);
 });
 
-test("cake credits read the session/total status shape", () => {
-    const features = read("chat/rust-features.js");
-    assert.match(features, /st\.session && st\.session\.credits/);
-    assert.doesNotMatch(features, /st\.accepted \+ " baked"/);
-});
-
 test("framework stub does not break getRoutedUrl feature detection", () => {
     const features = read("chat/rust-features.js");
     assert.match(features, /window\.framework\.getRoutedUrl = \(url\) =>/);

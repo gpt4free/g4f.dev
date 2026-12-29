@@ -83,6 +83,17 @@ async function loadProviders() {
     }
 }
 
+// g4f.space needs an account. A provider key of the user's own does not name
+// one, so send the g4f session next to it ("Bearer <key> <session>").
+function withSession(options) {
+    const session = typeof localStorage !== "undefined" ? localStorage.getItem("g4f_session") : null;
+    if (!session || !options.apiKey || !/^https:\/\/([a-z0-9-]+\.)*g4f\.space(\/|$)/i.test(options.baseUrl || "")) {
+        return options;
+    }
+    if (/(^|\s)(g4f_|gfs_)/.test(options.apiKey)) return options;
+    return { ...options, apiKey: `${options.apiKey} ${session}` };
+}
+
 async function createClient(provider, options = {}) {
     options.id = provider;
 
@@ -133,7 +144,7 @@ async function createClient(provider, options = {}) {
         }
         options.apiKey = options.apiKey || (typeof window !== "undefined" ? window?.localStorage.getItem("g4f_session") : undefined);
         options.sleep = options.sleep || 10000; // 10 seconds delay to avoid rate limiting
-        return new client.Client(options);
+        return new client.Client(withSession(options));
     }
     const { class: ClientClass = (providerClassMap[provider] || client.Client), backupUrl, localStorageApiKey, tags, ...config } = providers[provider];
 
@@ -156,7 +167,7 @@ async function createClient(provider, options = {}) {
     }
     
     // Instantiate the client
-    return new ClientClass({ ...config, ...options });
+    return new ClientClass(withSession({ ...config, ...options }));
 }
 
 function normalizeToolCall(toolCall) {

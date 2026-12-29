@@ -1,5 +1,11 @@
 # Challenge Cakes — earn cake credit with the browser LanguageModel
 
+> **Disabled.** Cake credits are switched off (`CAKE_CREDITS_GATE=0`, the default):
+> the pages no longer load the baker or the challenge client, `/cake/issue`,
+> `/cake/start`, `/cake/bake` and `/cake/redeem` answer `410 cake_credits_disabled`,
+> and the API needs an account instead. Balances and collected translations are
+> kept. The rest of this page describes the feature as it works when enabled.
+
 An alternative to proof-of-work hashing (`/cake/bake`): instead of burning CPU on
 hash loops, the client solves small AI tasks locally with Chrome's built-in
 `LanguageModel` (Gemini Nano / Prompt API). It is typically **faster** to the
@@ -269,7 +275,7 @@ re-solving the same topic refreshes its entry):
 | `CHALLENGE_SECRET` | — | AES sealing key material (required). |
 | `CHALLENGE_JWT_SECRET` | — | HS256 signing secret (required). |
 | `CAKE_CREDIT_CENTS` | `5` | Credit per solved challenge (0.05¢). |
-| `CAKE_CREDITS_GATE` | `0` | Anonymous usage gate on cake credits. Disabled by default (abuse); set `1` to re-enable the 402 gate and charging. |
+| `CAKE_CREDITS_GATE` | `0` | Cake credits on/off, read by the cake worker (earning) and the API worker (402 gate and charging, today only on `/audio/`). |
 | `CAKE_START_CREDIT_CENTS` | `10` | One starter credit per IP/day (`$0.10`). |
 | `CAKE_START_MIN_DELAY_MS` | `1200` | Minimum delay between starter nonce issue and claim. |
 | `CHALLENGE_PER_IP_PER_DAY` | `100` | Per-IP issue limit. |

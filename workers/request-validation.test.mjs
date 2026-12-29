@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import worker from "./api-worker.js";
+import { LOGIN, signedIn } from "./test-login.mjs";
 
 const cacheStore = new Map();
 globalThis.caches = {
@@ -62,12 +63,13 @@ async function callChat(rawBody, { env = makeEnv(), headers = {}, path = "/custo
   const response = await worker.fetch(new Request(`https://g4f.space${path}`, {
     method: "POST",
     headers: {
+      ...LOGIN,
       Authorization: "Bearer g4f-local-free",
       "Content-Type": "application/json",
       ...headers
     },
     body: rawBody
-  }), env, ctx);
+  }), signedIn(env), ctx);
   await Promise.all(pending.splice(0));
   return response;
 }

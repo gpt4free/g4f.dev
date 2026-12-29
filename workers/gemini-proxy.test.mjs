@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import worker from "./api-worker.js";
+import { LOGIN, signedIn } from "./test-login.mjs";
 
 globalThis.caches = { default: { async match() { return undefined; }, async put() {} } };
 globalThis.fetch = async (url) => {
@@ -27,7 +28,7 @@ const server = {
 };
 let upstream = async () => Response.json({ choices: [{ message: { role: "assistant", content: "ok" } }] });
 const sent = [];
-const env = {
+const env = signedIn({
   MEMBERS_KV: {
     async get(key) { return key === "public_servers_index" ? JSON.stringify([server]) : null; },
     async put() {},
@@ -41,12 +42,12 @@ const env = {
       }
     }
   }
-};
+});
 
 function chat(body, headers = {}) {
   return worker.fetch(new Request("https://g4f.space/api/gemini-fixture/chat/completions", {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...headers },
+    headers: { "Content-Type": "application/json", ...LOGIN, ...headers },
     body: JSON.stringify({ model: "gemini-3.5-flash", messages: [{ role: "user", content: "hi" }], ...body })
   }), env, ctx);
 }

@@ -20,7 +20,10 @@ function setStatus(state, text) {
 
 function getClient() {
   clientPromise ||= import("/dist/js/client.js")
-    .then(({ Pollinations }) => new Pollinations({ logCallback: null }))
+    .then(({ Pollinations }) => new Pollinations({
+      logCallback: null,
+      apiKey: window.localStorage?.getItem("g4f_session") || undefined
+    }))
     .catch((error) => { clientPromise = null; throw error; });
   return clientPromise;
 }
@@ -88,8 +91,16 @@ async function run(prompt) {
   } catch (error) {
     if (signal.aborted) return;
     answer.classList.add("is-error");
-    if (!text) answer.textContent = "The request did not go through (" + (error?.message || "network error") + "). Free providers are sometimes busy; try again or open the full chat.";
-    setStatus("error", "Request failed");
+    if (!text && /sign in required/i.test(error?.message || "")) {
+      const link = document.createElement("a");
+      link.href = "/members.html";
+      link.textContent = "Sign in";
+      answer.append(link, " with a free account to use the API.");
+      setStatus("error", "Sign in required");
+    } else {
+      if (!text) answer.textContent = "The request did not go through (" + (error?.message || "network error") + "). Free providers are sometimes busy; try again or open the full chat.";
+      setStatus("error", "Request failed");
+    }
   } finally {
     if (frame !== null) cancelAnimationFrame(frame);
     flush();

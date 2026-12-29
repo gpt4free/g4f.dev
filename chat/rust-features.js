@@ -1,6 +1,6 @@
 /* Feature parity layer for chat/rust.html: ports the user-facing features of
    chat/index.html (settings tabs, chat tools, providers, MCP, cloud/secret
-   sync, tier/cake/Discord, consent, transfer, log, extension bridge, ...)
+   sync, tier/Discord, consent, transfer, log, extension bridge, ...)
    onto the lean rust UI, keeping its architecture (app.js state via
    window.G4FRust, bottom sheets, drawer). Framework-bound addons from
    index.html are re-implemented here against the same endpoints/settings
@@ -386,25 +386,9 @@
       if (user.max_tokens != null) $("#max-tokens-text").textContent = "🪙 " + (user.tokens_remaining != null ? user.tokens_remaining + "/" : "") + user.max_tokens;
       if (user.max_requests != null) $("#max-requests-text").textContent = "📋 " + (user.requests_remaining != null ? user.requests_remaining + "/" : "") + user.max_requests;
     }
-    renderCake();
-  }
-  function renderCake() {
-    const el = $("#cake-credits-text");
-    if (!el) return;
-    try {
-      const st = window.G4FCakeBaker && window.G4FCakeBaker.status && window.G4FCakeBaker.status();
-      if (st) {
-        const credits = st.session && st.session.credits != null ? st.session.credits
-          : st.total && st.total.credits != null ? st.total.credits : st.credits;
-        const accepted = st.session && st.session.accepted != null ? st.session.accepted : st.accepted;
-        el.textContent = "🎂 " + (credits != null ? credits + "¢" : (accepted || 0) + " baked");
-      }
-    } catch (_) {}
   }
   function initTier() {
     renderTier();
-    setInterval(renderCake, 15000);
-    document.addEventListener("g4f:cake:accepted", renderCake);
     window.addEventListener("storage", (e) => {
       if (["g4f_session", "g4f_user", "g4f_expires"].includes(e.key)) renderTier();
     });
@@ -443,7 +427,7 @@
     ["Web search", "web_search"], ["Coding mode", "coding_mode"],
     ["AI features (follow-ups + titles)", "ai_features"],
     ["Public live chat room", "public_chat"],
-    ["Cake credit baking", null], ["MCP tools", null], ["Cloud / secret sync", null],
+    ["MCP tools", null], ["Cloud / secret sync", null],
   ];
   // Public live chat room: off unless settings.public_chat is set. The script
   // is only downloaded once enabled (same file as addon-public-chat.js).
