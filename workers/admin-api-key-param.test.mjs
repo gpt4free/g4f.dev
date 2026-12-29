@@ -146,7 +146,7 @@ test("admin_api_key on a non-admin path neither bypasses the gate nor leaks upst
         method: "POST",
         headers: { "Content-Type": "application/json", "x-g4f-worker-hop": "3" },
         body: JSON.stringify({ model: "openai", messages: [{ role: "user", content: "hi" }] }),
-      }), { ADMIN_API_KEY: KEY, ROUTER_HOP_SECRET: "hop-secret" }, ctx);
+      }), { ADMIN_API_KEY: KEY, ROUTER_HOP_SECRET: "hop-secret", CAKE_CREDIT_GATE_ENABLED: "1" }, ctx);
     assert.equal(res.status, 402, "admin param must not bypass the credit gate");
     assert.ok(!upstream.some((url) => url.includes(KEY)), "key must not reach upstream");
     assert.ok(!upstream.some((url) => url.includes("admin_api_key")), "param must be stripped");

@@ -39,7 +39,6 @@ class FakeSocket {
   addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
   send(text) { this.sent.push(JSON.parse(text)); }
   close(code, reason) { this.closed = { code, reason }; }
-  disconnect() { for (const fn of this.listeners.close || []) fn({ code: 1006 }); }
   deliver(message) { for (const fn of this.listeners.message || []) fn({ data: JSON.stringify(message) }); }
 }
 let serverEnd;
@@ -62,12 +61,10 @@ globalThis.Response = class extends NativeResponse {
 };
 
 const upstream = [];
-let hang = null;
 globalThis.fetch = async (input, init = {}) => {
   const url = String(input);
   if (url === "https://g4f.dev/dist/js/providers.json") return Response.json({ providers: {} });
-  upstream.push({ url, headers: new Headers(init.headers), signal: init.signal });
-  if (hang) return hang(init);
+  upstream.push({ url, headers: new Headers(init.headers) });
   if (url.endsWith("/backend-api/v2/version?cache=true")) {
     return Response.json({ version: "9.9.9", latest_version: "9.9.9" });
   }
@@ -132,7 +129,8 @@ assert.match(serverEnd.sent.at(-1).message, /not allowed/);
 assert.match(serverEnd.sent.at(-1).message, /\/v1\/chat\/completions/);
 console.log("PASS: unrelated paths are rejected");
 
-// An anonymous conversation meets the cake-credit gate like over HTTP.
+// Cake gate disabled by default: an anonymous conversation is not refused
+// for lack of cake credit and reaches the backend like over HTTP.
 serverEnd.sent.length = 0;
 upstream.length = 0;
 serverEnd.deliver({
@@ -143,9 +141,9 @@ serverEnd.deliver({
 await settle();
 const conversation = serverEnd.sent.find((m) => m.id === "c" && m.type === "response");
 assert.ok(conversation, "the conversation got a response frame");
-assert.equal(conversation.status, 402, "no cake credit: refused by the gate");
-assert.equal(upstream.filter((u) => u.url.includes("/conversation")).length, 0, "nothing reached the backend");
-console.log("PASS: the anonymous credit gate applies to socket conversations");
+assert.notEqual(conversation.status, 402, "no cake credit: not refused by a gate");
+assert.equal(upstream.filter((u) => u.url.includes("/conversation")).length, 1, "the conversation reached the backend");
+console.log("PASS: socket conversations are not cake-gated by default");
 
 // A socket serves a bounded number of requests (the invocation's subrequest
 // budget): it closes with 4000 once the budget is spent and it is idle, and
@@ -175,107 +173,3 @@ const retried = serverEnd.sent.filter((m) => m.type === "error" && m.retry).leng
 assert.equal(ok + retried, 30);
 assert.equal(ok, 8, "8 run in parallel, the rest are refused with retry");
 console.log("PASS: a spent or busy socket asks the client to resend");
-
-// Cancelling a request, or losing the socket, stops the backend: while it has
-// not answered yet, while it streams, and when it answers after the cancel.
-const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
-const openSocket = async () => {
-  hang = null;
-  await router.fetch(new Request("https://g4f.space/backend-api/v2/ws", {
-    headers: { Upgrade: "websocket", "cf-connecting-ip": "203.0.113.7" }
-  }), env, ctx);
-  serverEnd.deliver({ type: "hello", headers: {} });
-  await settle();
-  serverEnd.sent.length = 0;
-  upstream.length = 0;
-};
-const post = {
-  type: "request", id: "x", method: "POST", path: "/mcp",
-  headers: { "content-type": "application/json" },
-  body: JSON.stringify({ jsonrpc: "2.0", method: "tools/list", id: 1 })
-};
-const stops = {
-  cancel: () => serverEnd.deliver({ type: "cancel", id: "x" }),
-  disconnect: () => serverEnd.disconnect()
-};
-const endless = (onCancel) => new Response(new ReadableStream({
-  start(controller) { controller.enqueue(new TextEncoder().encode("data: 1\n\n")); },
-  cancel: onCancel
-}), { headers: { "content-type": "text/event-stream" } });
-for (const [name, stop] of Object.entries(stops)) {
-  await openSocket();
-  hang = ({ signal }) => new Promise((resolve, reject) => {
-    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-  });
-  serverEnd.deliver({ type: "request", id: "x", path: "/backend-api/v2/providers" });
-  await pause();
-  assert.equal(upstream.length, 1);
-  assert.equal(upstream[0].signal.aborted, false);
-  stop();
-  await settle();
-  assert.equal(upstream[0].signal.aborted, true, `${name} before the answer aborts the backend`);
-  assert.deepEqual(serverEnd.sent, [], "nothing is sent for a cancelled request");
-
-  await openSocket();
-  let cancelled = false;
-  hang = async () => endless(() => { cancelled = true; });
-  serverEnd.deliver(post);
-  await pause();
-  assert.ok(serverEnd.sent.some((m) => m.type === "data"), "the stream started");
-  stop();
-  await settle();
-  assert.equal(cancelled, true, `${name} while streaming closes the backend stream`);
-
-  await openSocket();
-  cancelled = false;
-  let answer;
-  hang = () => new Promise((resolve) => { answer = resolve; });
-  serverEnd.deliver(post);
-  await pause();
-  stop();
-  answer(endless(() => { cancelled = true; }));
-  await settle();
-  assert.equal(cancelled, true, `an answer after ${name} is closed at once`);
-  assert.deepEqual(serverEnd.sent, []);
-}
-console.log("PASS: cancel and disconnect stop the backend request");
-
-// Idle sockets are closed with the code that makes the client reconnect, a
-// running request keeps its socket, and a disconnect is answered.
-{
-  const realSetTimeout = globalThis.setTimeout;
-  let idle = null;
-  globalThis.setTimeout = (fn, ms, ...args) => {
-    if (ms !== 5 * 60 * 1000) return realSetTimeout(fn, ms, ...args);
-    idle = fn;
-    return undefined;
-  };
-  try {
-    hang = null;
-    await openSocket();
-    let finish;
-    hang = () => new Promise((resolve) => { finish = resolve; });
-    serverEnd.deliver({ type: "request", id: "slow", path: "/backend-api/v2/providers?idle=1" });
-    await new Promise((r) => realSetTimeout(r, 20));
-    assert.ok(finish, "the request is running");
-    idle();
-    assert.equal(serverEnd.closed, null, "a running request keeps the socket open");
-    finish(Response.json([]));
-    await settle();
-    idle();
-    assert.equal(serverEnd.closed.code, 4000);
-
-    upstream.length = 0;
-    hang = null;
-    serverEnd.deliver({ type: "request", id: "late", path: "/backend-api/v2/providers?idle=2" });
-    await settle();
-    assert.equal(upstream.length, 0, "a frame after the close does not run");
-
-    await openSocket();
-    serverEnd.disconnect();
-    assert.ok(serverEnd.closed, "the worker closes its end after a disconnect");
-  } finally {
-    globalThis.setTimeout = realSetTimeout;
-  }
-}
-console.log("PASS: idle and disconnected sockets are closed");

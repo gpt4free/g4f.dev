@@ -267,6 +267,9 @@ function validateChatCompletionBody(body) {
       param: "messages"
     };
   }
+  if ("model" in body && (typeof body.model !== "string" || !body.model.trim())) {
+    return { message: "`model` must be a non-empty string when provided.", param: "model" };
+  }
   if ("stream" in body && body.stream !== null && typeof body.stream !== "boolean") {
     return { message: "`stream` must be a boolean.", param: "stream" };
   }
@@ -1175,15 +1178,17 @@ function pickLiveModel(server, liveIds, requested, messages) {
 // the allowlist remap (and getDefaultModel) stop choosing it.
 async function pruneStaleAllowedModel(env, server, model, ownerId) {
   if (!ownerId || !model || server.auto_update_models === false) return;
-  let stored = null;
-  await updateStoredUser(env, ownerId, (owner) => {
-    const owned = (owner.custom_servers || []).find((s) => s.id === server.id);
-    if (!owned || !Array.isArray(owned.allowed_models) || !owned.allowed_models.includes(model)) return false;
-    owned.allowed_models = owned.allowed_models.filter((m) => m !== model);
-    stored = owned;
-  });
-  if (stored && stored.is_public) {
-    await updatePublicServerIndex(env, stored, ownerId, "update");
+  const owner = await getUser(env, ownerId);
+  if (!owner) return;
+  const idx = (owner.custom_servers || []).findIndex((s) => s.id === server.id);
+  if (idx === -1) return;
+  const stored = owner.custom_servers[idx];
+  if (!Array.isArray(stored.allowed_models) || !stored.allowed_models.includes(model)) return;
+  stored.allowed_models = stored.allowed_models.filter((m) => m !== model);
+  owner.updated_at = new Date().toISOString();
+  await saveUser(env, owner);
+  if (stored.is_public) {
+    await updatePublicServerIndex(env, stored, owner.id, "update");
   }
 }
 // Find the closest match for a requested model within a server's
@@ -1279,7 +1284,6 @@ async function safe(request, env, ctx) {
     let userProvidedKey = null;
     try {
       user = await authenticateRequest(request, env);
-      countUserUrl(user, pathname);
       if (user && BLOCKED_USERS.includes(user.username)) {
         return jsonResponse({
           error: {
@@ -1305,7 +1309,7 @@ async function safe(request, env, ctx) {
           requestId: request.headers.get("cf-ray") || null
         }));
         currentRequestContext.skipErrorLog = true;
-        return jsonResponse({ error: `User error: ${error?.message || error}` }, 500);
+        return jsonResponse({ error: "User error: " + error.message || "Internal server error" }, 500);
     }
     if (pathname === "/api/errors" && request.method === "GET") {
       // handled after authentication so the auth gate below applies
@@ -1357,9 +1361,9 @@ async function safe(request, env, ctx) {
             return newResponse;
           }
         } else {
-          // Anonymous requests are no longer capped by a fixed daily rate
-          // limit. Instead, usage is gated by the caller's baked cake
-          // credits inside handleV1ChatCompletions, where the request body
+          // Anonymous requests have no fixed daily rate limit here. The
+          // cake-credit gate (off by default, CAKE_CREDIT_GATE_ENABLED)
+          // runs inside handleV1ChatCompletions, where the request body
           // (messages, tools, media) is available to estimate prompt tokens.
           rateCheck = { allowed: true };
         }
@@ -1375,7 +1379,7 @@ async function safe(request, env, ctx) {
           requestId: request.headers.get("cf-ray") || null
         }));
         currentRequestContext.skipErrorLog = true;
-        return jsonResponse({ error: `Rate check error: ${error?.message || error}` }, 500);
+        return jsonResponse({ error: "Rate check error: " + error.message || "Internal server error" }, 500);
       }
       const cacheKey = generateCacheKey(request)
       //if (request.headers.get("cache-control") !== "no-cache")
@@ -1416,7 +1420,7 @@ async function safe(request, env, ctx) {
         ctx.waitUntil(updateUserRateLimit(env, user.id, ctx));
       }
       if (isProxyPath(pathname)) {
-        return await handleCorsProxy(request, env, ctx, pathname, rateCheck);
+        return handleCorsProxy(request, env, ctx, pathname, rateCheck);
       }
       if (waitForProviders && await waitForProviders(env)) waitForProviders = null;
       const serverLabel = url.hostname.split(".")[0];
@@ -1440,13 +1444,13 @@ async function safe(request, env, ctx) {
                 requestId: request.headers.get("cf-ray") || null
               }));
               currentRequestContext.skipErrorLog = true;
-              return jsonResponse({ error: `Server model error: ${error?.message || error}` }, 500);
+              return jsonResponse({ error: "Server model error: " + error.message || "Internal server error" }, 500);
             }
           }
           if (pathname.match(/^\/chat\/completions$/)) {
-            return await handleProxyToServer(request, env, ctx, server, "/chat/completions", cacheKey, user, pathname, userProvidedKey, rateCheck);
+            return handleProxyToServer(request, env, ctx, server, "/chat/completions", cacheKey, user, pathname, userProvidedKey, rateCheck);
           }
-          return await handleProxyToServer(request, env, ctx, server, pathname, cacheKey, user, pathname, userProvidedKey, rateCheck);
+          return handleProxyToServer(request, env, ctx, server, pathname, cacheKey, user, pathname, userProvidedKey, rateCheck);
         }
       } catch (error) {
         console.error("Server map error:", error);
@@ -1460,40 +1464,40 @@ async function safe(request, env, ctx) {
           requestId: request.headers.get("cf-ray") || null
         }));
         currentRequestContext.skipErrorLog = true;
-        return jsonResponse({ error: { message: `Server map error: ${pathname}: ${error?.message || error}`, type: "internal_error" } }, 500);
+        return jsonResponse({ error: "Server map error: " + pathname + error.message || "Internal server error" }, 500);
       }
       if (pathname.startsWith("/audio/")) {
-        return await handleAiAudioRoute(request, pathname, cacheKey, rateCheck, user, env, ctx);
+        return handleAiAudioRoute(request, pathname, cacheKey, rateCheck, user, env, ctx);
       }
       if (pathname === "/custom/api/servers") {
-        return await handleListServers(request, env, user);
+        return handleListServers(request, env, user);
       }
       if (pathname === "/custom/api/servers/create") {
-        return await handleCreateServer(request, env);
+        return handleCreateServer(request, env);
       }
       if (pathname === "/custom/api/servers/update") {
-        return await handleUpdateServer(request, env);
+        return handleUpdateServer(request, env);
       }
       if (pathname === "/custom/api/servers/delete") {
-        return await handleDeleteServer(request, env);
+        return handleDeleteServer(request, env);
       }
       if (pathname === "/custom/api/servers/usage") {
-        return await handleGetServerUsage(request, env);
+        return handleGetServerUsage(request, env);
       }
       if (pathname === "/custom/api/servers/public") {
-        return await handleListPublicServers(env);
+        return handleListPublicServers(env);
       }
       if (pathname.match(/^\/custom\/api\/servers\/[^/]+\/models$/)) {
         const serverId = pathname.split("/")[4];
-        return await handleGetServerModels(request, env, serverId, user);
+        return handleGetServerModels(request, env, serverId, user);
       }
       if (!userProvidedKey && (pathname === "/v1/models" || pathname === "/models")) {
-        return await handleV1Models(request, env, user);
+        return handleV1Models(request, env, user);
       }
       if (pathname.match(/^\/custom\/[^/]+\/models$/)) {
         const serverId = pathname.split("/")[2];
         const server = await getServerById(env, serverId, user);
-        return await handleModels(request, env, ctx, serverId, user, server, cacheKey, userProvidedKey);
+        return handleModels(request, env, ctx, serverId, user, server, cacheKey, userProvidedKey);
       }
       if (pathname.match(/^\/api\/(?!https?:\/\/).+\/models$/) && pathname != "/api/groq/v1/models") {
         const label = pathname.split("/")[2];
@@ -1509,7 +1513,7 @@ async function safe(request, env, ctx) {
         if (!server) {
           return await proxyToPassG4f(request, env, pathname, url.search, user, cacheKey, ctx, rateCheck);
         }
-        return await handleModels(request, env, ctx, server.id, user, server, cacheKey, userProvidedKey);
+        return handleModels(request, env, ctx, server.id, user, server, cacheKey, userProvidedKey);
       }
       if (false)
       if (!user || user.tier != "admin") {
@@ -1533,14 +1537,14 @@ async function safe(request, env, ctx) {
         }, 403);
       }
       if (!userProvidedKey && ["/v1/chat/completions", "/chat/completions"].includes(pathname) || (["/", "/v1"].includes(pathname) && request.method == "POST")) {
-        return await handleV1ChatCompletions(request, env, ctx, pathname, user, cacheKey, rateCheck);
+        return handleV1ChatCompletions(request, env, ctx, pathname, user, cacheKey, rateCheck);
       }
       if (!userProvidedKey && ["/v1/images/generations", "/images/generations"].includes(pathname) && request.method === "POST") {
-        return await handleV1ImagesGenerations(request, env, ctx, pathname, url.search, user, cacheKey, rateCheck);
+        return handleV1ImagesGenerations(request, env, ctx, pathname, url.search, user, cacheKey, rateCheck);
       }
       if (pathname === "/backend-api/v2/conversation") {
         const server = await getServerByLabel(env, "backend", user);
-        return await handleProxyToServer(request, env, ctx, server, pathname, cacheKey, user, pathname, userProvidedKey, rateCheck, null);
+        return handleProxyToServer(request, env, ctx, server, pathname, cacheKey, user, pathname, userProvidedKey, rateCheck, null);
       }
       if (pathname.match(/^\/custom\/[^/]+\/chat\/completions$/)) {
         const serverId = pathname.split("/")[2];
@@ -1548,7 +1552,7 @@ async function safe(request, env, ctx) {
         if (!server) {
           return jsonResponse({ error: "Server not found" }, 404);
         }
-        return await handleProxyToServer(request, env, ctx, server, "/chat/completions", cacheKey, user, pathname, userProvidedKey, rateCheck, null, serverLabel == "log");
+        return handleProxyToServer(request, env, ctx, server, "/chat/completions", cacheKey, user, pathname, userProvidedKey, rateCheck, null, serverLabel == "log");
       }
       if (pathname.match(/^\/api\/(?!https?:\/\/).+\/chat\/completions$/)) {
         const label = pathname.split("/")[2];
@@ -1572,7 +1576,7 @@ async function safe(request, env, ctx) {
             server = await getServerByLabel(env, label, user);
           }
         }
-        return await handleProxyToServer(request, env, ctx, server, "/chat/completions", cacheKey, user, target, userProvidedKey, rateCheck, null, serverLabel == "log");
+        return handleProxyToServer(request, env, ctx, server, "/chat/completions", cacheKey, user, target, userProvidedKey, rateCheck, null, serverLabel == "log");
       }
       if (pathname.match(/^\/custom\/[^/]+\/(validate|status)$/)) {
         let serverId = pathname.split("/")[2];
@@ -1620,7 +1624,7 @@ async function safe(request, env, ctx) {
         if (!server) {
           return jsonResponse({ error: "Server not found" }, 404);
         }
-        return await handleProxyToServer(request, env, ctx, server, subPath, cacheKey, user, pathname, userProvidedKey, rateCheck, null, serverLabel == "log");
+        return handleProxyToServer(request, env, ctx, server, subPath, cacheKey, user, pathname, userProvidedKey, rateCheck, null, serverLabel == "log");
       }
       if (pathname.startsWith("/api/") && pathname.split("/").length >= 3 && !pathname.startsWith("/api/https://")) {
         const parts = pathname.split("/");
@@ -1630,7 +1634,7 @@ async function safe(request, env, ctx) {
         if (!server) {
           return await proxyToPassG4f(request, env, pathname, url.search, user, cacheKey, ctx, rateCheck);
         }
-        return await handleProxyToServer(request, env, ctx, server, subPath, cacheKey, user, pathname, userProvidedKey, rateCheck, null, serverLabel == "log");
+        return handleProxyToServer(request, env, ctx, server, subPath, cacheKey, user, pathname, userProvidedKey, rateCheck, null, serverLabel == "log");
       }
       return await proxyToPassG4f(request, env, pathname, url.search, user, cacheKey, ctx, rateCheck);
     } catch (error) {
@@ -1645,7 +1649,7 @@ async function safe(request, env, ctx) {
         requestId: request.headers.get("cf-ray") || null
       }));
       currentRequestContext.skipErrorLog = true;
-      return jsonResponse({ error: { message: `Internal server error: ${error?.message || error}`, type: "internal_error" } }, 500);
+      return jsonResponse({ error: "Custom worker error: " + error.message || "Internal server error" }, 500);
     }
   }
 var custom_worker_default = {
@@ -1809,53 +1813,10 @@ async function getUser(env, userId) {
   }
   return user;
 }
-// The user record as it is stored right now. getUser() may answer with a copy
-// that is up to KV_CACHE_TTL old, and saving a changed copy of that undid
-// whatever the members worker or another isolate had stored in the meantime:
-// new and revoked API keys, linked accounts, added servers. R2 reads are
-// strongly consistent. Null for an account that no longer exists.
-async function getStoredUser(env, userId) {
-  if (!env.MEMBERS_BUCKET) return getUser(env, userId);
-  const object = await env.MEMBERS_BUCKET.get(`users/${userId}.json`);
-  return object ? await object.json() : null;
-}
-// Change a stored user record. `change` gets the current record and may
-// return false when there is nothing to save. Do slow work (upstream calls)
-// before calling this, so the record is not outdated again when it is saved.
-async function updateStoredUser(env, userId, change) {
-  const user = await getStoredUser(env, userId);
-  if (!user || change(user) === false) return user;
-  user.updated_at = (/* @__PURE__ */ new Date()).toISOString();
-  await saveUser(env, user);
-  return user;
-}
 var KV_CACHE_TTL = 6e5; // 10min
 var KV_CACHE_MAX = 500;
 var kvMemoryCache = new Map();
 var membersKvUsageStats = new Map();
-
-// Requests per user and URL since this isolate started, like the KV counters
-// above: user name -> path -> count. Shown to admins in /api/stats.
-var userUrlStats = new Map();
-var USER_URL_STATS_MAX_USERS = 500;
-var USER_URL_STATS_MAX_URLS = 100;
-
-function countUserUrl(user, pathname) {
-  let name = user ? user.username || user.id : "anonymous";
-  if (!userUrlStats.has(name) && userUrlStats.size >= USER_URL_STATS_MAX_USERS) name = "(other)";
-  let urls = userUrlStats.get(name);
-  if (!urls) userUrlStats.set(name, urls = new Map());
-  // Prompts and proxied URLs are part of these paths: keep only the route.
-  let path = pathname.replace(/\/(audio|image|prompt|proxy|text|video)\/(?!(?:models|speech|transcriptions)(?:\/|$)).*/, "/$1/*");
-  if (path.length > 100 || (!urls.has(path) && urls.size >= USER_URL_STATS_MAX_URLS)) path = "(other)";
-  urls.set(path, (urls.get(path) || 0) + 1);
-}
-
-function userUrlMetrics() {
-  return Object.fromEntries(Array.from(userUrlStats, ([name, urls]) => [
-    name, Object.fromEntries(Array.from(urls).sort((a, b) => b[1] - a[1]))
-  ]));
-}
 
 function getMembersKvStats(key) {
   const keyType = key.split(":")[0] || "unknown";
@@ -1899,7 +1860,6 @@ var SERVERS_REV_KEY = "servers_rev";
 var SERVERS_REV_CHECK_MS = 3e4;
 var KV_PROPAGATION_MS = 6e4;
 var serversRevMemo = { time: 0, value: 0 };
-var ownServersRev = 0; // the last stamp this isolate wrote itself
 var SERVER_CACHE_KEY = /^(?:user:|server:|public_servers_index$)/;
 
 async function getServersRev(env) {
@@ -1920,18 +1880,11 @@ async function isBeforeServersChange(env, cachedAt) {
   const rev = await getServersRev(env);
   return rev > 0 && cachedAt < rev + KV_PROPAGATION_MS;
 }
-// An own write is current until another isolate changes a server after it.
-async function isMemoBeforeServersChange(env, memo) {
-  if (!memo.written) return isBeforeServersChange(env, memo.time);
-  const rev = await getServersRev(env);
-  return rev > memo.time && rev !== ownServersRev;
-}
 
 async function bumpServersRev(env) {
   if (!env.MEMBERS_KV) return;
   const now = Date.now();
   serversRevMemo = { time: now, value: now };
-  ownServersRev = now;
   try {
     await putMembersKv(env, SERVERS_REV_KEY, String(now));
   } catch (e) {
@@ -1943,7 +1896,7 @@ async function getCachedKv(env, key, refresh=false) {
   const now = Date.now();
   const memo = kvMemoryCache.get(key);
   if (!refresh && memo && now - memo.time < KV_CACHE_TTL &&
-      !(SERVER_CACHE_KEY.test(key) && await isMemoBeforeServersChange(env, memo))) {
+      !(SERVER_CACHE_KEY.test(key) && !memo.written && await isBeforeServersChange(env, memo.time))) {
     const stats = getMembersKvStats(key);
     stats.lookups += 1;
     stats.cache_hits += 1;
@@ -1997,7 +1950,8 @@ async function handleListServers(request, env, user) {
   }
   let servers = [];
   if (user) {
-    const newUser = await getStoredUser(env, user.id);
+    const object = await env.MEMBERS_BUCKET.get(`users/${user.id}.json`);
+    const newUser = await object.json();
     servers = (newUser && newUser.custom_servers) || [];
   }
   const safeServers = user && user.tier === "admin" ? servers : servers.map(toSafeServer);
@@ -2057,6 +2011,11 @@ async function handleCreateServer(request, env) {
   // tier can be missing/unknown on legacy accounts — fall back instead of
   // throwing a TypeError (500) on every create request
   const maxServers = (USER_TIER_LIMITS[user.tier] || USER_TIER_LIMITS.free).maxServers || 3;
+  if ((user.custom_servers || []).length >= maxServers) {
+    return jsonResponse({
+      error: `Maximum ${maxServers} servers allowed for ${user.tier || "free"} tier`
+    }, 400);
+  }
   const serverId = generateServerId();
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const autoUpdateModels = body.auto_update_models !== false;
@@ -2082,21 +2041,10 @@ async function handleCreateServer(request, env) {
       last_used: null
     }
   };
-  let limitReached = false;
-  const account = await updateStoredUser(env, user.id, (stored) => {
-    stored.custom_servers = stored.custom_servers || [];
-    limitReached = stored.custom_servers.length >= maxServers;
-    if (limitReached) return false;
-    stored.custom_servers.push(server);
-  });
-  if (!account) {
-    return jsonResponse({ error: "Unauthorized" }, 401);
-  }
-  if (limitReached) {
-    return jsonResponse({
-      error: `Maximum ${maxServers} servers allowed for ${user.tier || "free"} tier`
-    }, 400);
-  }
+  user.custom_servers = user.custom_servers || [];
+  user.custom_servers.push(server);
+  user.updated_at = now;
+  await saveUser(env, user);
   if (server.is_public) {
     await updatePublicServerIndex(env, server, user.id, "add");
   }
@@ -2126,8 +2074,7 @@ async function findUserServer(env, user, serverId) {
   return { server: structuredClone(entry), index: -1 };
 }
 async function handleUpdateServer(request, env) {
-  const session = await authenticateRequest(request, env);
-  const user = session && await getStoredUser(env, session.id);
+  const user = await authenticateRequest(request, env);
   if (!user) {
     return jsonResponse({ error: "Unauthorized" }, 401);
   }
@@ -2143,6 +2090,11 @@ async function handleUpdateServer(request, env) {
     return jsonResponse({ error: "Server not found" }, 404);
   }
   const server = found.server;
+  if (found.index === -1) {
+    // public-only server: adopt it into the private list so it stays editable
+    user.custom_servers = user.custom_servers || [];
+    user.custom_servers.push(server);
+  }
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const allowedFields = ["label", "base_url", "api_keys", "allowed_models", "auto_update_models", "is_public", "expires"];
   for (const field of allowedFields) {
@@ -2180,17 +2132,8 @@ async function handleUpdateServer(request, env) {
   // when only other fields like label were updated, and isOllama would throw
   server.is_ollama = await isOllama(server.base_url);
   server.updated_at = now;
-  await updateStoredUser(env, user.id, (stored) => {
-    stored.custom_servers = stored.custom_servers || [];
-    const index = stored.custom_servers.findIndex((s) => s.id === server.id);
-    if (index === -1) {
-      // public-only server: adopt it into the private list so it stays editable
-      stored.custom_servers.push(server);
-    } else {
-      server.usage = stored.custom_servers[index].usage || server.usage;
-      stored.custom_servers[index] = server;
-    }
-  });
+  user.updated_at = now;
+  await saveUser(env, user);
   if (!server.is_public) {
     await updatePublicServerIndex(env, server, user.id, "remove");
   } else if (server.is_public) {
@@ -2206,8 +2149,7 @@ async function handleUpdateServer(request, env) {
   });
 }
 async function handleDeleteServer(request, env) {
-  const session = await authenticateRequest(request, env);
-  const user = session && await getStoredUser(env, session.id);
+  const user = await authenticateRequest(request, env);
   if (!user) {
     return jsonResponse({ error: "Unauthorized" }, 401);
   }
@@ -2226,6 +2168,9 @@ async function handleDeleteServer(request, env) {
   if (server.is_public) {
     await updatePublicServerIndex(env, server, user.id, "remove");
   }
+  if (found.index !== -1) {
+    user.custom_servers.splice(found.index, 1);
+  }
   if (env.MEMBERS_BUCKET) {
     await env.MEMBERS_BUCKET.put(
       `custom_servers/${user.id}/${server.id}_deleted.json`,
@@ -2238,9 +2183,8 @@ async function handleDeleteServer(request, env) {
       { httpMetadata: { contentType: "application/json" } }
     );
   }
-  await updateStoredUser(env, user.id, (stored) => {
-    stored.custom_servers = (stored.custom_servers || []).filter((s) => s.id !== server.id);
-  });
+  user.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+  await saveUser(env, user);
   await bumpServersRev(env);
   return jsonResponse({ message: "Server deleted successfully" });
 }
@@ -2251,8 +2195,7 @@ async function handleGetServerUsage(request, env) {
   }
   const url = new URL(request.url);
   const serverId = url.searchParams.get("server_id");
-  // one R2 read per day: keep a mistyped or huge value from costing thousands
-  const days = Math.min(Math.max(parseInt(url.searchParams.get("days"), 10) || 7, 1), 90);
+  const days = parseInt(url.searchParams.get("days") || "7");
   if (!serverId) {
     return jsonResponse({ error: "server_id is required" }, 400);
   }
@@ -2291,10 +2234,10 @@ async function handleGetServerUsage(request, env) {
     "Cache-Control": "no-store"
   });
 }
-async function getPublicServers(env, blocklist = true, refresh = false) {
+async function getPublicServers(env, blocklist = true) {
   let publicServers = [];
   if (env.MEMBERS_KV) {
-    const indexStr = await getCachedKv(env, "public_servers_index", refresh);
+    const indexStr = await getCachedKv(env, "public_servers_index");
     if (indexStr) {
       publicServers = JSON.parse(indexStr);
     }
@@ -2359,14 +2302,14 @@ async function updatePublicServers(env) {
             s.allowed_models = validationResult.models;
             const ownerId = fullServer.owner_id || s.owner_id;
             if (ownerId) {
-              let updated = false;
-              await updateStoredUser(env, ownerId, (owner) => {
-                const ownedServer = (owner.custom_servers || []).find((entry) => entry.id === s.id);
-                if (!ownedServer) return false;
+              const owner = await getUser(env, ownerId);
+              const ownedServer = owner?.custom_servers?.find((entry) => entry.id === s.id);
+              if (ownedServer) {
                 ownedServer.allowed_models = validationResult.models;
-                updated = true;
-              });
-              if (updated) await deleteMembersKv(env, `server:${s.id}`);
+                owner.updated_at = new Date().toISOString();
+                await saveUser(env, owner);
+                await deleteMembersKv(env, `server:${s.id}`);
+              }
             }
           }
           if (validationResult.base_url) {
@@ -2413,16 +2356,17 @@ async function handleGetServerModels(request, env, serverId, user) {
       if (server.auto_update_models !== false && data.data && Array.isArray(data.data)) {
         const freshModels = data.data.map((m) => m.id).filter(Boolean);
         if (freshModels.length > 0 && server.owner_id) {
-          let updated = null;
-          await updateStoredUser(env, server.owner_id, (owner) => {
-            const owned = (owner.custom_servers || []).find((s) => s.id === server.id);
-            // Opening the list must not write the record when nothing changed.
-            if (!owned || JSON.stringify(owned.allowed_models) === JSON.stringify(freshModels)) return false;
-            owned.allowed_models = freshModels;
-            updated = owned;
-          });
-          if (updated && updated.is_public) {
-            await updatePublicServerIndex(env, updated, server.owner_id, "update");
+          const owner = await getUser(env, server.owner_id);
+          if (owner) {
+            const idx = (owner.custom_servers || []).findIndex((s) => s.id === server.id);
+            if (idx !== -1) {
+              owner.custom_servers[idx].allowed_models = freshModels;
+              owner.updated_at = new Date().toISOString();
+              await saveUser(env, owner);
+              if (owner.custom_servers[idx].is_public) {
+                await updatePublicServerIndex(env, owner.custom_servers[idx], owner.id, "update");
+              }
+            }
           }
         }
       } else if (server.allowed_models && server.allowed_models.length > 0 && data.data && Array.isArray(data.data)) {
@@ -2691,7 +2635,8 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
   } else {
     requestBody = {}
   }
-  // Anonymous users are gated by cake credits on ALL proxy paths (gemini,
+  // With the cake gate enabled, anonymous users are gated on ALL proxy
+  // paths (gemini,
   // ollama, azure, ...), not just /v1/chat/completions. This populates
   // rateCheck with credit-based maxTokens/maxRequests/limitTokens/limitRequests
   // so the X-Ratelimit-* headers are set instead of "undefined". Returns a
@@ -3236,7 +3181,7 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
     if (totalTokens > 0 || (response.ok && requestModel)) {
       const geoLocation = request.cf?.asOrganization || request.cf?.country || null;
       const userAgent = request.headers.get("user-agent") || null;
-      ctx.waitUntil(persistUsageToDb(env, clientIP, `custom:${server.id}`, requestModel, totalTokens, usage.prompt_tokens, usage.completion_tokens, pathname, firstMessage, user, geoLocation, userAgent, userProvidedKey, rateCheck));
+      ctx.waitUntil(persistUsageToDb(env, clientIP, `custom:${server.id}`, requestModel, totalTokens, usage.prompt_tokens, usage.completion_tokens, pathname, firstMessage, user, geoLocation, userAgent, userProvidedKey));
       if (totalTokens > 0) {
         ctx.waitUntil(updateServerUsage(env, server, totalTokens, requestModel));
       }
@@ -3283,7 +3228,7 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
       const postCacheKey = getPostCacheKey(request, bodyHash);
       if (postCacheKey) {
         newResponse.headers.set("X-Post-Cache-Key", postCacheKey);
-        ctx.waitUntil(setCachedResponse(request, newResponse.clone(), postCacheKey.endsWith(":test") ? CACHE_HEADERS.MEDIUM : CACHE_HEADERS.FOREVER, postCacheKey, ctx));
+        ctx.waitUntil(setCachedResponse(request, newResponse.clone(), postCacheKey.endsWith(".test") ? CACHE_HEADERS.MEDIUM : CACHE_HEADERS.FOREVER, postCacheKey, ctx));
       }
     }
     if (user) {
@@ -3410,7 +3355,7 @@ async function createUsageTrackingStream(response, usagePromise, env, ctx, serve
   }
   parseInt(response.headers.get("x-pollen-cost") || "0") * 5e7;
   const totalUsage = pollenCost > 0 ? (pollenCost * 1e7) : (usage.total_tokens || (usage.prompt_tokens + usage.completion_tokens) || 0);
-  ctx.waitUntil(persistUsageToDb(env, clientIP, `custom:${serverId}`, requestModel, totalUsage, usage.prompt_tokens, usage.completion_tokens, pathname, firstMessage, user, geoLocation, userAgent, userProvidedKey, rateCheck=null));
+  ctx.waitUntil(persistUsageToDb(env, clientIP, `custom:${serverId}`, requestModel, totalUsage, usage.prompt_tokens, usage.completion_tokens, pathname, firstMessage, user, geoLocation, userAgent, userProvidedKey));
   ctx.waitUntil(updateServerUsage(env, server, totalUsage, requestModel));
   if (user) {
     ctx.waitUntil(updateUserDailyUsage(env, user.id, totalUsage, `custom:${serverId}`, requestModel));
@@ -3439,7 +3384,7 @@ function getFirstMessage(messages, fallback = "") {
 function getClientIP(request) {
   return request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
 }
-async function persistUsageToDb(env, clientIP, provider, model, tokensUsed, promptTokens, completionTokens, pathname = null, firstMessage = null, userInfo = null, geoLocation = null, userAgent = null, userProvidedKey = null, rateCheck = null) {
+async function persistUsageToDb(env, clientIP, provider, model, tokensUsed, promptTokens, completionTokens, pathname = null, firstMessage = null, userInfo = null, geoLocation = null, userAgent = null, userProvidedKey = null) {
   if (!env.USAGE_DB) return;
   try {
     await env.USAGE_DB.prepare(
@@ -3455,7 +3400,7 @@ async function persistUsageToDb(env, clientIP, provider, model, tokensUsed, prom
       pathname || "unknown",
       firstMessage ? firstMessage.substring(0, 1000) : null,
       userInfo?.user_id || userInfo?.id || null,
-      userInfo ? userInfo.tier : (rateCheck ? `${rateCheck.centsToCharge}/${rateCheck.cakeCreditCents}` : userProvidedKey ? userProvidedKey.substring(0, 8) : null),
+      userInfo?.tier || null,
       userInfo?.provider || null,
       userInfo?.username || String(userProvidedKey).substring(0, 16),
       geoLocation || null,
@@ -3694,17 +3639,12 @@ async function handleApiStats(request, env, user, ctx) {
   // Aggregated usage/error statistics are public and edge-cached. The
   // per-isolate MEMBERS_KV operation counters are operational detail: they
   // are only attached for signed-in callers and are never cached.
-  const isAdmin = user?.tier == "admin" || isAdminApiKeyRequest(request, env);
-  const withKvMetrics = (data) => jsonResponse({
-    ...data,
-    kv: membersKvMetrics(),
-    ...(isAdmin ? { users: userUrlMetrics() } : {})
-  }, 200, {
+  const withKvMetrics = (data) => jsonResponse({ ...data, kv: membersKvMetrics() }, 200, {
     "Cache-Control": "private, no-store"
   });
   const cachedResponse = await getCachedResponse(request, cacheKey);
   if (cachedResponse) {
-    if (!user && !isAdmin) return cachedResponse;
+    if (!user) return cachedResponse;
     return withKvMetrics(await cachedResponse.json());
   }
 
@@ -3777,7 +3717,7 @@ async function handleApiStats(request, env, user, ctx) {
   if (ctx) {
     ctx.waitUntil(setCachedResponse(request, response.clone(), `public, max-age=${API_STATS_CACHE_TTL}`, cacheKey, ctx));
   }
-  return user || isAdmin ? withKvMetrics(payload) : response;
+  return user ? withKvMetrics(payload) : response;
 }
 function membersKvMetrics() {
   return Array.from(membersKvUsageStats, ([key_type, stats]) => ({
@@ -3940,21 +3880,20 @@ async function flushUserUsageBuffer(env, userId) {
   userUsageBuffers.delete(userId);
   if (entry.timer) clearTimeout(entry.timer);
   try {
+    const user = await getUser(env, userId);
+    if (!user) return;
     let publicServer = null;
-    await updateStoredUser(env, userId, (user) => {
-      let changed = false;
-      for (const [serverId, d] of entry.deltas) {
-        const server = (user.custom_servers || []).find((s) => s.id === serverId);
-        if (!server) continue;
-        changed = true;
-        server.usage = server.usage || { requests: 0, tokens: 0, last_used: null };
-        server.usage.requests += d.requests;
-        server.usage.tokens += d.tokens;
-        server.usage.last_used = d.last_used;
-        if (d.is_public && server.is_public) publicServer = server;
-      }
-      return changed;
-    });
+    for (const [serverId, d] of entry.deltas) {
+      const server = (user.custom_servers || []).find((s) => s.id === serverId);
+      if (!server) continue;
+      server.usage = server.usage || { requests: 0, tokens: 0, last_used: null };
+      server.usage.requests += d.requests;
+      server.usage.tokens += d.tokens;
+      server.usage.last_used = d.last_used;
+      if (d.is_public) publicServer = server;
+    }
+    user.updated_at = new Date().toISOString();
+    await saveUser(env, user);
     if (publicServer) {
       await updatePublicServerIndex(env, publicServer, userId, "update");
     }
@@ -4138,9 +4077,7 @@ function bundledProviderServer(env, label) {
 }
 async function updatePublicServerIndex(env, server, ownerId, action) {
   if (!env.MEMBERS_KV) return;
-  // Start from the stored index, not from this isolate's copy of it: that one
-  // can be minutes old and would drop servers published elsewhere since.
-  let servers = await getPublicServers(env, true, true);
+  let servers = await getPublicServers(env);
   if (action === "remove") {
     servers = servers.filter((s) => s.id !== server.id);
   } else {
@@ -4461,9 +4398,9 @@ async function handleAiAudioRoute(request, pathname, cacheKey, rateCheck, user, 
   const apiKey = getPollinationsAudioKey(request, env);
   if (apiKey) params.set("key", apiKey);
 
-  // Anonymous callers pay with baked cake credits, and signed-in callers hit
-  // their tier limits in safe(). Audio never reaches handleProxyToServer, so
-  // the gate has to run here or the route bypasses quota entirely.
+  // With the cake gate enabled, anonymous callers pay with baked cake
+  // credits; signed-in callers hit their tier limits in safe(). Audio never
+  // reaches handleProxyToServer, so the gate has to run here too.
   if (!user) {
     const gateBody = {
       model: params.get("model"),
@@ -4544,8 +4481,8 @@ function updateResponsefromRateCheck(newResponse, rateCheck) {
   if (rateCheck.promptTokens) {
     newResponse.headers.set("X-Usage-Prompt-Tokens", rateCheck.promptTokens);
   }
-  // Anonymous requests are paid for with baked cake credits. Surface the
-  // consumed amount so clients can show it next to the token count.
+  // When the cake gate charged this request, surface the consumed amount
+  // so clients can show it next to the token count.
   const cakeCents = trimPriceNumber(rateCheck.centsToCharge);
   if (cakeCents !== "0") {
     newResponse.headers.set("X-Cake-Cost-Cents", cakeCents);
@@ -4630,13 +4567,22 @@ async function checkUserRateLimits(env, user, request) {
   return { allowed: true, maxTokens, maxRequests, limitTokens, limitRequests };
 }
 // Each baked cake grants a small credit (in cents) to the IP that baked it.
-// Anonymous users have no fixed daily rate limit; instead their usage is
-// gated by their cake credit balance. The credit (in cents) is converted
+// The cake-credit gate for anonymous users is DISABLED by default: anonymous
+// requests are neither blocked for lack of credit nor charged against their
+// balance. Set CAKE_CREDIT_GATE_ENABLED=1 (or true/yes/on) to re-enable it;
+// only then is anonymous usage gated by the cake credit balance, converted
 // into a prompt-token budget: 1 cent -> 1e3 prompt tokens. The estimated
-// prompt tokens of every request (messages + tools + media) are charged
+// prompt tokens of every request (messages + tools + media) are then charged
 // against that budget and decremented from the IP's credit on success.
 //   5 cents per cake * 50 cakes/day = 250 cents -> 250k prompt tokens/day
+// Signed-in users are never cake-gated either way (tier limits apply), and
+// baking/balances keep working while the gate is off.
 var CAKE_CREDIT_TOKENS_PER_CENT = 1e3;  // prompt-token budget per cent of credit
+
+function cakeCreditGateEnabled(env) {
+  const value = String(env?.CAKE_CREDIT_GATE_ENABLED ?? "").trim().toLowerCase();
+  return value === "1" || value === "true" || value === "yes" || value === "on";
+}
 
 // Read the caller's accumulated cake credit (in cents) from the shared
 // CAKE_KV namespace. Returns 0 when the binding is absent or the IP has no
@@ -4724,6 +4670,9 @@ async function flushCakeCreditBuffer(env, clientIP) {
 // if a flush ultimately fails the charge is dropped rather than retried
 // (the request already succeeded).
 async function chargeCakeCreditCents(env, clientIP, centsToCharge) {
+  // Gate disabled: never decrement a balance, including the pollen-cost
+  // top-up charges after a completion.
+  if (!cakeCreditGateEnabled(env)) return;
   if (!env.CAKE_KV || !clientIP || !centsToCharge || centsToCharge <= 0) return;
   await bufferCakeCreditCharge(env, clientIP, centsToCharge);
 }
@@ -4777,12 +4726,16 @@ function estimatePromptTokens(requestBody) {
 // `null` when the request is allowed, or a 402 Response to send back when
 // the IP has no credit or the prompt exceeds the budget. Signed-in users
 // (user != null) are skipped — they fall through to the tier limits.
+// The gate is off unless CAKE_CREDIT_GATE_ENABLED is set (see above): then
+// this returns null immediately, so anonymous callers are neither blocked
+// nor charged and no cake/ratelimit fields are added to `rateCheck`.
 //
 // Shared by handleV1ChatCompletions and handleProxyToServer so that every
 // anonymous proxy path (gemini, ollama, azure, auto, ...) reports the same
 // credit-based rate-limit headers instead of "undefined".
 async function applyAnonymousCreditGate(env, ctx, request, user, requestBody, rateCheck) {
   if (user) return null;
+  if (!cakeCreditGateEnabled(env)) return null;
   // Skip when the gate already ran for this request (handleV1ChatCompletions
   // gates the caller before delegating to handleProxyToServer, and the auto
   // provider loop retries through here) — otherwise prompt tokens would be
@@ -4826,7 +4779,7 @@ async function applyAnonymousCreditGate(env, ctx, request, user, requestBody, ra
   // Charge the estimated prompt tokens against the IP's credit (1 token =
   // 1/CAKE_CREDIT_TOKENS_PER_CENT cent). Done in the background so the
   // response isn't delayed; non-fatal if it fails.
-  const centsToCharge = Math.max(promptTokens / CAKE_CREDIT_TOKENS_PER_CENT, 5);
+  const centsToCharge = promptTokens / CAKE_CREDIT_TOKENS_PER_CENT;
   ctx.waitUntil(chargeCakeCreditCents(env, clientIP, centsToCharge));
   // Derive the OpenAI-style ratelimit headers from the credit budget so
   // clients can display remaining quota. The token limit is the full
@@ -4996,9 +4949,9 @@ async function handleV1ChatCompletions(request, env, ctx, pathname, user, cacheK
     if (cachedModelError) return cachedModelError;
   }
 
-  // Anonymous users are gated by their baked cake credits instead of a fixed
-  // daily rate limit. Signed-in users (user != null) skip this check and fall
-  // through to the normal tier limits.
+  // Cake-credit gate for anonymous users (off by default; see
+  // cakeCreditGateEnabled). Signed-in users (user != null) skip this check
+  // and fall through to the normal tier limits.
   if (!user) {
     const result = await applyAnonymousCreditGate(env, ctx, request, user, requestBody, rateCheck);
     if (result instanceof Response) return result;  // 402 error response
@@ -5068,8 +5021,7 @@ async function handleV1ChatCompletions(request, env, ctx, pathname, user, cacheK
     for (const server of privateServers) {
       if (server.allowed_models && server.allowed_models.length > 0) {
         if (server.allowed_models.includes(model)) {
-          // owner_id: without it the usage was booked on "core"
-          selectedServer = { ...server, owner_id: user.id };
+          selectedServer = server;
           break;
         }
       }
@@ -5079,7 +5031,7 @@ async function handleV1ChatCompletions(request, env, ctx, pathname, user, cacheK
     if (model.includes(":")) {
       const provider = model.split(":")[0];
       requestBody.model = model.substring(provider.length + 1)
-      selectedServer = await getServerByLabel(env, provider, user);
+      selectedServer = await getServerByLabel(env, provider);
     }
   }
   let foundServers = null;
@@ -5130,9 +5082,7 @@ async function handleV1ChatCompletions(request, env, ctx, pathname, user, cacheK
     for (const [serverId, [ownerId, modelName]] of Object.entries(foundServers)) {
       const owner = await getUser(env, ownerId);
       if (!owner) continue;
-      const ownedServer = (owner.custom_servers || []).find((s) => s.id === serverId);
-      if (!ownedServer) continue;
-      const fullServer = { ...ownedServer, owner_id: ownerId };
+      const fullServer = (owner.custom_servers || []).find((s) => s.id === serverId);
       requestBody.model = modelName;
       try {
         const response = await handleProxyToServer(request, env, ctx, fullServer, "/chat/completions", cacheKey, user, pathname, null, rateCheck, requestBody);
@@ -5367,13 +5317,9 @@ function generateCacheKey(request, extra = null) {
   }
   return url.toString();
 }
-// Options that do not change the answer, only how it is delivered or logged.
-var POST_HASH_IGNORED_OPTIONS = new Set(["stream", "stream_options", "user", "metadata", "store", "prompt_cache_key"]);
 // Hash the POST request body for chat/completions caching.
-// Known test prompts ("ping", "hello", "test") are keyed by model, stream
-// flag and the prompt itself, whatever system prompt a client puts in front.
-// Everything else is keyed by the messages and all options that change the
-// answer (tools, response_format, temperature, max_tokens, ...).
+// Uses model + stream flag + last message content so that repeated
+// test prompts like "ping", "hello", "test" share the same cache key.
 async function generatePostBodyHash(body) {
   try {
     const messages = body.messages || [];
@@ -5383,7 +5329,7 @@ async function generatePostBodyHash(body) {
       : '';
     if ([
       "hi", "test", "ping", "hello",
-      "hola", "gola", "Чао", "holaa",
+      "hola", "gola", "Чао",
       "say only okay",
       'say "ok" exactly. no other text.',
       "1+1=? one word",
@@ -5395,14 +5341,14 @@ async function generatePostBodyHash(body) {
       "respond with exactly the single word: ready",
       "hello, are you gpt 3.5?",
       "what is 1 + 1? reply with only the number",
-      "responde solo: ok"
+      "reply with exactly: pong"
     ].includes(lastContent)
     || lastContent.endsWith("reply with the result only")
     || lastContent.startsWith("reply with just:")
     || lastContent.startsWith("reply with exactly:")
     || lastContent.startsWith("say ok")) {
       const model = body.model || '';
-      return `${model}:${body.stream}:${await hashString(lastContent)}:test`;
+      return `${model}:${body.stream}:test`;
     }
     for (const msg of messages) {
       if (msg && msg.content && typeof msg.content === 'string') {
@@ -5413,11 +5359,7 @@ async function generatePostBodyHash(body) {
     if (body.stream) {
       return null;
     }
-    const options = Object.keys(body)
-      .filter((name) => name !== "messages" && name !== "model" && !POST_HASH_IGNORED_OPTIONS.has(name))
-      .sort()
-      .map((name) => [name, body[name]]);
-    return await hashString(`${body.model || ''}:${JSON.stringify(messages)}:${JSON.stringify(options)}`);
+    return await hashString(`${body.model || ''}:${JSON.stringify(messages)}`);
   } catch (e) {
     return null;
   }

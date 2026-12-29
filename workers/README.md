@@ -371,11 +371,6 @@ from whichever Worker currently owns them before switching modes.
 
 ## Configuration reference
 
-Signed-in callers also get `kv`: KV gets (`kv_reads`), puts (`kv_writes`) and
-deletes per key type. Admins also get `users`: user -> path -> request count.
-Both cover the API worker only, are kept in memory and count since the
-answering isolate started.
-
 ### API worker — `wrangler-custom.toml`
 
 | Binding | Type | Purpose |
@@ -404,6 +399,7 @@ Both modules are bundled into the root router or can be deployed separately
 | `CHALLENGE_SECRET` | secret | AES-GCM key material for sealing challenges |
 | `CHALLENGE_JWT_SECRET` | secret | HS256 signing secret shared with the cake worker for `/cake/redeem` |
 | `ADMIN_API_KEY` | secret (optional) | Admin endpoints: `Authorization: Bearer` (preferred) or `?admin_api_key=` |
+| `CAKE_CREDIT_GATE_ENABLED` | var | Cake-credit gate for anonymous API users. Disabled by default (`0`/unset): anonymous requests are neither blocked nor charged cake credits. Set `1` to re-enable. Signed-in tier limits are unaffected |
 | `CAKE_DIFFICULTY` | var | Leading zero bits required for a proof-of-work cake |
 | `CAKE_CREDIT_CENTS` | var | Credit per accepted cake/challenge |
 | `CAKE_PER_IP_PER_DAY` | var | Daily bake limit per IP |
@@ -427,7 +423,7 @@ The dedicated hosts accept bare paths (`https://cake.g4f.space/status`,
 `/cake/*` and `/challenge/*` paths on `g4f.space` for compatibility.
 
 Admin endpoints (`GET /cake/credit/:ip`, `DELETE /challenge/translations`,
-`GET /challenge/translations/check`, `GET /api/errors`, `GET /api/stats`) accept
+`GET /challenge/translations/check`, `GET /api/errors`) accept
 `ADMIN_API_KEY` as `Authorization: Bearer <key>` — preferred — or as
 `?admin_api_key=<key>` for tools that cannot set headers. URL parameters
 land in logs and browser history, so prefer the header; the parameter is

@@ -4,6 +4,8 @@
 // to a provider module, skipping the API worker's auth/credit gate
 // (anonymous 402 became 200). Only router-signed counters count as internal
 // passes now; unsigned/bogus ones are stripped and the request is gated.
+// The cake gate is off by default, so the gate assertions below run with
+// CAKE_CREDIT_GATE_ENABLED=1; a separate test covers the default.
 //
 // Run with: node --test workers/router-worker-hop.test.mjs
 
@@ -20,14 +22,14 @@ globalThis.caches = {
 };
 
 const ctx = { waitUntil() {} };
-const env = { ROUTER_HOP_SECRET: "test-hop-secret" };
+const env = { ROUTER_HOP_SECRET: "test-hop-secret", CAKE_CREDIT_GATE_ENABLED: "1" };
 const CHAT_URL = "https://g4f.space/api/pollinations/chat/completions";
 const CHAT_BODY = JSON.stringify({
   model: "openai",
   messages: [{ role: "user", content: "hi" }]
 });
 
-async function postChat(headers) {
+async function postChat(headers, requestEnv = env) {
   const upstream = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
@@ -46,7 +48,7 @@ async function postChat(headers) {
       method: "POST",
       headers: { "Content-Type": "application/json", ...headers },
       body: CHAT_BODY
-    }), env, ctx);
+    }), requestEnv, ctx);
     return { response, upstream };
   } finally {
     globalThis.fetch = originalFetch;
@@ -78,6 +80,15 @@ test("a signature for a different hop count does not verify", async () => {
     "x-g4f-worker-hop": "3"
   });
   assert.equal(response.status, 402);
+});
+
+test("cake gate disabled by default: anonymous is not blocked or charged", async () => {
+  const { response } = await postChat(
+    { "x-g4f-worker-hop": "3" },
+    { ROUTER_HOP_SECRET: "test-hop-secret" }
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-cake-cost-cents"), null);
 });
 
 test("signed internal hop=3 still reaches the provider directly", async () => {

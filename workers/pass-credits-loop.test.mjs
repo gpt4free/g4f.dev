@@ -26,7 +26,8 @@ const SESSION = "gfs_pass-credits-session";
 const USER = { id: "user_pc", username: "creditor", tier: "pro", custom_servers: [] };
 const IP = "203.0.113.7";
 
-function makeEnv() {
+let lastCakes;
+function makeEnv(extra = {}) {
   const kv = new Map();
   kv.set(`session:${SESSION}`, JSON.stringify({
     user_id: USER.id,
@@ -34,12 +35,13 @@ function makeEnv() {
   }));
   kv.set(`user:${USER.id}`, JSON.stringify(USER));
   const cakes = new Map([[`cakes:credit:${IP}`, "5"]]);
+  lastCakes = cakes;
   const store = (map) => ({
     async get(key) { return map.has(key) ? map.get(key) : null; },
     async put(key, value) { map.set(key, String(value)); },
     async delete(key) { map.delete(key); }
   });
-  return { PASS_API_KEY: "pass-secret", MEMBERS_KV: store(kv), CAKE_KV: store(cakes) };
+  return { PASS_API_KEY: "pass-secret", MEMBERS_KV: store(kv), CAKE_KV: store(cakes), ...extra };
 }
 
 const pending = [];
@@ -58,7 +60,7 @@ globalThis.fetch = async (url, init = {}) => {
   return Response.json({ error: { message: `unexpected fetch ${target}` } }, { status: 404 });
 };
 
-async function chat({ signedIn = false, headers = {} } = {}) {
+async function chat({ signedIn = false, headers = {}, env: extraEnv = {} } = {}) {
   calls = [];
   const response = await worker.fetch(
     new Request("https://g4f.space/v1/chat/completions", {
@@ -71,7 +73,7 @@ async function chat({ signedIn = false, headers = {} } = {}) {
       },
       body: JSON.stringify({ model: "someprovider:some-model", messages: [{ role: "user", content: "hi" }] })
     }),
-    makeEnv(),
+    makeEnv(extraEnv),
     ctx
   );
   await Promise.all(pending.splice(0));
@@ -84,15 +86,26 @@ const passHeaders = () => {
   return passCalls[0].init.headers;
 };
 
-// 1. Anonymous: cake credit in cents, balance and this request's charge.
+// 1. Anonymous, cake gate disabled by default: balance reported for the
+// log, but nothing charged and the balance is untouched.
 let response = await chat({ headers: { "x-credits": "999", "x-credits-used": "0" } });
 assert.equal(response.status, 200);
 let headers = passHeaders();
 assert.equal(headers.get("x-g4f-pass-hop"), "1");
 assert.equal(headers.get("x-credits-unit"), "cents");
 assert.equal(headers.get("x-credits"), "5", "the real balance, not the client's 999");
-assert.ok(Number(headers.get("x-credits-used")) > 0, "the prompt is charged");
-console.log("PASS: anonymous pass request carries cake credits and the hop marker");
+assert.equal(headers.get("x-credits-used"), "0", "gate off: nothing charged");
+assert.equal(lastCakes.get(`cakes:credit:${IP}`), "5", "balance unchanged");
+console.log("PASS: anonymous pass request is not cake-charged by default");
+
+// 1b. CAKE_CREDIT_GATE_ENABLED=1 re-enables charging.
+response = await chat({ env: { CAKE_CREDIT_GATE_ENABLED: "1" } });
+assert.equal(response.status, 200);
+headers = passHeaders();
+assert.equal(headers.get("x-credits-unit"), "cents");
+assert.equal(headers.get("x-credits"), "5");
+assert.ok(Number(headers.get("x-credits-used")) > 0, "gate on: the prompt is charged");
+console.log("PASS: CAKE_CREDIT_GATE_ENABLED=1 re-enables cake charging");
 
 // 2. Signed in: tier tokens left in the day window and used in it (a fresh
 //    pro user: the full 2e7 left, none used), never the client's values.

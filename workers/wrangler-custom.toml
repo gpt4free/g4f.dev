@@ -88,6 +88,8 @@ POLLINATIONS_WORKER_URL = "https://pollinations.g4f.space"
 OLLAMA_WORKER_URL = "https://ollama.g4f.space"
 OPENROUTER_WORKER_URL = "https://openrouter.g4f.space"
 GEMINI_WORKER_URL = "https://gemini.g4f.space"
+# Cake-credit gate for anonymous users: disabled (set "1" to re-enable).
+CAKE_CREDIT_GATE_ENABLED = "0"
 
 # Scheduled triggers: refresh the public servers index (validation + model
 # auto-update) via updatePublicServers() in the scheduled handler. DB

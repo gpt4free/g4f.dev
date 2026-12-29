@@ -100,7 +100,7 @@ GEMINI_WORKER_URL = "https://gemini.g4f.space"
 # Set POLLINATIONS_ACCOUNT_KEY to a separate sk_ secret with account:keys:
 #   npx wrangler secret put POLLINATIONS_ACCOUNT_KEY
 POLLINATIONS_KEY_ID = "udAgkmDyDv1RhpHWrF2Az9insQWi0Q3X"
-POLLINATIONS_MIN_POLLEN_BUDGET = "0.001"
+POLLINATIONS_MIN_POLLEN_BUDGET = "0.00001"
 # Passkeys are verified against this relying party and these allowed origins.
 WEBAUTHN_RP_ID = "g4f.space"
 WEBAUTHN_RP_NAME = "GPT4Free"
@@ -111,6 +111,9 @@ WEBAUTHN_ORIGINS = "https://auth.g4f.space,https://g4f.space"
 #   npx wrangler secret put CHALLENGE_SECRET
 #   npx wrangler secret put CHALLENGE_JWT_SECRET
 #   npx wrangler secret put ADMIN_API_KEY
+# Cake-credit gate for anonymous users: disabled. Anonymous requests are
+# neither blocked nor charged cake credits. Set to "1" to re-enable.
+CAKE_CREDIT_GATE_ENABLED = "0"
 CAKE_DIFFICULTY = "25"
 CAKE_CREDIT_CENTS = "5"
 CAKE_PER_IP_PER_DAY = "50"
