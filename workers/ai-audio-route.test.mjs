@@ -133,14 +133,23 @@ assert.equal(response.status, 405);
 assert.equal(calls.filter((call) => call.url.includes("gen.pollinations.ai")).length, 0);
 console.log("PASS: empty/oversized text and non-GET methods are rejected");
 
-// 5. Anonymous callers without cake credit are gated before the upstream call.
+// 5. The cake-credits gate is disabled by default: anonymous callers
+// without cake credit reach the upstream and are not charged.
 calls = [];
 response = await getAudio("/audio/hello", {}, noCreditEnv);
+assert.equal(response.status, 200);
+assert.equal(response.headers.get("X-Cake-Cost-Cents"), null);
+assert.equal(calls.filter((call) => call.url.includes("gen.pollinations.ai")).length, 1);
+console.log("PASS: anonymous audio requests need no cake credit by default");
+
+// 5b. Explicitly re-enabling the gate restores the 402 for no-credit callers.
+calls = [];
+response = await getAudio("/audio/hello", {}, { ...noCreditEnv, CAKE_CREDITS_GATE: "1" });
 assert.equal(response.status, 402);
 const gateBody = await response.json();
 assert.equal(gateBody.error.type, "insufficient_credits");
 assert.equal(calls.filter((call) => call.url.includes("gen.pollinations.ai")).length, 0);
-console.log("PASS: anonymous audio requests require cake credit");
+console.log("PASS: CAKE_CREDITS_GATE=1 re-enables the cake credit gate");
 
 // 6. The old generic /ai/{provider}/{prompt} gateway no longer handles text.
 calls = [];

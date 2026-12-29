@@ -4,6 +4,10 @@
 // to a provider module, skipping the API worker's auth/credit gate
 // (anonymous 402 became 200). Only router-signed counters count as internal
 // passes now; unsigned/bogus ones are stripped and the request is gated.
+// The cake-credits gate is disabled by default, so this test enables it
+// (CAKE_CREDITS_GATE=1) to keep the 402 as the observable gate signal.
+// The cake-credits gate is disabled by default, so this test enables it
+// (CAKE_CREDITS_GATE=1) to keep the 402 as the observable gate signal.
 //
 // Run with: node --test workers/router-worker-hop.test.mjs
 
@@ -20,7 +24,7 @@ globalThis.caches = {
 };
 
 const ctx = { waitUntil() {} };
-const env = { ROUTER_HOP_SECRET: "test-hop-secret" };
+const env = { ROUTER_HOP_SECRET: "test-hop-secret" , CAKE_CREDITS_GATE: "1" , CAKE_CREDITS_GATE: "1" };
 const CHAT_URL = "https://g4f.space/api/pollinations/chat/completions";
 const CHAT_BODY = JSON.stringify({
   model: "openai",

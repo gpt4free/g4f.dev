@@ -1357,10 +1357,10 @@ async function safe(request, env, ctx) {
             return newResponse;
           }
         } else {
-          // Anonymous requests are no longer capped by a fixed daily rate
-          // limit. Instead, usage is gated by the caller's baked cake
-          // credits inside handleV1ChatCompletions, where the request body
-          // (messages, tools, media) is available to estimate prompt tokens.
+          // Anonymous requests are not capped by a fixed daily rate limit
+          // here. The baked-cake-credits gate inside
+          // handleV1ChatCompletions is disabled by default
+          // (CAKE_CREDITS_GATE, see applyAnonymousCreditGate).
           rateCheck = { allowed: true };
         }
       } catch (error) {
@@ -3106,7 +3106,7 @@ async function handleProxyToServer(request, env, ctx, server, subPath, cacheKey,
         model: request._g4fModel || null,
         context: { upstream_status: response.status },
         userId: user ? user.id : null,
-        userTier: user ? user.tier : (rateCheck ? `${rateCheck.centsToCharge}/${rateCheck.cakeCreditCents}` : userProvidedKey ? (userProvidedKey.startsWith("sk-d1d1c") || userProvidedKey.startsWith("g4f-local") ? userProvidedKey : userProvidedKey.substring(0, 8)) : request.cf?.country),
+        userTier: user ? user.tier : (rateCheck && rateCheck.cakeCreditCents !== undefined ? `${rateCheck.centsToCharge}/${rateCheck.cakeCreditCents}` : userProvidedKey ? (userProvidedKey.startsWith("sk-d1d1c") || userProvidedKey.startsWith("g4f-local") ? userProvidedKey : userProvidedKey.substring(0, 8)) : request.cf?.country),
         colo: request.cf?.colo
       };
       ctx.waitUntil(response.clone().text().then((body) => {
@@ -3455,7 +3455,7 @@ async function persistUsageToDb(env, clientIP, provider, model, tokensUsed, prom
       pathname || "unknown",
       firstMessage ? firstMessage.substring(0, 1000) : null,
       userInfo?.user_id || userInfo?.id || null,
-      userInfo ? userInfo.tier : (rateCheck ? `${rateCheck.centsToCharge}/${rateCheck.cakeCreditCents}` : userProvidedKey ? userProvidedKey.substring(0, 8) : null),
+      userInfo ? userInfo.tier : (rateCheck && rateCheck.cakeCreditCents !== undefined ? `${rateCheck.centsToCharge}/${rateCheck.cakeCreditCents}` : userProvidedKey ? userProvidedKey.substring(0, 8) : null),
       userInfo?.provider || null,
       userInfo?.username || String(userProvidedKey).substring(0, 16),
       geoLocation || null,
@@ -4771,12 +4771,25 @@ function estimatePromptTokens(requestBody) {
   return textTokens + imageTokens;
 }
 
+// The cake-credits gate is DISABLED by default: a user was abusing the
+// credit system, so anonymous usage must not depend on (or drain) baked
+// cake credits. Only an explicit CAKE_CREDITS_GATE=1/true/on/yes in the
+// worker env re-enables it; unset, "0", "false" and anything else keep it
+// off. Baking/challenge credits themselves are untouched — balances stay
+// in CAKE_KV and are simply not consulted or charged while disabled.
+function cakeCreditsGateEnabled(env) {
+  const value = String((env && env.CAKE_CREDITS_GATE) ?? "").trim().toLowerCase();
+  return value === "1" || value === "true" || value === "on" || value === "yes";
+}
+
 // Gate an anonymous (non-signed-in) request on the caller's baked cake
 // credits and populate the OpenAI-style ratelimit fields on `rateCheck` so
 // the response headers (X-Ratelimit-*) reflect remaining quota. Returns
 // `null` when the request is allowed, or a 402 Response to send back when
 // the IP has no credit or the prompt exceeds the budget. Signed-in users
 // (user != null) are skipped — they fall through to the tier limits.
+// While the gate is disabled (the default, see above) anonymous requests
+// are allowed with no credit read and no charge.
 //
 // Shared by handleV1ChatCompletions and handleProxyToServer so that every
 // anonymous proxy path (gemini, ollama, azure, auto, ...) reports the same
@@ -4788,6 +4801,13 @@ async function applyAnonymousCreditGate(env, ctx, request, user, requestBody, ra
   // provider loop retries through here) — otherwise prompt tokens would be
   // charged twice against the IP's credit.
   if (rateCheck && rateCheck.gateApplied) return rateCheck;
+  if (!cakeCreditsGateEnabled(env)) {
+    rateCheck = rateCheck || {};
+    rateCheck.gateApplied = true;
+    rateCheck.promptTokens = Math.max(estimatePromptTokens(requestBody), 1000);
+    rateCheck.centsToCharge = 0;
+    return rateCheck;
+  }
   const clientIP = getClientIP(request);
   const creditCents = await getCakeCreditCents(env, clientIP);
   const tokenBudget = Math.floor(creditCents * CAKE_CREDIT_TOKENS_PER_CENT);

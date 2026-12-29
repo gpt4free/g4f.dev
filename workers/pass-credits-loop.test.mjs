@@ -84,14 +84,15 @@ const passHeaders = () => {
   return passCalls[0].init.headers;
 };
 
-// 1. Anonymous: cake credit in cents, balance and this request's charge.
+// 1. Anonymous: cake credit in cents and balance; the gate is disabled
+// by default, so nothing is charged for this request.
 let response = await chat({ headers: { "x-credits": "999", "x-credits-used": "0" } });
 assert.equal(response.status, 200);
 let headers = passHeaders();
 assert.equal(headers.get("x-g4f-pass-hop"), "1");
 assert.equal(headers.get("x-credits-unit"), "cents");
 assert.equal(headers.get("x-credits"), "5", "the real balance, not the client's 999");
-assert.ok(Number(headers.get("x-credits-used")) > 0, "the prompt is charged");
+assert.equal(headers.get("x-credits-used"), "0", "gate disabled: nothing charged");
 console.log("PASS: anonymous pass request carries cake credits and the hop marker");
 
 // 2. Signed in: tier tokens left in the day window and used in it (a fresh

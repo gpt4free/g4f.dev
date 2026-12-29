@@ -132,7 +132,8 @@ assert.match(serverEnd.sent.at(-1).message, /not allowed/);
 assert.match(serverEnd.sent.at(-1).message, /\/v1\/chat\/completions/);
 console.log("PASS: unrelated paths are rejected");
 
-// An anonymous conversation meets the cake-credit gate like over HTTP.
+// The cake-credits gate is disabled by default: an anonymous conversation
+// with no cake credit is not refused and reaches the backend.
 serverEnd.sent.length = 0;
 upstream.length = 0;
 serverEnd.deliver({
@@ -143,9 +144,9 @@ serverEnd.deliver({
 await settle();
 const conversation = serverEnd.sent.find((m) => m.id === "c" && m.type === "response");
 assert.ok(conversation, "the conversation got a response frame");
-assert.equal(conversation.status, 402, "no cake credit: refused by the gate");
-assert.equal(upstream.filter((u) => u.url.includes("/conversation")).length, 0, "nothing reached the backend");
-console.log("PASS: the anonymous credit gate applies to socket conversations");
+assert.notEqual(conversation.status, 402, "gate disabled: no cake credit needed");
+assert.equal(upstream.filter((u) => u.url.includes("/conversation")).length, 1, "the conversation reached the backend");
+console.log("PASS: socket conversations are not cake-credit gated by default");
 
 // A socket serves a bounded number of requests (the invocation's subrequest
 // budget): it closes with 4000 once the budget is spent and it is idle, and
