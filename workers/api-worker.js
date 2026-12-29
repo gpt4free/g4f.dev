@@ -1228,6 +1228,51 @@ async function getCachedBodyRequest(request, pathname, bodyHash, rateCheck, user
     // Stash the body hash so handleProxyToServer can cache the response
     request._postBodyHash = bodyHash;
 }
+
+// Anonymous usage is disabled: generation/proxy requests need a signed-in
+// user (session cookie or g4f_ API key). The cake-credits gate stays
+// disabled (CAKE_CREDITS_GATE) and no longer grants anonymous usage either.
+// Read-only catalog probes (models/health/version) stay public so clients
+// can show what exists and prompt for sign-in; everything that can consume
+// upstream quota — chat/images/audio, the CORS proxy, provider subpaths,
+// pass-backend media/search/files, MCP, server validation — is usage.
+function isAnonymousUsageRequest(request, pathname) {
+  if (isProxyPath(pathname) || pathname === "/mcp" || pathname.startsWith("/audio/")) return true;
+  if (!["GET", "HEAD"].includes(request.method)) return true;
+  if (/^\/(media|thumbnail|search|files|pa)(\/|$)/.test(pathname)) return true;
+  if (pathname === "/backend-api/v2/conversation") return true;
+  if (/^\/custom\/[^/]+\/validate$/.test(pathname)) return true;
+  const catalog = /(^|\/)(models|health|version)(\/|$)/;
+  const apiMatch = pathname.match(/^\/api\/([^/]+)\/(.+)$/);
+  if (apiMatch && !["errors", "stats", "map", "headers", "version"].includes(apiMatch[1])) {
+    // Provider health roots (/api/pollinations/free/, /community/) are catalog.
+    const sub = apiMatch[2].replace(/\/+$/, "");
+    if (!["free", "community"].includes(sub) && !catalog.test("/" + apiMatch[2])) return true;
+  }
+  if (pathname.startsWith("/custom/") && !pathname.startsWith("/custom/api/")) {
+    const parts = pathname.split("/");
+    const subPath = "/" + parts.slice(3).join("/");
+    if (parts.length >= 4 && !catalog.test(subPath) && subPath !== "/status") return true;
+  }
+  // Provider server hostnames (label in SERVER_MAP) proxy arbitrary
+  // subpaths; only their model catalog stays public.
+  try {
+    const serverLabel = new URL(request.url).hostname.split(".")[0];
+    if (serverLabel in SERVER_MAP && pathname !== "/models" && !catalog.test(pathname)) return true;
+  } catch (e) { /* request.url is always absolute in Workers */ }
+  return false;
+}
+function anonymousUsageResponse(request) {
+  // Auth failures must not flood the error index.
+  if (currentRequestContext) currentRequestContext.skipErrorLog = true;
+  return jsonResponse({
+    error: {
+      message: "Anonymous usage is disabled. Sign in at g4f.dev/members.html or use a g4f_ API key.",
+      type: "authentication_required",
+      upgrade_url: "https://g4f.dev/members.html"
+    }
+  }, 401, { "Cache-Control": "no-store", ...getCorsHeaders(request) });
+}
 async function safe(request, env, ctx) {
     const url = new URL(request.url);
     let pathname = url.pathname;
@@ -1307,6 +1352,9 @@ async function safe(request, env, ctx) {
         currentRequestContext.skipErrorLog = true;
         return jsonResponse({ error: `User error: ${error?.message || error}` }, 500);
     }
+    if (!user && isAnonymousUsageRequest(request, pathname)) {
+      return anonymousUsageResponse(request);
+    }
     if (pathname === "/api/errors" && request.method === "GET") {
       // handled after authentication so the auth gate below applies
       return handleApiErrors(request, env, user);
@@ -1357,10 +1405,9 @@ async function safe(request, env, ctx) {
             return newResponse;
           }
         } else {
-          // Anonymous requests are not capped by a fixed daily rate limit
-          // here. The baked-cake-credits gate inside
-          // handleV1ChatCompletions is disabled by default
-          // (CAKE_CREDITS_GATE, see applyAnonymousCreditGate).
+          // Anonymous usage requests were rejected above; what reaches
+          // here anonymously is read-only catalog traffic. The
+          // baked-cake-credits gate stays disabled (CAKE_CREDITS_GATE).
           rateCheck = { allowed: true };
         }
       } catch (error) {

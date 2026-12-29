@@ -1,5 +1,5 @@
 // The Worker serves the backend WebSocket (/backend-api/v2/ws) itself: each
-// request frame runs through its own fetch handler (auth, credit gate, pass
+// request frame runs through its own fetch handler (auth, anonymous gate, pass
 // proxy), with the caller's identity from the handshake, not the hello.
 //
 // Run with: node workers/backend-ws-proxy.test.mjs
@@ -78,9 +78,19 @@ globalThis.fetch = async (input, init = {}) => {
   return Response.json({ error: { message: "unexpected upstream " + url } }, { status: 500 });
 };
 
-const env = { PASS_API_KEY: "pass-key" };
+const SESSION = "gfs_ws-session";
+const env = {
+  MEMBERS_KV: {
+    async get(key) {
+      if (key === `session:${SESSION}`) return JSON.stringify({ user_id: "user_ws", expires_at: new Date(Date.now() + 3600e3).toISOString() });
+      if (key === "user:user_ws") return JSON.stringify({ id: "user_ws", username: "wsuser", tier: "pro", custom_servers: [] });
+      return null;
+    },
+    async put() {}, async delete() {}
+  },
+  PASS_API_KEY: "pass-key" };
 const response = await router.fetch(new Request("https://g4f.space/backend-api/v2/ws", {
-  headers: { Origin: "https://g4f.dev", Upgrade: "websocket", "cf-connecting-ip": "203.0.113.7", "cf-ipcountry": "DE" }
+  headers: { Origin: "https://g4f.dev", Upgrade: "websocket", "cf-connecting-ip": "203.0.113.7", "cf-ipcountry": "DE", Cookie: `g4f_session=${SESSION}` }
 }), env, ctx);
 assert.equal(response.status, 101);
 assert.ok(response.webSocket, "the client end goes back to the browser");
@@ -94,7 +104,7 @@ await settle();
 const hello = serverEnd.sent.at(-1);
 assert.equal(hello.type, "hello");
 assert.deepEqual(hello.version, { version: "9.9.9", latest_version: "9.9.9" });
-assert.equal(hello.user, null, "no login");
+assert.equal(hello.user, "wsuser", "login from the handshake cookie");
 console.log("PASS: hello answers with the server version");
 
 serverEnd.sent.length = 0;
@@ -108,7 +118,7 @@ assert.equal(frames.filter((m) => m.type === "data").map((m) => m.data).join("")
 assert.equal(frames.at(-1).type, "end");
 assert.equal(upstream.length, 1);
 assert.equal(upstream[0].url, "https://pass.g4f.space/backend-api/v2/providers");
-assert.equal(upstream[0].headers.get("x-user"), "DE:203", "identity comes from the handshake IP, not the hello");
+assert.equal(upstream[0].headers.get("x-user"), "DE:wsuser", "identity comes from the handshake session, not the hello");
 assert.equal(upstream[0].headers.get("g4f-api-key"), "pass-key");
 console.log("PASS: a request frame runs through the Worker and the pass proxy");
 
@@ -132,8 +142,8 @@ assert.match(serverEnd.sent.at(-1).message, /not allowed/);
 assert.match(serverEnd.sent.at(-1).message, /\/v1\/chat\/completions/);
 console.log("PASS: unrelated paths are rejected");
 
-// The cake-credits gate is disabled by default: an anonymous conversation
-// with no cake credit is not refused and reaches the backend.
+// Signed-in conversation reaches the backend; the cake-credits gate stays
+// disabled and anonymous usage is rejected in safe() (see anonymous-usage).
 serverEnd.sent.length = 0;
 upstream.length = 0;
 serverEnd.deliver({
@@ -144,9 +154,10 @@ serverEnd.deliver({
 await settle();
 const conversation = serverEnd.sent.find((m) => m.id === "c" && m.type === "response");
 assert.ok(conversation, "the conversation got a response frame");
+assert.notEqual(conversation.status, 401, "signed-in: not anonymous-gated");
 assert.notEqual(conversation.status, 402, "gate disabled: no cake credit needed");
 assert.equal(upstream.filter((u) => u.url.includes("/conversation")).length, 1, "the conversation reached the backend");
-console.log("PASS: socket conversations are not cake-credit gated by default");
+console.log("PASS: signed-in socket conversations reach the backend");
 
 // A socket serves a bounded number of requests (the invocation's subrequest
 // budget): it closes with 4000 once the budget is spent and it is idle, and
@@ -162,7 +173,7 @@ assert.ok(served <= 25, `closed after the budget (${served} requests)`);
 
 // A burst on a fresh socket: 8 run in parallel, the rest get retry.
 await router.fetch(new Request("https://g4f.space/backend-api/v2/ws", {
-  headers: { Upgrade: "websocket", "cf-connecting-ip": "203.0.113.7" }
+  headers: { Upgrade: "websocket", "cf-connecting-ip": "203.0.113.7", Cookie: `g4f_session=${SESSION}` }
 }), env, ctx);
 serverEnd.deliver({ type: "hello", headers: {} });
 await settle();
@@ -183,7 +194,7 @@ const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
 const openSocket = async () => {
   hang = null;
   await router.fetch(new Request("https://g4f.space/backend-api/v2/ws", {
-    headers: { Upgrade: "websocket", "cf-connecting-ip": "203.0.113.7" }
+    headers: { Upgrade: "websocket", "cf-connecting-ip": "203.0.113.7", Cookie: `g4f_session=${SESSION}` }
   }), env, ctx);
   serverEnd.deliver({ type: "hello", headers: {} });
   await settle();

@@ -119,7 +119,7 @@ try {
     const res = await callWorker("/custom/srv_test/chat/completions", env, {
       method: "POST",
       headers: {
-        Authorization: "Bearer g4f-local-free",
+        Authorization: `Bearer ${SESSION}`,
         "Content-Type": "application/json"
       },
       body: JSON.stringify({ model: "gpt-test", messages: [{ role: "user", content: `msg ${i}` }] })

@@ -15,6 +15,16 @@ globalThis.fetch = async (url) => {
   return Response.json({ ok: true });
 };
 const ctx = { waitUntil() {} };
+const SESSION = "gfs_fixture-session";
+const memberKv = {
+  async get(key) {
+    if (key === `session:${SESSION}`) return JSON.stringify({ user_id: "user_fixture", expires_at: new Date(Date.now() + 3600e3).toISOString() });
+    if (key === "user:user_fixture") return JSON.stringify({ id: "user_fixture", username: "fixture", tier: "pro", custom_servers: [] });
+    return null;
+  },
+  async put() {}, async delete() {}
+};
+
 
 const server = {
   id: "srv_gemini_fixture",
@@ -29,7 +39,8 @@ let upstream = async () => Response.json({ choices: [{ message: { role: "assista
 const sent = [];
 const env = {
   MEMBERS_KV: {
-    async get(key) { return key === "public_servers_index" ? JSON.stringify([server]) : null; },
+    async get(key) { if (key.startsWith("session:") || key.startsWith("user:")) return memberKv.get(key);
+      return key === "public_servers_index" ? JSON.stringify([server]) : null; },
     async put() {},
     async delete() {}
   },
@@ -46,7 +57,7 @@ const env = {
 function chat(body, headers = {}) {
   return worker.fetch(new Request("https://g4f.space/api/gemini-fixture/chat/completions", {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...headers },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${SESSION}`, ...headers },
     body: JSON.stringify({ model: "gemini-3.5-flash", messages: [{ role: "user", content: "hi" }], ...body })
   }), env, ctx);
 }

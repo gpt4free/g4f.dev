@@ -84,22 +84,18 @@ const passHeaders = () => {
   return passCalls[0].init.headers;
 };
 
-// 1. Anonymous: cake credit in cents and balance; the gate is disabled
-// by default, so nothing is charged for this request.
+// 1. Anonymous usage is disabled: 401, and nothing reaches pass.
 let response = await chat({ headers: { "x-credits": "999", "x-credits-used": "0" } });
-assert.equal(response.status, 200);
-let headers = passHeaders();
-assert.equal(headers.get("x-g4f-pass-hop"), "1");
-assert.equal(headers.get("x-credits-unit"), "cents");
-assert.equal(headers.get("x-credits"), "5", "the real balance, not the client's 999");
-assert.equal(headers.get("x-credits-used"), "0", "gate disabled: nothing charged");
-console.log("PASS: anonymous pass request carries cake credits and the hop marker");
+assert.equal(response.status, 401);
+assert.equal((await response.json()).error.type, "authentication_required");
+assert.equal(calls.filter((c) => c.url.startsWith("https://pass.g4f.space/")).length, 0);
+console.log("PASS: anonymous pass request is rejected before pass");
 
 // 2. Signed in: tier tokens left in the day window and used in it (a fresh
 //    pro user: the full 2e7 left, none used), never the client's values.
 response = await chat({ signedIn: true, headers: { "x-credits": "999", "x-credits-unit": "cents" } });
 assert.equal(response.status, 200);
-headers = passHeaders();
+let headers = passHeaders();
 assert.equal(headers.get("x-g4f-pass-hop"), "1");
 assert.equal(headers.get("x-credits-unit"), "tokens");
 assert.equal(headers.get("x-credits"), "20000000");
@@ -107,7 +103,7 @@ assert.equal(headers.get("x-credits-used"), "0");
 console.log("PASS: signed-in pass request carries tier token credits");
 
 // 3. A request the pass server made (marked) is not proxied back to it.
-response = await chat({ headers: { "x-g4f-pass-hop": "1" } });
+response = await chat({ signedIn: true, headers: { "x-g4f-pass-hop": "1" } });
 assert.equal(response.status, 508);
 assert.equal(calls.length, 0, "no fetch back to pass.g4f.space");
 assert.equal((await response.json()).error.type, "routing_loop");

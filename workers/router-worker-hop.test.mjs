@@ -2,12 +2,10 @@
 //
 // `x-g4f-worker-hop: 3` used to make the g4f.space router dispatch straight
 // to a provider module, skipping the API worker's auth/credit gate
-// (anonymous 402 became 200). Only router-signed counters count as internal
+// (anonymous gate became 200). Only router-signed counters count as internal
 // passes now; unsigned/bogus ones are stripped and the request is gated.
-// The cake-credits gate is disabled by default, so this test enables it
-// (CAKE_CREDITS_GATE=1) to keep the 402 as the observable gate signal.
-// The cake-credits gate is disabled by default, so this test enables it
-// (CAKE_CREDITS_GATE=1) to keep the 402 as the observable gate signal.
+// Anonymous usage is disabled, so 401 is the observable gate signal; the
+// cake-credits gate stays disabled and grants nothing.
 //
 // Run with: node --test workers/router-worker-hop.test.mjs
 
@@ -57,22 +55,22 @@ async function postChat(headers) {
   }
 }
 
-test("anonymous hop=3 without a signature is still credit-gated", async () => {
+test("anonymous hop=3 without a signature is still gated (anonymous usage disabled)", async () => {
   const { response, upstream } = await postChat({ "x-g4f-worker-hop": "3" });
-  assert.equal(response.status, 402);
-  assert.equal((await response.json()).error.type, "insufficient_credits");
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error.type, "authentication_required");
   assert.ok(
     !upstream.some((url) => url.includes("pollinations.ai")),
     "provider upstream must not be called for a gated request"
   );
 });
 
-test("anonymous hop=3 with a bogus signature is still credit-gated", async () => {
+test("anonymous hop=3 with a bogus signature is still gated (anonymous usage disabled)", async () => {
   const { response } = await postChat({
     "x-g4f-worker-hop": "3",
     "x-g4f-worker-hop-sig": "00".repeat(32)
   });
-  assert.equal(response.status, 402);
+  assert.equal(response.status, 401);
 });
 
 test("a signature for a different hop count does not verify", async () => {
@@ -81,7 +79,7 @@ test("a signature for a different hop count does not verify", async () => {
     ...signedForOne,
     "x-g4f-worker-hop": "3"
   });
-  assert.equal(response.status, 402);
+  assert.equal(response.status, 401);
 });
 
 test("signed internal hop=3 still reaches the provider directly", async () => {

@@ -10,6 +10,16 @@ import worker from "./api-worker.js";
 
 globalThis.caches = { default: { async match() { return undefined; }, async put() {} } };
 const ctx = { waitUntil() {} };
+const SESSION = "gfs_fixture-session";
+const memberKv = {
+  async get(key) {
+    if (key === `session:${SESSION}`) return JSON.stringify({ user_id: "user_fixture", expires_at: new Date(Date.now() + 3600e3).toISOString() });
+    if (key === "user:user_fixture") return JSON.stringify({ id: "user_fixture", username: "fixture", tier: "pro", custom_servers: [] });
+    return null;
+  },
+  async put() {}, async delete() {}
+};
+
 
 const CURL = "Failed to perform, curl: (28) Operation timed out after 30000 milliseconds. See https://curl.se/libcurl/c/libcurl-errors.html first for more details.";
 const GROQ = "Rate limit reached for model `llama-3.3-70b` in organization `org_01m8a1qv91es4ayeqey462reaf` service tier `on_demand` on tokens per minute (TPM): Limit 6000. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing";
@@ -27,7 +37,8 @@ const server = { id: "srv_groq_fixture", label: "groq-fixture", base_url: "https
   api_key: "server-key", allowed_models: [], is_public: true, is_valid: true };
 const env = {
   MEMBERS_KV: {
-    async get(key) { return key === "public_servers_index" ? JSON.stringify([server]) : null; },
+    async get(key) { if (key.startsWith("session:") || key.startsWith("user:")) return memberKv.get(key);
+      return key === "public_servers_index" ? JSON.stringify([server]) : null; },
     async put() {},
     async delete() {}
   },
@@ -37,7 +48,7 @@ const env = {
 function chat(label, body = {}, headers = {}) {
   return worker.fetch(new Request(`https://g4f.space/api/${label}/chat/completions`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...headers },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${SESSION}`, ...headers },
     body: JSON.stringify({ model: "m", messages: [{ role: "user", content: "hi" }], ...body })
   }), env, ctx);
 }
@@ -75,7 +86,7 @@ test("/api/huggingface/* goes to router.huggingface.co", async () => {
   calls.length = 0;
   response = await worker.fetch(new Request("https://g4f.space/api/huggingface/v1/chat/completions", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer hf_AbCdEfGhIjKlMnOpQrStUvWxYz0123456" },
+    headers: { "Content-Type": "application/json", Authorization: "Bearer hf_AbCdEfGhIjKlMnOpQrStUvWxYz0123456", Cookie: `g4f_session=${SESSION}` },
     body: JSON.stringify({ model: "m", messages: [{ role: "user", content: "hi" }] })
   }), env, ctx);
   assert.equal(response.status, 200);

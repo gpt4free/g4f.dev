@@ -17,7 +17,17 @@ const ctx = { waitUntil() {} };
 let calls = [];
 
 const CLIENT_IP = "203.0.113.7";
+const SESSION = "gfs_audio-session";
+const memberKv = {
+  async get(key) {
+    if (key === `session:${SESSION}`) return JSON.stringify({ user_id: "user_audio", expires_at: new Date(Date.now() + 3600e3).toISOString() });
+    if (key === "user:user_audio") return JSON.stringify({ id: "user_audio", username: "audio", tier: "pro", custom_servers: [] });
+    return null;
+  },
+  async put() {}, async delete() {}
+};
 const cakeEnv = {
+  MEMBERS_KV: memberKv,
   CAKE_KV: {
     async get(key) {
       if (key === `cakes:credit:${CLIENT_IP}`) return "100";
@@ -28,6 +38,7 @@ const cakeEnv = {
   }
 };
 const noCreditEnv = {
+  MEMBERS_KV: memberKv,
   CAKE_KV: {
     async get() { return "0"; },
     async put() {},
@@ -56,10 +67,11 @@ globalThis.fetch = async (url, init) => {
   });
 };
 
-async function getAudio(path, init = {}, env = cakeEnv) {
+async function getAudio(path, init = {}, env = cakeEnv, { anonymous = false } = {}) {
   calls = [];
   const headers = new Headers(init.headers);
   headers.set("cf-connecting-ip", CLIENT_IP);
+  if (!anonymous && !headers.has("Cookie")) headers.set("Cookie", `g4f_session=${SESSION}`);
   return worker.fetch(new Request("https://g4f.space" + path, { ...init, headers }), env, ctx);
 }
 
@@ -133,23 +145,20 @@ assert.equal(response.status, 405);
 assert.equal(calls.filter((call) => call.url.includes("gen.pollinations.ai")).length, 0);
 console.log("PASS: empty/oversized text and non-GET methods are rejected");
 
-// 5. The cake-credits gate is disabled by default: anonymous callers
-// without cake credit reach the upstream and are not charged.
+// 5. Anonymous usage is disabled: no session, no audio, no upstream call.
+// Cake credits (gate disabled) do not grant usage either.
 calls = [];
-response = await getAudio("/audio/hello", {}, noCreditEnv);
-assert.equal(response.status, 200);
-assert.equal(response.headers.get("X-Cake-Cost-Cents"), null);
-assert.equal(calls.filter((call) => call.url.includes("gen.pollinations.ai")).length, 1);
-console.log("PASS: anonymous audio requests need no cake credit by default");
-
-// 5b. Explicitly re-enabling the gate restores the 402 for no-credit callers.
-calls = [];
-response = await getAudio("/audio/hello", {}, { ...noCreditEnv, CAKE_CREDITS_GATE: "1" });
-assert.equal(response.status, 402);
-const gateBody = await response.json();
-assert.equal(gateBody.error.type, "insufficient_credits");
+response = await getAudio("/audio/hello", {}, noCreditEnv, { anonymous: true });
+assert.equal(response.status, 401);
+assert.equal((await response.json()).error.type, "authentication_required");
 assert.equal(calls.filter((call) => call.url.includes("gen.pollinations.ai")).length, 0);
-console.log("PASS: CAKE_CREDITS_GATE=1 re-enables the cake credit gate");
+console.log("PASS: anonymous audio requests are rejected");
+
+calls = [];
+response = await getAudio("/audio/hello", {}, { ...cakeEnv, CAKE_CREDITS_GATE: "1" }, { anonymous: true });
+assert.equal(response.status, 401, "cake credit does not grant anonymous usage");
+assert.equal(calls.filter((call) => call.url.includes("gen.pollinations.ai")).length, 0);
+console.log("PASS: cake credits do not re-enable anonymous audio");
 
 // 6. The old generic /ai/{provider}/{prompt} gateway no longer handles text.
 calls = [];

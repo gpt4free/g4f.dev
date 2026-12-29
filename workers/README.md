@@ -44,7 +44,8 @@ npm run deploy:404
 | Challenge (local-model credits) | `challenge-worker.js` | — (bundled with the router) | `g4f.space/challenge/*` | `challenge.g4f.space/*` |
 
 Every public API request goes through the API worker first. It authenticates the
-caller, applies API keys, rate limits, the anonymous credit gate, and usage
+caller, rejects anonymous usage (401; cake-credits gate stays disabled),
+applies API keys, rate limits, and usage
 tracking, and only then invokes the matching provider module. The router hands
 the provider modules to the API worker through `env.PROVIDER_WORKERS`, so
 provider calls stay in the same isolate (no service binding, no network hop,
@@ -381,7 +382,7 @@ answering isolate started.
 | Binding | Type | Purpose |
 | --- | --- | --- |
 | `MEMBERS_KV` | KV | Sessions, API keys, public server index |
-| `CAKE_KV` | KV (shared) | Baked cake credits for anonymous users |
+| `CAKE_KV` | KV (shared) | Baked cake credits (anonymous usage disabled; credits grant nothing) |
 | `MEMBERS_BUCKET` | R2 | User profiles and conversation data |
 | `USAGE_DB` | D1 | `usage_logs` (14-day retention) |
 | `ERRORS_DB` | D1 | `error_logs` (30-day retention) |
