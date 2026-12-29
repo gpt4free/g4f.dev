@@ -117,6 +117,8 @@ CAKE_PER_IP_PER_DAY = "50"
 CAKE_ISSUE_BATCH = "5"
 CAKE_ISSUE_TTL_SEC = "600"
 CAKE_START_CREDIT_CENTS = "10"
+# Cake-credits gate for anonymous usage: disabled (abuse). Set to "1" to re-enable.
+CAKE_CREDITS_GATE = "0"
 CAKE_START_MIN_DELAY_MS = "1200"
 CHALLENGE_PER_IP_PER_DAY = "10"
 CHALLENGE_MAX_PER_DAY = "15"

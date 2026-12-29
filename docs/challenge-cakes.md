@@ -269,6 +269,7 @@ re-solving the same topic refreshes its entry):
 | `CHALLENGE_SECRET` | — | AES sealing key material (required). |
 | `CHALLENGE_JWT_SECRET` | — | HS256 signing secret (required). |
 | `CAKE_CREDIT_CENTS` | `5` | Credit per solved challenge (0.05¢). |
+| `CAKE_CREDITS_GATE` | `0` | Anonymous usage gate on cake credits. Disabled by default (abuse); set `1` to re-enable the 402 gate and charging. |
 | `CAKE_START_CREDIT_CENTS` | `10` | One starter credit per IP/day (`$0.10`). |
 | `CAKE_START_MIN_DELAY_MS` | `1200` | Minimum delay between starter nonce issue and claim. |
 | `CHALLENGE_PER_IP_PER_DAY` | `100` | Per-IP issue limit. |
@@ -294,7 +295,7 @@ re-solving the same topic refreshes its entry):
 | `cake:start:awarded:<ip>:<day>` | 2d | One starter credit per IP per UTC day. |
 | `cake:start:blocked:<ip>:<day>` | 2d | Bot detected: starter credits disabled for this IP/day. |
 | `cake:start:rate:<ip>:<day>` | 2d | Starter nonce issuance counter (max 10/IP/day). |
-| `cakes:credit:<ip>` | — | **Shared cake ledger** — same key `cake-worker.js` writes on PoW bakes and `api-worker.js` reads for anonymous usage gating. |
+| `cakes:credit:<ip>` | — | **Shared cake ledger** — same key `cake-worker.js` writes on PoW bakes and `api-worker.js` reads for anonymous usage gating when `CAKE_CREDITS_GATE=1` (disabled by default). |
 
 ## Deployment
 
