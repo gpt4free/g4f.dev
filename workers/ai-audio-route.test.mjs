@@ -146,20 +146,19 @@ assert.equal(response.status, 405);
 assert.equal(calls.filter((call) => call.url.includes("gen.pollinations.ai")).length, 0);
 console.log("PASS: empty/oversized text and non-GET methods are rejected");
 
-// 5. Anonymous usage is disabled: no session, no audio, no upstream call.
-// Cake credits (gate disabled) do not grant usage either.
+// 5. Audio stays public on main (PUBLIC_READ_PATHS), even anonymously.
+// The cake-credits gate does not block public audio either.
 calls = [];
 response = await getAudio("/audio/hello", {}, noCreditEnv, { anonymous: true });
-assert.equal(response.status, 401);
-assert.equal((await response.json()).error.type, "authentication_required");
-assert.equal(calls.filter((call) => call.url.includes("gen.pollinations.ai")).length, 0);
-console.log("PASS: anonymous audio requests are rejected");
+assert.equal(response.status, 200);
+assert.equal(calls.filter((call) => call.url.includes("gen.pollinations.ai")).length, 1);
+console.log("PASS: anonymous audio stays public");
 
 calls = [];
 response = await getAudio("/audio/hello", {}, { ...cakeEnv, CAKE_CREDITS_GATE: "1" }, { anonymous: true });
-assert.equal(response.status, 401, "cake credit does not grant anonymous usage");
-assert.equal(calls.filter((call) => call.url.includes("gen.pollinations.ai")).length, 0);
-console.log("PASS: cake credits do not re-enable anonymous audio");
+assert.equal(response.status, 200, "public audio is not blocked by the cake gate");
+assert.equal(calls.filter((call) => call.url.includes("gen.pollinations.ai")).length, 1);
+console.log("PASS: cake gate does not block public audio");
 
 // 6. The old generic /ai/{provider}/{prompt} gateway no longer handles text.
 calls = [];
