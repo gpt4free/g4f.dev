@@ -81,7 +81,7 @@ globalThis.fetch = async (input, init = {}) => {
 
 const env = signedIn({ PASS_API_KEY: "pass-key" });
 const response = await router.fetch(new Request("https://g4f.space/backend-api/v2/ws", {
-  headers: { Origin: "https://g4f.dev", Upgrade: "websocket", "cf-connecting-ip": "203.0.113.7", "cf-ipcountry": "DE", Cookie: LOGIN.Cookie }
+  headers: { Origin: "https://g4f.dev", Upgrade: "websocket", "cf-connecting-ip": "203.0.113.7", "cf-ipcountry": "DE" }
 }), env, ctx);
 assert.equal(response.status, 101);
 assert.ok(response.webSocket, "the client end goes back to the browser");
