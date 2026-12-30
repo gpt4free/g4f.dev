@@ -38,7 +38,7 @@ const memberKv = {
 async function getProxyResponse(url, init = {}, env = { MEMBERS_KV: memberKv }) {
   calls = [];
   const headers = new Headers(init.headers);
-  if (!headers.has("Cookie")) headers.set("Cookie", `g4f_session=${SESSION}`);
+  // No implicit session: anonymous callers stay anonymous.
   return worker.fetch(new Request(url, { ...init, headers }), env, ctx);
 }
 // /proxy needs an account like the rest of the API.
