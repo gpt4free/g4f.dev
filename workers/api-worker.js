@@ -1343,10 +1343,10 @@ async function safe(request, env, ctx) {
         currentRequestContext.skipErrorLog = true;
         return jsonResponse({ error: `User error: ${error?.message || error}` }, 500);
     }
-    if (pathname === "/api/errors" && request.method === "GET") {
-      // handled after authentication so the auth gate below applies
-      return handleApiErrors(request, env, user);
-    }
+          if (pathname === "/api/errors" && request.method === "GET") {
+            // handled after authentication so the auth gate below applies
+            return handleApiErrors(request, env, user);
+          }
     if (pathname === "/api/stats" && request.method === "GET") {
       return handleApiStats(request, env, user, ctx);
     }

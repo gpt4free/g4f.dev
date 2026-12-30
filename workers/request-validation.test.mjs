@@ -37,8 +37,11 @@ test.after(() => {
   globalThis.fetch = originalFetch;
 });
 
+const SESSION = "gfs_validation-session";
 function makeEnv(maxBodySize = null) {
   const kv = new Map();
+  kv.set(`session:${SESSION}`, JSON.stringify({ user_id: "user_val", expires_at: new Date(Date.now() + 3600e3).toISOString() }));
+  kv.set("user:user_val", JSON.stringify({ id: "user_val", username: "val", tier: "pro", custom_servers: [] }));
   kv.set("public_servers_index", JSON.stringify([{
     id: "srv_test",
     label: "test-server",
@@ -304,12 +307,12 @@ test("rejects unknown message roles", async () => {
 test("adds tool_choice auto when tools are sent without one", async () => {
   const tools = [{ type: "function", function: { name: "read_file", parameters: { type: "object" } } }];
   upstreamCalls = [];
-  let response = await json({ model: "gpt-test", messages: [{ role: "user", content: "hi" }], tools });
+  let response = await json({ model: "gpt-test", messages: [{ role: "user", content: "read the file please" }], tools });
   assert.equal(response.status, 200);
   assert.equal(JSON.parse(upstreamChatCalls()[0].body).tool_choice, "auto");
 
   upstreamCalls = [];
-  response = await json({ model: "gpt-test", messages: [{ role: "user", content: "hi" }], tools, tool_choice: "required" });
+  response = await json({ model: "gpt-test", messages: [{ role: "user", content: "read the file please" }], tools, tool_choice: "required" });
   assert.equal(response.status, 200);
   assert.equal(JSON.parse(upstreamChatCalls()[0].body).tool_choice, "required");
 });

@@ -26,9 +26,20 @@ globalThis.fetch = async (url, init) => {
   return nextResponse(url, init);
 };
 
-async function getProxyResponse(url, init = {}, env = {}) {
+const SESSION = "gfs_proxy-session";
+const memberKv = {
+  async get(key) {
+    if (key === `session:${SESSION}`) return JSON.stringify({ user_id: "user_proxy", expires_at: new Date(Date.now() + 3600e3).toISOString() });
+    if (key === "user:user_proxy") return JSON.stringify({ id: "user_proxy", username: "proxy", tier: "pro", custom_servers: [] });
+    return null;
+  },
+  async put() {}, async delete() {}
+};
+async function getProxyResponse(url, init = {}, env = { MEMBERS_KV: memberKv }) {
   calls = [];
-  return worker.fetch(new Request(url, init), env, ctx);
+  const headers = new Headers(init.headers);
+  // No implicit session: anonymous callers stay anonymous.
+  return worker.fetch(new Request(url, { ...init, headers }), env, ctx);
 }
 // /proxy needs an account like the rest of the API.
 function getSignedIn(url, init = {}) {

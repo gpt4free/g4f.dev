@@ -1,5 +1,5 @@
 // The Worker serves the backend WebSocket (/backend-api/v2/ws) itself: each
-// request frame runs through its own fetch handler (auth, credit gate, pass
+// request frame runs through its own fetch handler (auth, anonymous gate, pass
 // proxy), with the caller's identity from the handshake, not the hello.
 //
 // Run with: node workers/backend-ws-proxy.test.mjs
@@ -109,7 +109,7 @@ assert.equal(frames.filter((m) => m.type === "data").map((m) => m.data).join("")
 assert.equal(frames.at(-1).type, "end");
 assert.equal(upstream.length, 1);
 assert.equal(upstream[0].url, "https://pass.g4f.space/backend-api/v2/providers");
-assert.equal(upstream[0].headers.get("x-user"), "DE:203", "identity comes from the handshake IP, not the hello");
+assert.equal(upstream[0].headers.get("x-user"), "DE:203", "identity comes from the handshake session, not the hello");
 assert.equal(upstream[0].headers.get("g4f-api-key"), "pass-key");
 console.log("PASS: a request frame runs through the Worker and the pass proxy");
 
