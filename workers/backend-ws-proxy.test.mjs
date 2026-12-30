@@ -81,7 +81,7 @@ globalThis.fetch = async (input, init = {}) => {
 
 const env = signedIn({ PASS_API_KEY: "pass-key" });
 const response = await router.fetch(new Request("https://g4f.space/backend-api/v2/ws", {
-  headers: { Origin: "https://g4f.dev", Upgrade: "websocket", "cf-connecting-ip": "203.0.113.7", "cf-ipcountry": "DE", Cookie: `g4f_session=${SESSION}` }
+  headers: { Origin: "https://g4f.dev", Upgrade: "websocket", "cf-connecting-ip": "203.0.113.7", "cf-ipcountry": "DE", Cookie: LOGIN.Cookie }
 }), env, ctx);
 assert.equal(response.status, 101);
 assert.ok(response.webSocket, "the client end goes back to the browser");
@@ -187,7 +187,7 @@ assert.ok(served <= 25, `closed after the budget (${served} requests)`);
 
 // A burst on a fresh socket: 8 run in parallel, the rest get retry.
 await router.fetch(new Request("https://g4f.space/backend-api/v2/ws", {
-  headers: { Upgrade: "websocket", "cf-connecting-ip": "203.0.113.7", Cookie: `g4f_session=${SESSION}` }
+  headers: { Upgrade: "websocket", "cf-connecting-ip": "203.0.113.7", Cookie: LOGIN.Cookie }
 }), env, ctx);
 serverEnd.deliver({ type: "hello", headers: {} });
 await settle();
