@@ -71,9 +71,9 @@ for (const [name, path, options] of [
   ["backend conversation", "/backend-api/v2/conversation", { method: "POST", body: CHAT }],
   ["images", "/v1/images/generations", { method: "POST", body: JSON.stringify({ prompt: "cat" }) }],
   ["cors proxy", "/proxy/https://example.com/v1/chat/completions", { method: "POST", body: CHAT }],
-  ["audio synthesis", "/audio/hello", {}],
+  // /audio/{text} stays public on main (PUBLIC_READ_PATHS).
   ["provider GET generation", "/api/pollinations/text/hello", {}],
-  ["pass media", "/media/image/cat", {}],
+  // /media/* stays public on main (PUBLIC_READ_PATHS).
   ["mcp", "/mcp", { method: "POST", body: "{}" }]
 ]) {
   test(`anonymous ${name} is 401 and never reaches upstream`, async () => {
