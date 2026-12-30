@@ -95,7 +95,7 @@ await settle();
 const hello = serverEnd.sent.at(-1);
 assert.equal(hello.type, "hello");
 assert.deepEqual(hello.version, { version: "9.9.9", latest_version: "9.9.9" });
-assert.equal(hello.user, "tester", "login from the handshake cookie");
+assert.equal(hello.user, null, "no login");
 console.log("PASS: hello answers with the server version");
 
 serverEnd.sent.length = 0;
@@ -109,7 +109,7 @@ assert.equal(frames.filter((m) => m.type === "data").map((m) => m.data).join("")
 assert.equal(frames.at(-1).type, "end");
 assert.equal(upstream.length, 1);
 assert.equal(upstream[0].url, "https://pass.g4f.space/backend-api/v2/providers");
-assert.equal(upstream[0].headers.get("x-user"), "DE:tester", "identity comes from the handshake session, not the hello");
+assert.equal(upstream[0].headers.get("x-user"), "DE:203", "identity comes from the handshake session, not the hello");
 assert.equal(upstream[0].headers.get("g4f-api-key"), "pass-key");
 console.log("PASS: a request frame runs through the Worker and the pass proxy");
 
@@ -187,7 +187,7 @@ assert.ok(served <= 25, `closed after the budget (${served} requests)`);
 
 // A burst on a fresh socket: 8 run in parallel, the rest get retry.
 await router.fetch(new Request("https://g4f.space/backend-api/v2/ws", {
-  headers: { Upgrade: "websocket", "cf-connecting-ip": "203.0.113.7", Cookie: LOGIN.Cookie }
+  headers: { Upgrade: "websocket", "cf-connecting-ip": "203.0.113.7" }
 }), env, ctx);
 serverEnd.deliver({ type: "hello", headers: {} });
 await settle();
