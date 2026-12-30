@@ -2,10 +2,9 @@
 //
 // `x-g4f-worker-hop: 3` used to make the g4f.space router dispatch straight
 // to a provider module, skipping the API worker's auth/credit gate
-// (anonymous gate became 200). Only router-signed counters count as internal
+// (anonymous requests were served). Only router-signed counters count as internal
 // passes now; unsigned/bogus ones are stripped and the request is gated.
-// Anonymous usage is disabled, so 401 is the observable gate signal; the
-// cake-credits gate stays disabled and grants nothing.
+// The 401 for anonymous callers is the observable gate signal.
 //
 // Run with: node --test workers/router-worker-hop.test.mjs
 
@@ -22,7 +21,7 @@ globalThis.caches = {
 };
 
 const ctx = { waitUntil() {} };
-const env = { ROUTER_HOP_SECRET: "test-hop-secret" , CAKE_CREDITS_GATE: "1" , CAKE_CREDITS_GATE: "1" };
+const env = { ROUTER_HOP_SECRET: "test-hop-secret" };
 const CHAT_URL = "https://g4f.space/api/pollinations/chat/completions";
 const CHAT_BODY = JSON.stringify({
   model: "openai",
@@ -55,7 +54,7 @@ async function postChat(headers) {
   }
 }
 
-test("anonymous hop=3 without a signature is still gated (anonymous usage disabled)", async () => {
+test("anonymous hop=3 without a signature is still refused", async () => {
   const { response, upstream } = await postChat({ "x-g4f-worker-hop": "3" });
   assert.equal(response.status, 401);
   assert.equal((await response.json()).error.type, "authentication_required");
@@ -65,7 +64,7 @@ test("anonymous hop=3 without a signature is still gated (anonymous usage disabl
   );
 });
 
-test("anonymous hop=3 with a bogus signature is still gated (anonymous usage disabled)", async () => {
+test("anonymous hop=3 with a bogus signature is still refused", async () => {
   const { response } = await postChat({
     "x-g4f-worker-hop": "3",
     "x-g4f-worker-hop-sig": "00".repeat(32)
@@ -86,6 +85,12 @@ test("signed internal hop=3 still reaches the provider directly", async () => {
   const { response } = await postChat(await workerHopHeaders(env, 3));
   assert.equal(response.status, 200);
   assert.equal((await response.json()).choices[0].message.content, "hi");
+});
+
+test("signed internal hop=1 passes the API worker without a login", async () => {
+  // Its first pass was authenticated already.
+  const { response } = await postChat(await workerHopHeaders(env, 1));
+  assert.equal(response.status, 200);
 });
 
 test("signed hop=3 on a non-provider path still returns the 508 loop error", async () => {

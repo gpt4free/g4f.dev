@@ -110,44 +110,12 @@
     </script>
     <script src="./markdown.js?v=2026.12.27.1" defer></script>
     <script src="./code-blocks.js?v=2026.12.25" defer></script>
-    <script src="/dist/js/v2.js?v=2026.12.27.12" type="module" defer></script>
-    <script src="/dist/js/v2.js?v=2026.12.27.12" type="module" defer></script>
+    <script src="/dist/js/v2.js?v=2026.12.29" type="module" defer></script>
+    <script src="/dist/js/v2.js?v=2026.12.29" type="module" defer></script>
     <!-- Load the select menu explicitly as well as through v2.js so the
          provider/model controls upgrade even while an older cached v2.js
          bundle is still being served by the chat service worker. -->
     <script src="/dist/js/addons/addon-select-menu.js?v=2026.12.15" type="module" defer></script>
-    <script>
-      // Credit baking (proof-of-work + local challenge solving) is background
-      // work that is not needed for first paint. Its two scripts are ~107 KiB
-      // and start workers/timers, so load them once the page is idle instead
-      // of competing with the critical render path.
-      (function () {
-        const sources = [
-          "/dist/js/cake-baker.js?v=2026.12.27",
-          "/dist/js/challenge-client.js?v=2026.12.09"
-        ];
-        const load = () => {
-          sources.forEach((src) => {
-            const script = document.createElement("script");
-            script.src = src;
-            script.defer = true;
-            document.head.appendChild(script);
-          });
-        };
-        const start = () => {
-          if ("requestIdleCallback" in window) {
-            requestIdleCallback(load, { timeout: 4000 });
-          } else {
-            setTimeout(load, 2000);
-          }
-        };
-        if (document.readyState === "complete") {
-          start();
-        } else {
-          window.addEventListener("load", start, { once: true });
-        }
-      })();
-    </script>
     <script src="/dist/js/recorder.js" async fetchpriority="low"></script>
     <script src="/dist/js/vendor/jsencrypt.min.js" defer></script>
     <script src="/dist/js/titlebar.js?v=2026.12.09" defer></script>
@@ -283,7 +251,6 @@
                     <div class="tier-limits hidden" id="tier-limits-row">
                         <span id="max-tokens-text" title="Tokens remaining/limit"><i class="fa-solid fa-coins" aria-hidden="true"></i> -</span>
                         <span id="max-requests-text" title="Requests remaining/limit"><i class="fa-solid fa-list" aria-hidden="true"></i> -</span>
-                        <span id="cake-credits-text" class="notranslate" title="Credits earned by baking proof-of-work cakes"><i class="fa-solid fa-cake-candles" aria-hidden="true"></i> -</span>
                     </div>
                 </div>
                 <div id="discord-upgrade-banner" class="discord-upgrade-banner hidden" role="region" aria-label="Discord free tier upgrade">

@@ -23,7 +23,7 @@ class MemoryKv {
   }
 }
 
-const env = { CAKE_KV: new MemoryKv(), CAKE_DIFFICULTY: "4", CAKE_CREDIT_CENTS: "5", CAKE_DIFFICULTY_STEP: "3", CAKE_DIFFICULTY_MAX_EXTRA: "2" };
+const env = { CAKE_CREDITS_GATE: "1", CAKE_KV: new MemoryKv(), CAKE_DIFFICULTY: "4", CAKE_CREDIT_CENTS: "5", CAKE_DIFFICULTY_STEP: "3", CAKE_DIFFICULTY_MAX_EXTRA: "2" };
 const headers = { "CF-Connecting-IP": "203.0.113.9", "Content-Type": "application/json" };
 
 function zeroBits(hex) {

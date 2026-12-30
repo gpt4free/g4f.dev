@@ -148,11 +148,14 @@
 <li><strong>CORS_HEADERS</strong>: Cross-Origin Resource Sharing headers configuration</li>
 </ul>
 <h2>Main Functions</h2>
+<blockquote>
+<p><strong>Sign-in required.</strong> Apart from <code class="notranslate">/audio/[text]</code> and read-only listings (models, providers, status, stored media), every route needs a g4f session or API key (<code class="notranslate">Authorization: Bearer g4f_...</code>, free at <a href="https://g4f.dev/members.html">g4f.dev/members.html</a>). Anonymous requests get a <code class="notranslate">401</code> with type <code class="notranslate">authentication_required</code>.</p>
+</blockquote>
 <h3>1. API Endpoint Handling</h3>
 <p>The server handles various routes:</p>
 <ul>
 <li><code class="notranslate">/api/[provider]/</code> - API calls for specific providers</li>
-<li><code class="notranslate">/audio/[text]</code> - Text-to-speech powered by Pollinations (<code class="notranslate">model</code>, <code class="notranslate">voice</code>, <code class="notranslate">response_format</code> query parameters). Anonymous callers are gated by baked cake credits; text is limited to 4096 characters.</li>
+<li><code class="notranslate">/audio/[text]</code> - Text-to-speech powered by Pollinations (<code class="notranslate">model</code>, <code class="notranslate">voice</code>, <code class="notranslate">response_format</code> query parameters). Open without an account; text is limited to 4096 characters.</li>
 <li><code class="notranslate">/media/</code>, <code class="notranslate">/files/</code>, <code class="notranslate">/search/</code> - Media and file handling</li>
 <li><code class="notranslate">/dist/</code> - Static content</li>
 <li><code class="notranslate">/backend-api/</code> - Backend API routes</li>

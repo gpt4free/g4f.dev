@@ -66,10 +66,10 @@ test("the interface font is self-hosted and preloaded, icon fonts stay blocking"
 });
 
 test("optional heavy scripts are deferred until they are needed", () => {
-    // Credit baking is background work: ~107 KiB of scripts and workers.
-    assert.doesNotMatch(chat, /<script[^>]+src="[^"]*cake-baker\.js/);
-    assert.doesNotMatch(chat, /<script[^>]+src="[^"]*challenge-client\.js/);
-    assert.match(chat, /requestIdleCallback\(load/);
+    // Cake credits are disabled: no page bakes or solves challenges for them.
+    for (const page of ["chat/index.html", "chat/rust.html", "chat/sr.html", "members.html"]) {
+        assert.doesNotMatch(read(page), /cake-baker\.js|challenge-client\.js|cake-credits-text|statCredits/, page);
+    }
     // The YouTube IFrame API is only needed for video messages.
     assert.match(chat, /window\.loadYouTubeAPI\s*=/);
     assert.doesNotMatch(chat, /<script[^>]+src="[^"]*youtube\.com\/iframe_api"/);

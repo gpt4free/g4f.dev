@@ -18,10 +18,12 @@ This is a Cloudflare Worker script functioning as a proxy server for various AI 
 
 ## Main Functions
 
+> **Sign-in required.** Apart from `/audio/[text]` and read-only listings (models, providers, status, stored media), every route needs a g4f session or API key (`Authorization: Bearer g4f_...`, free at [g4f.dev/members.html](https://g4f.dev/members.html)). Anonymous requests get a `401` with type `authentication_required`.
+
 ### 1. API Endpoint Handling
 The server handles various routes:
 - `/api/[provider]/` - API calls for specific providers
-- `/audio/[text]` - Text-to-speech powered by Pollinations (`model`, `voice`, `response_format` query parameters). Anonymous callers are gated by baked cake credits; text is limited to 4096 characters.
+- `/audio/[text]` - Text-to-speech powered by Pollinations (`model`, `voice`, `response_format` query parameters). Open without an account; text is limited to 4096 characters.
 - `/media/`, `/files/`, `/search/` - Media and file handling
 - `/dist/` - Static content
 - `/backend-api/` - Backend API routes

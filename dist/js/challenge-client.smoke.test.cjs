@@ -80,6 +80,7 @@ function loadWorker(relPath, sandbox) {
 // replay markers and cakes:credit keys line up exactly like in production.
 const sharedKv = makeKv();
 const cakeEnv = {
+    CAKE_CREDITS_GATE: "1",
     CAKE_KV: sharedKv,
     CHALLENGE_JWT_SECRET: "test-jwt-secret",
 };

@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 
 import router from "./g4f-space-router.js";
+import { LOGIN, signedIn } from "./test-login.mjs";
 
 // The idle timers of open sockets must not keep this process running.
 const nodeSetTimeout = globalThis.setTimeout;
@@ -78,17 +79,7 @@ globalThis.fetch = async (input, init = {}) => {
   return Response.json({ error: { message: "unexpected upstream " + url } }, { status: 500 });
 };
 
-const SESSION = "gfs_ws-session";
-const env = {
-  MEMBERS_KV: {
-    async get(key) {
-      if (key === `session:${SESSION}`) return JSON.stringify({ user_id: "user_ws", expires_at: new Date(Date.now() + 3600e3).toISOString() });
-      if (key === "user:user_ws") return JSON.stringify({ id: "user_ws", username: "wsuser", tier: "pro", custom_servers: [] });
-      return null;
-    },
-    async put() {}, async delete() {}
-  },
-  PASS_API_KEY: "pass-key" };
+const env = signedIn({ PASS_API_KEY: "pass-key" });
 const response = await router.fetch(new Request("https://g4f.space/backend-api/v2/ws", {
   headers: { Origin: "https://g4f.dev", Upgrade: "websocket", "cf-connecting-ip": "203.0.113.7", "cf-ipcountry": "DE", Cookie: `g4f_session=${SESSION}` }
 }), env, ctx);
@@ -122,6 +113,36 @@ assert.equal(upstream[0].headers.get("x-user"), "DE:wsuser", "identity comes fro
 assert.equal(upstream[0].headers.get("g4f-api-key"), "pass-key");
 console.log("PASS: a request frame runs through the Worker and the pass proxy");
 
+serverEnd.deliver({ type: "request", id: "2", path: "/v1/chat/completions" });
+await settle();
+assert.match(serverEnd.sent.at(-1).message, /not allowed/);
+assert.match(serverEnd.sent.at(-1).message, /\/v1\/chat\/completions/);
+console.log("PASS: unrelated paths are rejected");
+
+// Without a login the socket serves listings, but no conversation or MCP call.
+serverEnd.sent.length = 0;
+upstream.length = 0;
+for (const [id, path] of [["anon-c", "/backend-api/v2/conversation"], ["anon-mcp", "/mcp"]]) {
+  serverEnd.deliver({
+    type: "request", id, method: "POST", path,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ model: "gpt-4.1", messages: [{ role: "user", content: "hi" }] })
+  });
+  await settle();
+  assert.equal(serverEnd.sent.find((m) => m.id === id && m.type === "response").status, 401);
+}
+assert.equal(upstream.length, 0, "nothing reaches the backend");
+console.log("PASS: anonymous conversations over the socket get a 401");
+
+// The cookie of the handshake signs every request on the socket in.
+const anonymousEnd = serverEnd;
+await router.fetch(new Request("https://g4f.space/backend-api/v2/ws", {
+  headers: { ...LOGIN, Origin: "https://g4f.dev", Upgrade: "websocket", "cf-connecting-ip": "203.0.113.7" }
+}), env, ctx);
+serverEnd.deliver({ type: "hello", headers: {} });
+await settle();
+assert.equal(serverEnd.sent.at(-1).user, "tester");
+
 serverEnd.sent.length = 0;
 upstream.length = 0;
 serverEnd.deliver({
@@ -136,14 +157,6 @@ assert.equal(mcpFrames[0].status, 200);
 assert.equal(upstream[0].url, "https://pass.g4f.space/mcp");
 console.log("PASS: MCP requests to /mcp are served over the backend socket");
 
-serverEnd.deliver({ type: "request", id: "2", path: "/v1/chat/completions" });
-await settle();
-assert.match(serverEnd.sent.at(-1).message, /not allowed/);
-assert.match(serverEnd.sent.at(-1).message, /\/v1\/chat\/completions/);
-console.log("PASS: unrelated paths are rejected");
-
-// Signed-in conversation reaches the backend; the cake-credits gate stays
-// disabled and anonymous usage is rejected in safe() (see anonymous-usage).
 serverEnd.sent.length = 0;
 upstream.length = 0;
 serverEnd.deliver({
@@ -154,10 +167,11 @@ serverEnd.deliver({
 await settle();
 const conversation = serverEnd.sent.find((m) => m.id === "c" && m.type === "response");
 assert.ok(conversation, "the conversation got a response frame");
-assert.notEqual(conversation.status, 401, "signed-in: not anonymous-gated");
-assert.notEqual(conversation.status, 402, "gate disabled: no cake credit needed");
+assert.notEqual(conversation.status, 401);
 assert.equal(upstream.filter((u) => u.url.includes("/conversation")).length, 1, "the conversation reached the backend");
 console.log("PASS: signed-in socket conversations reach the backend");
+
+anonymousEnd.disconnect();
 
 // A socket serves a bounded number of requests (the invocation's subrequest
 // budget): it closes with 4000 once the budget is spent and it is idle, and
@@ -194,7 +208,7 @@ const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
 const openSocket = async () => {
   hang = null;
   await router.fetch(new Request("https://g4f.space/backend-api/v2/ws", {
-    headers: { Upgrade: "websocket", "cf-connecting-ip": "203.0.113.7", Cookie: `g4f_session=${SESSION}` }
+    headers: { ...LOGIN, Upgrade: "websocket", "cf-connecting-ip": "203.0.113.7" }
   }), env, ctx);
   serverEnd.deliver({ type: "hello", headers: {} });
   await settle();

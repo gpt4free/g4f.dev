@@ -257,8 +257,7 @@
         "Balance:",
         "Credits:",
         "Tokens remaining/limit",
-        "Requests remaining/limit",
-        "Credits earned by baking proof-of-work cakes"
+        "Requests remaining/limit"
     ],
     "Cloud & Storage": [
         "Cloud Sync",

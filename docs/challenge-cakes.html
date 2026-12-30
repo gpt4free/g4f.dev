@@ -132,6 +132,9 @@
   <main id="main" class="docs-main">
     <article class="prose docs-article" id="docs-article">
 <h1>Challenge Cakes — earn cake credit with the browser LanguageModel</h1>
+<blockquote>
+<p><strong>Disabled.</strong> Cake credits are switched off (<code>CAKE_CREDITS_GATE=0</code>, the default): the pages no longer load the baker or the challenge client, <code>/cake/issue</code>, <code>/cake/start</code>, <code>/cake/bake</code> and <code>/cake/redeem</code> answer <code>410 cake_credits_disabled</code>, and the API needs an account instead. Balances and collected translations are kept. The rest of this page describes the feature as it works when enabled.</p>
+</blockquote>
 <p>An alternative to proof-of-work hashing (<code>/cake/bake</code>): instead of burning CPU on
 hash loops, the client solves small AI tasks locally with Chrome's built-in
 <code>LanguageModel</code> (Gemini Nano / Prompt API). It is typically <strong>faster</strong> to the

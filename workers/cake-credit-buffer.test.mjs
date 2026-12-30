@@ -23,7 +23,7 @@ function setup() {
     async delete(key) { values.delete(key); },
     async list() { return { keys: [], list_complete: true }; }
   };
-  const env = { CAKE_KV, CAKE_KV_BUFFER_FLUSH_MS: "5", CHALLENGE_JWT_SECRET: "test" };
+  const env = { CAKE_CREDITS_GATE: "1", CAKE_KV, CAKE_KV_BUFFER_FLUSH_MS: "5", CHALLENGE_JWT_SECRET: "test" };
   const pending = [];
   const ctx = { waitUntil: (promise) => pending.push(promise) };
   let ids = 0;

@@ -33,13 +33,12 @@ function makeEnv() {
     expires_at: new Date(Date.now() + 3600e3).toISOString()
   }));
   kv.set(`user:${USER.id}`, JSON.stringify(USER));
-  const cakes = new Map([[`cakes:credit:${IP}`, "5"]]);
   const store = (map) => ({
     async get(key) { return map.has(key) ? map.get(key) : null; },
     async put(key, value) { map.set(key, String(value)); },
     async delete(key) { map.delete(key); }
   });
-  return { PASS_API_KEY: "pass-secret", MEMBERS_KV: store(kv), CAKE_KV: store(cakes) };
+  return { PASS_API_KEY: "pass-secret", MEMBERS_KV: store(kv) };
 }
 
 const pending = [];
@@ -84,18 +83,22 @@ const passHeaders = () => {
   return passCalls[0].init.headers;
 };
 
-// 1. Anonymous usage is disabled: 401, and nothing reaches pass.
-let response = await chat({ headers: { "x-credits": "999", "x-credits-used": "0" } });
-assert.equal(response.status, 401);
-assert.equal((await response.json()).error.type, "authentication_required");
-assert.equal(calls.filter((c) => c.url.startsWith("https://pass.g4f.space/")).length, 0);
-console.log("PASS: anonymous pass request is rejected before pass");
+// 1. Anonymous requests are refused and never reach the pass server, also
+// with a forged hop marker.
+let response;
+for (const forged of [{}, { "x-g4f-pass-hop": "1" }]) {
+  response = await chat({ headers: { "x-credits": "999", ...forged } });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error.type, "authentication_required");
+  assert.equal(calls.length, 0, "no pass request");
+}
+console.log("PASS: anonymous requests get a 401 instead of a pass request");
 
 // 2. Signed in: tier tokens left in the day window and used in it (a fresh
 //    pro user: the full 2e7 left, none used), never the client's values.
 response = await chat({ signedIn: true, headers: { "x-credits": "999", "x-credits-unit": "cents" } });
 assert.equal(response.status, 200);
-let headers = passHeaders();
+const headers = passHeaders();
 assert.equal(headers.get("x-g4f-pass-hop"), "1");
 assert.equal(headers.get("x-credits-unit"), "tokens");
 assert.equal(headers.get("x-credits"), "20000000");

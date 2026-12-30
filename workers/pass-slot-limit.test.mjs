@@ -9,10 +9,11 @@
 import assert from "node:assert/strict";
 
 import router from "./g4f-space-router.js";
+import { LOGIN, signedIn } from "./test-login.mjs";
 
 globalThis.caches = { default: { async match() { return undefined; }, async put() {} } };
 const ctx = { waitUntil() {} };
-const env = { PASS_API_KEY: "pass-key" };
+const env = signedIn({ PASS_API_KEY: "pass-key" });
 
 let passCalls = 0;
 globalThis.fetch = async (input) => {
@@ -28,7 +29,7 @@ globalThis.fetch = async (input) => {
   throw new Error(`unexpected fetch ${url}`);
 };
 
-const request = (path) => router.fetch(new Request(`https://g4f.space${path}`), env, ctx);
+const request = (path) => router.fetch(new Request(`https://g4f.space${path}`, { headers: LOGIN }), env, ctx);
 
 // Occupy every slot with requests whose upstream never answers.
 for (let i = 0; i < 4; i++) request(`/backend-api/v2/hang-${i}`);

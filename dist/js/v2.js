@@ -1,4 +1,4 @@
-const v = "2026.12.27.14";
+const v = "2026.12.29";
 // "framework" is loaded as a classic script (dist/js/framework.js) by the
 // pages themselves — it no longer ships as an addon chunk.
 
